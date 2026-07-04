@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <!-- Variante maskable: fondo a sangre (sin esquinas), contenido dentro de la safe-zone. -->
+  <rect width="512" height="512" fill="#111418"/>
+  <g fill="none" stroke="#22c55e" stroke-width="18" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M166 116 L300 116 L364 180 L364 378 Q364 396 346 396 L166 396 Q148 396 148 378 L148 134 Q148 116 166 116 Z"/>
+    <path d="M300 116 L300 180 L364 180"/>
+  </g>
+  <g fill="none" stroke="#22c55e" stroke-width="22" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M210 224 L250 256 L210 288"/>
+    <path d="M268 288 L308 288"/>
+  </g>
+</svg>
