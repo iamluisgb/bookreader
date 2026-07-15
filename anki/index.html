@@ -1,0 +1,381 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BookReader — Turn any EPUB or PDF into Anki flashcards</title>
+<meta name="description" content="An AI agent reads your book, writes atomic flashcards aligned to your goal, and exports a ready-to-import .apkg. 100% in your browser, with your own AI key.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="BookReader — Turn any EPUB or PDF into Anki flashcards">
+<meta property="og:description" content="An AI agent reads your book, writes atomic flashcards aligned to your goal, and exports a ready-to-import .apkg. 100% in your browser, with your own AI key.">
+<meta property="og:url" content="https://luisgonzalezbernal.com/bookreader/anki/">
+<meta property="og:image" content="https://luisgonzalezbernal.com/bookreader/app/icons/icon-512.png">
+<meta name="theme-color" content="#22c55e">
+<link rel="canonical" href="https://luisgonzalezbernal.com/bookreader/anki/">
+<link rel="icon" href="../app/icons/icon.svg" type="image/svg+xml">
+<style>
+  @font-face { font-family: 'Inter'; font-weight: 400; font-display: swap; src: url(../app/fonts/inter-400.woff2) format('woff2'); }
+  @font-face { font-family: 'Inter'; font-weight: 600; font-display: swap; src: url(../app/fonts/inter-600.woff2) format('woff2'); }
+  @font-face { font-family: 'Source Serif 4'; font-weight: 400; font-display: swap; src: url(../app/fonts/source-serif-4-400.woff2) format('woff2'); }
+  @font-face { font-family: 'Source Serif 4'; font-weight: 600; font-display: swap; src: url(../app/fonts/source-serif-4-600.woff2) format('woff2'); }
+
+  /* ---- Tokens (identidad de la app: emerald + blanco/charcoal; el papel cálido
+         vive SOLO dentro del libro) ---- */
+  :root {
+    --bg: #ffffff;
+    --bg-soft: #f5f6f7;
+    --ink: #1f2328;
+    --ink-soft: #5d6570;
+    --ink-faint: #9aa1ab;
+    --line: #e3e6ea;
+    --accent: #1f9d54;
+    --accent-bright: #22c55e;
+    --accent-soft: rgba(34, 197, 94, 0.14);
+    --on-accent: #111418;
+    --paper: #fdfbf6;
+    --paper-edge: #efe9db;
+    --paper-ink: #2b2517;
+    --band-bg: #111418;
+    --band-ink: #f2f3f5;
+    --band-soft: #a8b0b8;
+    --card: #ffffff;
+    --shadow-2: 0 4px 16px rgba(20, 28, 40, 0.07);
+    --shadow-3: 0 18px 50px rgba(20, 28, 40, 0.16);
+    --serif: 'Source Serif 4', Georgia, serif;
+    --sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #111418; --bg-soft: #1a1f24;
+      --ink: #f2f3f5; --ink-soft: #a8b0b8; --ink-faint: #77808a;
+      --line: #2b333b;
+      --accent: #22c55e; --accent-soft: rgba(34, 197, 94, 0.16);
+      --paper: #f7f2e4; --paper-edge: #e8e0cc; --paper-ink: #26200f;
+      --band-bg: #0b0e11; --band-ink: #f2f3f5; --band-soft: #a8b0b8;
+      --card: #1a1f24;
+      --shadow-2: 0 4px 16px rgba(0, 0, 0, 0.3);
+      --shadow-3: 0 18px 50px rgba(0, 0, 0, 0.5);
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #111418; --bg-soft: #1a1f24;
+    --ink: #f2f3f5; --ink-soft: #a8b0b8; --ink-faint: #77808a;
+    --line: #2b333b;
+    --accent: #22c55e; --accent-soft: rgba(34, 197, 94, 0.16);
+    --paper: #f7f2e4; --paper-edge: #e8e0cc; --paper-ink: #26200f;
+    --band-bg: #0b0e11; --band-ink: #f2f3f5; --band-soft: #a8b0b8;
+    --card: #1a1f24;
+    --shadow-2: 0 4px 16px rgba(0, 0, 0, 0.3);
+    --shadow-3: 0 18px 50px rgba(0, 0, 0, 0.5);
+  }
+  :root[data-theme="light"] {
+    --bg: #ffffff; --bg-soft: #f5f6f7;
+    --ink: #1f2328; --ink-soft: #5d6570; --ink-faint: #9aa1ab;
+    --line: #e3e6ea;
+    --accent: #1f9d54; --accent-soft: rgba(34, 197, 94, 0.14);
+    --paper: #fdfbf6; --paper-edge: #efe9db; --paper-ink: #2b2517;
+    --band-bg: #111418; --band-ink: #f2f3f5; --band-soft: #a8b0b8;
+    --card: #ffffff;
+    --shadow-2: 0 4px 16px rgba(20, 28, 40, 0.07);
+    --shadow-3: 0 18px 50px rgba(20, 28, 40, 0.16);
+  }
+
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font-family: var(--sans); font-size: 17px; line-height: 1.65;
+    -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
+  }
+  .wrap { max-width: 1060px; margin: 0 auto; padding: 0 24px; }
+  a { color: var(--accent); text-decoration: none; }
+  :is(a, button, summary):focus-visible { outline: 2px solid var(--accent-bright); outline-offset: 3px; border-radius: 4px; }
+  p { margin: 0; }
+
+  /* ---- Nav ---- */
+  nav { position: sticky; top: 0; z-index: 40; background: color-mix(in srgb, var(--bg) 86%, transparent); backdrop-filter: blur(12px); border-bottom: 1px solid var(--line); }
+  .nav-in { display: flex; align-items: center; justify-content: space-between; height: 60px; }
+  .brand { display: flex; align-items: center; gap: 9px; font: 600 16.5px var(--sans); color: var(--ink); }
+  .brand svg { color: var(--accent-bright); }
+  .nav-cta { font: 600 14px var(--sans); background: var(--accent-bright); color: var(--on-accent); padding: 9px 16px; border-radius: 999px; transition: transform 0.15s ease, box-shadow 0.15s ease; }
+  .nav-cta:hover { transform: translateY(-1px); box-shadow: var(--shadow-2); }
+
+  /* ---- Beats: una idea por pantalla ---- */
+  .beat { padding: clamp(88px, 13vh, 150px) 0; text-align: center; }
+  .beat-copy { max-width: 680px; margin: 0 auto; }
+  .product-name { font: 600 14px var(--sans); letter-spacing: 0.16em; text-transform: uppercase; color: var(--accent); margin-bottom: 22px; }
+  h1, h2 { font-family: var(--serif); font-weight: 600; text-wrap: balance; margin: 0; letter-spacing: -0.015em; }
+  h1 { font-size: clamp(2.6rem, 6vw, 4.2rem); line-height: 1.05; }
+  h2 { font-size: clamp(2rem, 4.4vw, 3.1rem); line-height: 1.1; }
+  .support { font-size: clamp(17px, 1.6vw, 19.5px); color: var(--ink-soft); max-width: 54ch; margin: 22px auto 0; }
+  .support b { color: var(--ink); font-weight: 600; }
+  .cta-row { display: flex; align-items: center; justify-content: center; gap: 18px; margin-top: 36px; flex-wrap: wrap; }
+  .btn-primary {
+    display: inline-flex; align-items: center; gap: 9px;
+    font: 600 16px var(--sans); background: var(--accent-bright); color: var(--on-accent);
+    padding: 15px 28px; border-radius: 999px; transition: transform 0.15s ease, box-shadow 0.15s ease;
+  }
+  .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 10px 26px rgba(34, 197, 94, 0.35); }
+  .cta-note { margin-top: 15px; font-size: 13.5px; color: var(--ink-faint); }
+
+  .beat-visual { margin: clamp(44px, 7vh, 72px) auto 0; }
+  .alt { background: var(--bg-soft); border-block: 1px solid var(--line); }
+
+  /* ---- Beat 1 · el producto (lector + agente) ---- */
+  .device { max-width: 880px; margin-inline: auto; background: var(--bg-soft); border: 1px solid var(--line); border-radius: 20px; box-shadow: var(--shadow-3); overflow: hidden; text-align: left; }
+  .alt .device { background: var(--card); }
+  .device-bar { display: flex; align-items: center; gap: 7px; padding: 12px 15px; border-bottom: 1px solid var(--line); }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--line); }
+  .device-title { margin-left: 8px; font: 600 11.5px var(--sans); color: var(--ink-faint); }
+  .device-body { display: grid; grid-template-columns: 11fr 10fr; }
+  .page { background: var(--paper); color: var(--paper-ink); padding: 28px 26px 30px; border-right: 1px solid var(--paper-edge); }
+  .page-ch { font: 600 10px var(--sans); letter-spacing: 0.12em; text-transform: uppercase; color: #8a7f68; margin-bottom: 14px; }
+  .page-text { font: 400 14px/1.75 var(--serif); }
+  .page-text p + p { margin-top: 10px; }
+  .page mark { background: var(--accent-soft); color: inherit; padding: 1px 2px; border-radius: 3px; box-shadow: 0 1.5px 0 var(--accent-bright); box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+  .page-num { margin-top: 18px; font: 400 10.5px var(--sans); color: #a89c82; text-align: center; }
+  .panel { background: var(--card); display: flex; flex-direction: column; }
+  .panel-head { display: flex; align-items: center; gap: 8px; padding: 13px 16px; border-bottom: 1px solid var(--line); font: 600 12.5px var(--sans); }
+  .panel-head svg { color: var(--accent-bright); }
+  .panel-status { margin-left: auto; font: 400 10.5px var(--sans); color: var(--ink-faint); }
+  .chat { padding: 18px 16px; display: flex; flex-direction: column; gap: 12px; flex: 1; }
+  .bubble { max-width: 92%; font: 400 13px/1.55 var(--sans); padding: 10px 14px; border-radius: 14px; text-align: left; }
+  .bubble.q { align-self: flex-end; background: var(--ink); color: var(--bg); border-bottom-right-radius: 4px; }
+  .bubble.a { align-self: flex-start; border: 1px solid var(--line); border-bottom-left-radius: 4px; color: var(--ink); }
+  .cite { display: inline-flex; align-items: center; gap: 6px; margin-top: 9px; font: 600 10.5px var(--sans); color: var(--accent); background: var(--accent-soft); border-radius: 999px; padding: 4px 10px; white-space: nowrap; }
+  .cite svg { flex: none; }
+  .composer { margin: 0 16px 16px; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; display: flex; align-items: center; gap: 8px; }
+  .composer span { font: 400 12.5px var(--sans); color: var(--ink-faint); flex: 1; text-align: left; }
+  .composer i { width: 26px; height: 26px; border-radius: 8px; background: var(--accent-bright); display: grid; place-items: center; color: var(--on-accent); }
+
+  @keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+  .anim-1, .anim-2, .anim-3 { animation: rise 0.5s ease both; }
+  .anim-1 { animation-delay: 0.6s; }
+  .anim-2 { animation-delay: 1.5s; }
+  .anim-3 { animation-delay: 2.2s; }
+  @media (prefers-reduced-motion: reduce) {
+    .anim-1, .anim-2, .anim-3 { animation: none; }
+    html { scroll-behavior: auto; }
+    .fcard { transition: none !important; }
+  }
+
+  /* ---- Beat 2 · el párrafo que no entra ---- */
+  .dense {
+    max-width: 520px; margin-inline: auto; background: var(--paper); color: var(--paper-ink);
+    border: 1px solid var(--paper-edge); border-radius: 14px; box-shadow: var(--shadow-2);
+    padding: 30px 32px; font: 400 14.5px/1.8 var(--serif); text-align: left;
+    transform: rotate(-0.6deg);
+  }
+  .dense .fade { opacity: 0.45; }
+
+  /* ---- Beat 4 · la cita como gesto ---- */
+  .proof { position: relative; max-width: 560px; margin-inline: auto; padding-bottom: 22px; }
+  .proof .page { border: 1px solid var(--paper-edge); border-radius: 14px; box-shadow: var(--shadow-2); }
+  .proof .cite-big {
+    position: absolute; left: 50%; bottom: 0; transform: translateX(-50%);
+    display: inline-flex; align-items: center; gap: 8px; font: 600 14px var(--sans);
+    color: var(--accent); background: var(--card); border: 1px solid var(--line);
+    border-radius: 999px; padding: 11px 20px; box-shadow: var(--shadow-3); white-space: nowrap;
+  }
+  .proof .cite-big svg { color: var(--accent-bright); flex: none; }
+
+  /* ---- Beat 5 · la tarjeta (Repaso citado) ---- */
+  .feature-name { font: 600 12px var(--sans); letter-spacing: 0.16em; text-transform: uppercase; color: var(--accent); margin-bottom: 16px; }
+  .fcard-zone { perspective: 1200px; max-width: 480px; margin-inline: auto; }
+  .fcard {
+    position: relative; width: 100%; aspect-ratio: 8 / 5.6; cursor: pointer; border: 0; padding: 0;
+    background: none; font-family: inherit; color: var(--ink); transform-style: preserve-3d;
+    transition: transform 0.6s cubic-bezier(0.4, 0, 0.2, 1); text-align: left; display: block;
+  }
+  .fcard.flip { transform: rotateY(180deg); }
+  .face {
+    position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden;
+    background: var(--card); border: 1px solid var(--line); border-radius: 18px; box-shadow: var(--shadow-3);
+    padding: 26px 28px; display: flex; flex-direction: column;
+  }
+  .face.back { transform: rotateY(180deg); }
+  .face-tag { font: 600 10.5px var(--sans); letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-faint); }
+  .face-q { font: 600 clamp(17px, 2vw, 21px)/1.35 var(--serif); margin: auto 0; }
+  .face-hint { font: 400 12.5px var(--sans); color: var(--ink-faint); }
+  .face-a { font: 400 14.5px/1.55 var(--sans); color: var(--ink-soft); margin: 14px 0 auto; }
+  .grade-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; margin-top: 16px; }
+  .grade { border: 1px solid var(--line); border-radius: 10px; padding: 7px 4px; text-align: center; font: 600 11px var(--sans); }
+  .grade small { display: block; font-weight: 400; color: var(--ink-faint); margin-top: 2px; }
+  .grade.g3 { border-color: var(--accent-bright); color: var(--accent); }
+  .src-chip { display: inline-flex; align-items: center; gap: 7px; align-self: flex-start; font: 600 12px var(--sans); color: var(--accent); background: var(--accent-soft); border-radius: 999px; padding: 6px 13px; }
+  .fcard-note { margin-top: 18px; font: 400 13px var(--sans); color: var(--ink-faint); }
+
+  /* ---- Beat 6 · privacidad (valores) ---- */
+  .values { background: var(--band-bg); color: var(--band-ink); }
+  .values .support { color: var(--band-soft); }
+  .values .seal { margin-top: 34px; font: 600 clamp(17px, 2vw, 21px) var(--serif); color: var(--band-ink); }
+  .values .seal span { color: var(--accent-bright); }
+
+  /* ---- "Y además" + FAQ ---- */
+  .etc { font-size: 15px; color: var(--ink-soft); max-width: 60ch; margin: 0 auto; }
+  .etc b { color: var(--ink); font-weight: 600; }
+  .faq { max-width: 720px; margin: clamp(40px, 6vh, 60px) auto 0; text-align: left; }
+  .faq details { border-top: 1px solid var(--line); }
+  .faq details:last-of-type { border-bottom: 1px solid var(--line); }
+  .faq summary { cursor: pointer; list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 19px 2px; font: 600 15.5px var(--sans); }
+  .faq summary::-webkit-details-marker { display: none; }
+  .faq summary::after { content: "+"; font: 400 22px var(--serif); color: var(--accent); transition: transform 0.2s ease; flex: none; }
+  .faq details[open] summary::after { transform: rotate(45deg); }
+  .faq .ans { padding: 0 2px 20px; font-size: 15px; color: var(--ink-soft); max-width: 62ch; }
+
+  footer { border-top: 1px solid var(--line); padding: 28px 0 36px; }
+  .foot-in { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; font: 400 13px var(--sans); color: var(--ink-faint); }
+  .foot-in .brand { font-size: 14.5px; }
+
+  @media (max-width: 760px) {
+    .device-body { grid-template-columns: 1fr; }
+    .page { border-right: 0; border-bottom: 1px solid var(--paper-edge); }
+    .proof .cite-big { white-space: normal; width: max-content; max-width: 92%; text-align: center; }
+  }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="wrap nav-in">
+    <a class="brand" href="../" style="text-decoration:none">
+      <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3.5 L14 3.5 L17.5 7 L17.5 19 Q17.5 20.5 16 20.5 L8 20.5 Q6.5 20.5 6.5 19 L6.5 5 Q6.5 3.5 8 3.5 Z"/><path d="M14 3.5 L14 7 L17.5 7"/><path d="M9.8 10 L12 12 L9.8 14"/><path d="M13 14 L15 14"/></svg>
+      BookReader
+    </a>
+    <a class="nav-cta" href="../app/">Open the app</a>
+  </div>
+</nav>
+
+<!-- Hero -->
+<header class="beat">
+  <div class="wrap">
+    <div class="beat-copy">
+      <p class="product-name">BookReader</p>
+      <h1>Turn any book into Anki flashcards.</h1>
+      <p class="support">An AI agent reads your <b>EPUB or PDF</b>, writes atomic cards aligned to what you're studying, and exports a ready-to-import <b>.apkg</b>. Everything runs in your browser — your study material never leaves your machine.</p>
+      <div class="cta-row">
+        <a class="btn-primary" href="../app/">Make flashcards from a book
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>
+        </a>
+      </div>
+      <p class="cta-note">Free. No account. Your own AI key (BYOK).</p>
+    </div>
+
+    <div class="beat-visual">
+      <div class="fcard-zone">
+        <button class="fcard" id="fcard" type="button" aria-label="Example flashcard: tap to flip">
+          <span class="face">
+            <span class="face-tag">DDIA · Ch. 7 — Transactions</span>
+            <span class="face-q">What problem does a compare-and-set operation avoid?</span>
+            <span class="face-hint">Tap the card to flip it</span>
+          </span>
+          <span class="face back">
+            <span class="face-tag">Answer</span>
+            <span class="face-a"><b>Lost updates</b>: two clients read the same value, modify it, and overwrite each other on write. CAS only writes if the value hasn't changed.</span>
+            <span class="src-chip">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4.5h7a2 2 0 0 1 2 2V20a2.5 2.5 0 0 0-2.5-2H5V4.5Z"/><path d="M19 4.5h-3a2 2 0 0 0-2 2V20a2.5 2.5 0 0 1 2.5-2H19V4.5Z"/></svg>
+              See it in the book · p. 243</span>
+            <span class="grade-row" aria-hidden="true">
+              <span class="grade">Again<small>&lt;10m</small></span>
+              <span class="grade">Hard<small>3d</small></span>
+              <span class="grade g3">Good<small>6d</small></span>
+              <span class="grade">Easy<small>13d</small></span>
+            </span>
+          </span>
+        </button>
+      </div>
+      <p class="fcard-note">It's a real card. Try it.</p>
+    </div>
+  </div>
+</header>
+
+<!-- Beat: calidad y control -->
+<section class="beat alt">
+  <div class="wrap">
+    <div class="beat-copy">
+      <h2>Cards worth reviewing, not autogenerated noise.</h2>
+      <p class="support">Pick the scope — whole book or a single chapter — and the card type: <b>Q&amp;A or cloze</b>. The agent writes atomic, self-contained cards aligned to your goal. You review and edit every card before exporting.</p>
+    </div>
+  </div>
+</section>
+
+<!-- Beat: la fuente -->
+<section class="beat">
+  <div class="wrap">
+    <div class="beat-copy">
+      <p class="feature-name">Cited review</p>
+      <h2>Every card remembers its page.</h2>
+      <p class="support">Cards are generated from real passages and keep a link to the exact page they came from. Forgot the context? <b>Jump back to the source</b> in one tap — something plain Anki decks can't do.</p>
+    </div>
+  </div>
+</section>
+
+<!-- Beat: dentro o fuera -->
+<section class="beat alt">
+  <div class="wrap">
+    <div class="beat-copy">
+      <h2>Review in the app, or export to Anki.</h2>
+      <p class="support">Built-in spaced repetition (SM-2) with a daily queue and streaks — or export a <b>.apkg</b> / .txt and study in Anki like you always do. Your call.</p>
+    </div>
+  </div>
+</section>
+
+<!-- FAQ -->
+<section class="beat">
+  <div class="wrap">
+    <div class="beat-copy">
+      <h2>Questions, answered.</h2>
+    </div>
+    <div class="faq">
+      <details>
+        <summary>How much does it cost?</summary>
+        <p class="ans">The app is free. The agent runs on your own AI key (BYOK): you pay your provider only for what you use — no middleman, no subscription.</p>
+      </details>
+      <details>
+        <summary>Which books work?</summary>
+        <p class="ans">Any EPUB or PDF with a text layer: textbooks, technical books, documentation, papers. The agent reads both formats with the same pipeline.</p>
+      </details>
+      <details>
+        <summary>Does it support cloze deletions?</summary>
+        <p class="ans">Yes — choose between classic Q&amp;A cards and cloze cards with the key fact hidden, Anki-style.</p>
+      </details>
+      <details>
+        <summary>Is my study material uploaded anywhere?</summary>
+        <p class="ans">No. Books live in your browser's storage. When you generate cards, the relevant passages go directly from your browser to the AI provider you configured — and nowhere else.</p>
+      </details>
+    </div>
+  </div>
+</section>
+
+<!-- Cierre -->
+<section class="beat alt">
+  <div class="wrap">
+    <div class="beat-copy">
+      <h2>Your next exam starts with your next book.</h2>
+      <div class="cta-row">
+        <a class="btn-primary" href="../app/">Open BookReader
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>
+        </a>
+      </div>
+      <p class="cta-note">Free. No account. In your browser.</p>
+    </div>
+  </div>
+</section>
+
+<script>
+  const card = document.getElementById('fcard');
+  card.addEventListener('click', () => card.classList.toggle('flip'));
+</script>
+
+<footer>
+  <div class="wrap foot-in">
+    <a class="brand" href="../" style="text-decoration:none">
+      <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3.5 L14 3.5 L17.5 7 L17.5 19 Q17.5 20.5 16 20.5 L8 20.5 Q6.5 20.5 6.5 19 L6.5 5 Q6.5 3.5 8 3.5 Z"/><path d="M14 3.5 L14 7 L17.5 7"/><path d="M9.8 10 L12 12 L9.8 14"/><path d="M13 14 L15 14"/></svg>
+      BookReader
+    </a>
+    <span>EPUB · PDF reader with a reading agent — local-first, BYOK · © 2026 Luis González · <a href="../">Home</a> · <a href="../es/">Español</a></span>
+  </div>
+</footer>
+
+</body>
+</html>
