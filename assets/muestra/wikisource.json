@@ -14,7 +14,8 @@
       "file": "wikisource/soliloquios.epub",
       "source": "https://es.wikisource.org/wiki/Soliloquios",
       "licence": "Dominio público · transcripción CC BY-SA 4.0",
-      "authorYear": 121
+      "authorYear": 121,
+      "genre": "fil"
     },
     {
       "id": "herodoto",
@@ -28,7 +29,8 @@
       "file": "wikisource/herodoto.epub",
       "source": "https://es.wikisource.org/wiki/Los_nueve_libros_de_la_historia",
       "licence": "Dominio público · transcripción CC BY-SA 4.0",
-      "authorYear": -484
+      "authorYear": -484,
+      "genre": "his"
     },
     {
       "id": "plutarco-vidas",
@@ -42,7 +44,8 @@
       "file": "wikisource/plutarco-vidas-paralelas.epub",
       "source": "https://es.wikisource.org/wiki/Las_vidas_paralelas_de_Plutarco",
       "licence": "Dominio público · transcripción CC BY-SA 4.0",
-      "authorYear": 46
+      "authorYear": 46,
+      "genre": "bio"
     }
   ]
 }

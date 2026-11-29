@@ -112,3 +112,35 @@ nav { position: sticky; top: 0; z-index: 40; background: color-mix(in srgb, var(
   border: 1px solid var(--border); border-radius: 999px; padding: 10px 20px; cursor: pointer; }
 .lib-more:hover { background: var(--surface-alt); }
 .lib-more[hidden] { display: none; }
+
+/* --- géneros: el primer eje, a la vista y no dentro de un desplegable --- */
+.lib-genres { display: flex; flex-direction: column; gap: 8px; margin: 18px 0 0; }
+.lib-genres:empty { display: none; }
+.lib-genrow { display: grid; grid-template-columns: 96px 1fr; gap: 6px; align-items: start; }
+.lib-chips { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+.lib-genlabel { font: 600 11.5px var(--font-ui); letter-spacing: .06em; text-transform: uppercase; color: var(--text-faint); padding-top: 9px; }
+.lib-chip {
+  display: inline-flex; align-items: baseline; gap: 6px; font: 500 13.5px/1.2 var(--font-ui); color: var(--text);
+  background: var(--surface-0); border: 1px solid var(--border); border-radius: 999px; padding: 7px 12px; cursor: pointer;
+}
+.lib-chip:hover { background: var(--surface-alt); }
+.lib-chip[aria-pressed="true"] { background: var(--btn-bg); color: var(--btn-ink); border-color: transparent; }
+.lib-chip[aria-pressed="true"] .lib-chip-n { color: inherit; opacity: .75; }
+.lib-chip:disabled { opacity: .45; cursor: default; }
+.lib-chip:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.lib-chip-n { font-size: 12px; color: var(--text-faint); font-variant-numeric: tabular-nums; }
+/* En el teléfono cada grupo es una tira que se desliza, no seis filas de botones. */
+@media (max-width: 640px) {
+  .lib-genrow { grid-template-columns: 1fr; gap: 4px; }
+  .lib-genlabel { padding-top: 4px; }
+  .lib-genlabel:empty { display: none; }
+  .lib-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -24px; padding: 0 24px 2px; }
+  .lib-chips::-webkit-scrollbar { display: none; }
+  .lib-chip { flex: none; }
+}
+.lib-clear { font: 600 13.5px var(--font-ui); color: var(--accent); background: none; border: 0; padding: 8px 6px; cursor: pointer; justify-self: start; }
+.lib-clear:hover { text-decoration: underline; }
+/* El autor es un botón con pinta de texto: pulsarlo busca sus otras obras. */
+.lib-author { all: unset; font-size: 14px; color: var(--text-soft); cursor: pointer; align-self: flex-start; }
+.lib-author:hover { color: var(--text); text-decoration: underline; text-underline-offset: 2px; }
+.lib-author:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; border-radius: 3px; }
