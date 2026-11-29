@@ -17,7 +17,8 @@
 //   node scripts/catalogo-libros.mjs --sin-red      no toca la red: reusa el `se` del catálogo actual
 //   node scripts/catalogo-libros.mjs --actualizar-gutenberg --csv ~/pg_catalog.csv.gz
 //   node scripts/catalogo-libros.mjs --actualizar-elejandria
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { porLocc } from './catalogo-generos.mjs';
 
 const OUT = new URL('../assets/muestra/catalogo.json', import.meta.url);
 const TEC = new URL('../assets/muestra/tecnicos.json', import.meta.url);
@@ -28,6 +29,7 @@ const ES = new URL('../assets/muestra/catalogo-es.json', import.meta.url);
 const ENLACES = new URL('../assets/muestra/elejandria-enlaces.json', import.meta.url);
 const WIKI = new URL('../assets/muestra/wikisource.json', import.meta.url);
 const VERIF = new URL('../assets/muestra/verificacion.json', import.meta.url);
+const GEN = new URL('../assets/muestra/generos.json', import.meta.url);
 const UA = 'BookReader catalog builder (+https://bookreader.raiatech.com/samples/)';
 const PAUSA_MS = 1500;
 const argv = process.argv.slice(2);
@@ -261,32 +263,36 @@ async function actualizarElejandria() {
 
 // ── facetas ───────────────────────────────────────────────────────────────────────────────
 function facetas({ pg, el, se, wiki = [] }) {
-  const f = { lang: {}, mat: {}, era: {}, src: {} };
+  const f = { lang: {}, mat: {}, era: {}, src: {}, gen: {} };
   const suma = (o, k) => (o[k] = (o[k] || 0) + 1);
-  for (const [, , , l, s, y] of pg) {
+  for (const [, , , l, s, y, g] of pg) {
     suma(f.lang, l);
     suma(f.mat, materia(s));
     suma(f.era, epoca(y));
     suma(f.src, 'pg');
+    suma(f.gen, g || 'lit');
   }
-  for (const [, , , s, y] of el) {
+  for (const [, , , s, y, , g] of el) {
     suma(f.lang, 'es');
     suma(f.mat, materia(s));
     suma(f.era, epoca(y));
     suma(f.src, 'el');
+    suma(f.gen, g || 'lit');
   }
   for (const b of wiki) {
     suma(f.lang, b.lang || 'es');
     suma(f.mat, 'Literatura');
     suma(f.era, epoca(b.authorYear ?? null));
     suma(f.src, 'ws');
+    suma(f.gen, b.genre || 'lit');
   }
-  // Standard Ebooks no publica años: sus obras entran como «sin dato» en la época.
+  // Standard Ebooks no publica años: el del autor sale de Gutenberg cuando se reconoce.
   for (const b of se) {
     suma(f.lang, 'en');
     suma(f.mat, 'Literatura');
-    suma(f.era, epoca(null));
+    suma(f.era, epoca(b.y ?? null));
     suma(f.src, 'se');
+    suma(f.gen, b.g || 'lit');
   }
   return f;
 }
@@ -335,8 +341,9 @@ if (elBruto.length - el.length > 0) console.log(`Elejandría: ${elBruto.length -
 
 let se;
 if (flag('--sin-red')) {
-  se = JSON.parse(readFileSync(OUT, 'utf8')).se;
-  if (!se?.length) throw new Error('--sin-red necesita un catalogo.json previo con `se`');
+  // Solo ruta, título y autor: el género, el puesto y el año se recalculan abajo.
+  se = (JSON.parse(readFileSync(OUT, 'utf8')).se || []).map((b) => ({ p: b.p, t: b.t, a: b.a }));
+  if (!se.length) throw new Error('--sin-red necesita un catalogo.json previo con `se`');
 } else {
   se = await standardEbooks();
 }
@@ -349,6 +356,96 @@ const claveSe = new Set(se.map((b) => `${norm(b.t)}|${apellido(b.a)}`));
 const pg = pgBruto.filter((w) => !claveSe.has(`${norm(w[1])}|${apellido(w[2])}`));
 if (pgBruto.length - pg.length > 0) console.log(`dedupe: ${pgBruto.length - pg.length} obras de Gutenberg ya están en Standard Ebooks`);
 
+// ── género y popularidad (assets/muestra/generos.json, de scripts/catalogo-generos.mjs) ──────
+// Cada obra lleva un género del vocabulario común y una cifra de «destacado» (0 = nada): los puntos
+// de las estanterías curadas de Gutenberg, o el puesto de popularidad de Standard Ebooks pasado a la
+// misma escala. Sin generos.json el catálogo sale igual, con el género de la LoCC y sin destacados.
+const G = existsSync(GEN) ? JSON.parse(readFileSync(GEN, 'utf8')) : {};
+if (!G.pg) console.warn('aviso: sin generos.json; el género sale de la LoCC y no hay destacados');
+const genPg = (w) => (G.pg && G.pg[w[0]]) || porLocc(w[4]) || 'lit';
+const popPg = (w) => (G.pgDest && G.pgDest[w[0]]) || 0;
+// La misma obra en Gutenberg (antes del dedupe) presta a Standard Ebooks y a Elejandría lo que les
+// falta: año del autor, género de reserva y demanda.
+const pgPorClave = new Map();
+for (const w of pgBruto) {
+  const k = `${norm(w[1])}|${apellido(w[2])}`;
+  if (!pgPorClave.has(k) || popPg(w) > popPg(pgPorClave.get(k))) pgPorClave.set(k, w);
+}
+// Año de nacimiento por autor, con el nombre tal cual y con nombre + apellido («Mary Shelley» frente
+// a «Mary Wollstonecraft Shelley»). El año de una obra es el del firmante más antiguo (una edición
+// con prólogo de Percy Shelley da 1792), así que se toma el año más repetido del autor y solo si
+// reúne al menos el 60 % de sus obras: dos autores distintos con la misma forma corta no lo pasan.
+const votos = new Map();
+const corta = (n) => {
+  const p = norm(n).split(' ').filter(Boolean);
+  return p.length > 1 ? p[0] + ' ' + p[p.length - 1] : p[0] || '';
+};
+for (const w of pgBruto) {
+  if (w[5] === null || w[5] === undefined) continue;
+  for (const k of [norm(w[2]), 'c:' + corta(w[2])]) {
+    const v = votos.get(k) || new Map();
+    v.set(w[5], (v.get(w[5]) || 0) + 1);
+    votos.set(k, v);
+  }
+}
+const anioAutor = new Map();
+for (const [k, v] of votos) {
+  let total = 0, mejor = null, n = 0;
+  for (const [y, c] of v) {
+    total += c;
+    if (c > n) [mejor, n] = [y, c];
+  }
+  anioAutor.set(k, n / total >= 0.6 ? mejor : null);
+}
+const anioDe = (autor) => {
+  const primero = String(autor || '').split(',')[0].trim();
+  const a = anioAutor.get(norm(primero));
+  if (a !== undefined && a !== null) return a;
+  const b = anioAutor.get('c:' + corta(primero));
+  return b === undefined ? null : b;
+};
+// Standard Ebooks: su puesto de popularidad pasa a la escala de los destacados (el 1.º vale 14, el
+// 10.º 11, el 100.º 8 y el 1.000.º 5), y se queda con lo mejor de eso y de la misma obra en Gutenberg.
+const seRank = G.seRank || {};
+const porPuesto = (r) => (r ? Math.max(1, Math.round(14 - 3 * Math.log10(r))) : 0);
+se = se.map((b) => {
+  const w = pgPorClave.get(`${norm(b.t)}|${apellido(b.a)}`);
+  const rank = seRank[b.p] || null;
+  const pop = w ? popPg(w) : 0;
+  const fila = { p: b.p, t: b.t, a: b.a, g: (G.se && G.se[b.p]) || (w && genPg(w)) || 'nov' };
+  const y = w && w[5] !== null && w[5] !== undefined ? w[5] : anioDe(b.a);
+  if (y !== null && y !== undefined) fila.y = y;
+  const n = Math.max(pop, porPuesto(rank));
+  if (n) fila.n = n;
+  return fila;
+});
+// Gutenberg: [id, título, autor, idioma, LoCC, año, género, destacado]. Se añaden al final para que
+// quien lea las seis primeras posiciones (paginas-obra.mjs) siga igual.
+const pgFila = (w) => [w[0], w[1], w[2], w[3], w[4], w[5], genPg(w), popPg(w)];
+// Elejandría: [id, título, autor, LoCC, año, formato (null o 'pdf'), género, destacado].
+const elAutores = new Set(G.elAutores || []);
+const pgEsPorClave = new Map(pgBruto.filter((w) => w[3] === 'es').map((w) => [`${norm(w[1])}|${apellido(w[2])}`, w]));
+// Título y autor tal como los escribe la ficha de Elejandría (con tildes y el nombre en su orden);
+// los de elejandria.json salen de la URL. `elAutores` usa la forma de la URL, por eso se compara con
+// la original.
+const elNombres = G.elNombres || {};
+const elFila = (orig) => {
+  const nom = elNombres[orig[0]];
+  const w = nom ? [orig[0], sinInvisibles(nom[0]), sinInvisibles(nom[1]), orig[3], orig[4]] : orig;
+  const par = pgEsPorClave.get(`${norm(w[1])}|${apellido(w[2])}`);
+  const g = (G.el && G.el[w[0]]) || (par && genPg(par)) || porLocc(w[3]) || 'lit';
+  // Destacado: lo mejor de la misma obra en Gutenberg, su puesto en los 50 más descargados de
+  // Elejandría (el 1.º vale 14, el 50.º 9) y un poco si el autor está entre sus 20 más descargados.
+  const r = G.elRank && G.elRank[w[0]];
+  const d = Math.max(par ? popPg(par) : 0, r ? Math.round(14 - 3 * Math.log10(r)) : 0) + (elAutores.has(orig[2]) ? 3 : 0);
+  return [w[0], w[1], w[2], w[3], w[4], enlaces[w[0]].format === 'pdf' ? 'pdf' : null, g, d];
+};
+const pgOut = pg.map(pgFila);
+const elOut = el.map(elFila);
+const conGenero = [...pgOut.map((w) => w[6]), ...elOut.map((w) => w[6]), ...se.map((b) => b.g)];
+const reparto = conGenero.reduce((o, g) => ((o[g] = (o[g] || 0) + 1), o), {});
+console.log('géneros: ' + Object.entries(reparto).sort((a, b) => b[1] - a[1]).map(([g, n]) => `${g} ${n}`).join(' · '));
+
 // Dos ficheros, a propósito: la app solo necesita validar que un id existe (`pgIds`/`elIds`),
 // y eso tiene que pesar poco; los títulos y autores de las 48.000 obras los pide la landing, en
 // diferido, y no los toca el lector.
@@ -359,7 +456,7 @@ const out = {
     'se = Standard Ebooks (dominio público en EE. UU., edición CC0); tecnicos = assets/muestra/tecnicos.json; ' +
     'pgIds/elIds = ids válidos de Project Gutenberg (dominio público en España) y de Elejandría; sus fichas ' +
     'están en catalogo-completo.json, que solo carga la landing.',
-  facets: facetas({ pg, el, se, wiki }),
+  facets: facetas({ pg: pgOut, el: elOut, se, wiki }),
   tecnicos,
   wiki,
   se,
@@ -372,20 +469,18 @@ const out = {
 const completo = {
   note:
     'Fichas de las fuentes grandes para la landing (/samples/): pg [id, título, autor, idioma, clase LoCC, ' +
-    'año de nacimiento], el [id, título, autor, clase, año]. Generado por scripts/catalogo-libros.mjs.',
-  pg,
-  el,
+    'año de nacimiento, género, destacado]. Generado por scripts/catalogo-libros.mjs.',
 };
 // La landing pinta primero la estantería curada (Standard Ebooks + técnicos + todo el español) y
 // pide el resto del fondo en segundo plano: 400 KB para el primer trazo en vez de 3,8 MB.
-const pgEs = pg.filter((w) => w[3] === 'es');
-const pgResto = pg.filter((w) => w[3] !== 'es');
+const pgEs = pgOut.filter((w) => w[3] === 'es');
+const pgResto = pgOut.filter((w) => w[3] !== 'es');
 const es = {
   note:
-    'Estantería curada para la landing: el = Elejandría, pg = Gutenberg en español. Mismo formato que ' +
-    'catalogo-pg.json, con un sexto campo en el solo si la ficha no tiene ePub y se sirve el PDF.',
+    'Estantería curada para la landing: el = Elejandría [id, título, autor, LoCC, año, formato (null o pdf), ' +
+    'género, destacado], pg = Gutenberg en español con el formato de catalogo-completo.json.',
   pg: pgEs,
-  el: el.map((w) => (enlaces[w[0]].format === 'pdf' ? [...w, 'pdf'] : w)),
+  el: elOut,
 };
 writeFileSync(OUT, JSON.stringify(out) + '\n');
 writeFileSync(COMPLETO, JSON.stringify({ note: completo.note, pg: pgResto }) + '\n');

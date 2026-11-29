@@ -1,13 +1,16 @@
-// Biblioteca libre de /samples/ y /es/muestra/: buscador con facetas sobre
-// assets/muestra/catalogo.json (índice) + catalogo-es.json (estantería curada) y, cuando se pide,
-// catalogo-completo.json (el resto del fondo, 3,5 MB que no se bajan hasta que hacen falta).
+// Biblioteca libre de /samples/ y /es/muestra/: buscador con géneros y filtros sobre
+// assets/muestra/catalogo.json (índice) + catalogo-es.json (estantería curada) y
+// catalogo-completo.json (el resto del fondo, 3,5 MB que se piden en segundo plano).
 // Cada resultado abre la app con `?sample=<id>&t=<título>`: samples.js baja el libro de su fuente
 // y usa el título solo para el aviso.
+// El estado (búsqueda, género, filtros y orden) vive en la URL: una búsqueda se comparte y al
+// volver del lector sigue ahí.
 // Sin dependencias; todo el texto del catálogo entra con textContent, nunca como HTML.
 (function () {
   var root = document.getElementById('libre');
   if (!root) return;
   var ES = document.documentElement.lang === 'es';
+  var LANG = ES ? 'es' : 'en';
   var base = root.getAttribute('data-base') || '../';
   var L = ES
     ? {
@@ -15,18 +18,23 @@
         read: 'Leer',
         more: 'Ver {n} más',
         none: 'Nada coincide con «{q}».',
+        noneFiltro: 'Nada coincide con estos filtros.',
         count: '{n} libros',
         countOne: '1 libro',
+        countQ: '{n} libros para «{q}»',
+        countQOne: '1 libro para «{q}»',
         err: 'No se pudo cargar el catálogo.',
-        tech: 'Técnico',
-        lit: 'Clásico',
         lang: 'Idioma',
-        mat: 'Materia',
         era: 'Época',
         src: 'Edición',
-        fondo: 'Explorar las {n} obras restantes',
+        sort: 'Orden',
+        all: 'Todos',
+        fic: 'Ficción',
+        nofic: 'No ficción',
+        clear: 'Quitar filtros',
+        byAuthor: 'Más de {a}',
+        fondo: 'Cargar las {n} obras restantes',
         loading: 'Cargando el resto del fondo…',
-        sinclasif: 'Sin clasificar',
         sindato: 'sin dato',
       }
     : {
@@ -34,66 +42,57 @@
         read: 'Read',
         more: 'Show {n} more',
         none: 'Nothing matches “{q}”.',
+        noneFiltro: 'Nothing matches these filters.',
         count: '{n} books',
         countOne: '1 book',
+        countQ: '{n} books for “{q}”',
+        countQOne: '1 book for “{q}”',
         err: 'The catalogue could not be loaded.',
-        tech: 'Technical',
-        lit: 'Classic',
         lang: 'Language',
-        mat: 'Subject',
         era: 'Period',
         src: 'Edition',
-        fondo: 'Browse the remaining {n} works',
+        sort: 'Sort',
+        all: 'All',
+        fic: 'Fiction',
+        nofic: 'Non-fiction',
+        clear: 'Clear filters',
+        byAuthor: 'More by {a}',
+        fondo: 'Load the remaining {n} works',
         loading: 'Loading the rest of the shelf…',
-        sinclasif: 'Unclassified',
         sindato: 'not dated',
       };
+  var NUM = ES ? 'es' : 'en';
   var PAGE = 24;
-  var LANGNAME = { en: 'English', es: 'Spanish', fr: 'French', de: 'German', it: 'Italian', nl: 'Dutch', pt: 'Portuguese', fi: 'Finnish', sv: 'Swedish', hu: 'Hungarian', el: 'Greek', la: 'Latin', da: 'Danish', ru: 'Russian', pl: 'Polish', cs: 'Czech', ca: 'Catalan', gl: 'Galician', eu: 'Basque', no: 'Norwegian', ja: 'Japanese', zh: 'Chinese', ar: 'Arabic', he: 'Hebrew', tr: 'Turkish', ro: 'Romanian', bg: 'Bulgarian', hr: 'Croatian', sl: 'Slovenian', et: 'Estonian', lt: 'Lithuanian', lv: 'Latvian', is: 'Icelandic', ga: 'Irish', cy: 'Welsh', eo: 'Esperanto', uk: 'Ukrainian', sr: 'Serbian', mk: 'Macedonian', sq: 'Albanian', af: 'Afrikaans', tl: 'Tagalog', ko: 'Korean', hi: 'Hindi', fa: 'Persian', yi: 'Yiddish' };
-  // Clasificación de la Library of Congress: la letra es la materia y las dos letras, la subclase
-  // (PA = literatura griega y latina, PR = inglesa, PQ = románica…). [español, inglés]
-  var MAT = {
-    A: ['Obras generales', 'General'], B: ['Filosofía y religión', 'Philosophy and religion'],
-    C: ['Ciencias auxiliares', 'Auxiliary history'], D: ['Historia universal', 'World history'],
-    E: ['Historia de América', 'History of America'], F: ['América local', 'Local America'],
-    G: ['Geografía y viajes', 'Geography and travel'], H: ['Ciencias sociales', 'Social sciences'],
-    J: ['Política', 'Politics'], K: ['Derecho', 'Law'], L: ['Educación', 'Education'],
-    M: ['Música', 'Music'], N: ['Arte', 'Art'], P: ['Literatura', 'Literature'], Q: ['Ciencia', 'Science'],
-    R: ['Medicina', 'Medicine'], S: ['Agricultura', 'Agriculture'], T: ['Tecnología', 'Technology'],
-    U: ['Militar', 'Military'], V: ['Naval', 'Naval'], Z: ['Bibliografía', 'Bibliography'],
+  var LANGNAME = ES
+    ? { en: 'Inglés', es: 'Español', fr: 'Francés', de: 'Alemán', it: 'Italiano', nl: 'Neerlandés', pt: 'Portugués', fi: 'Finés', sv: 'Sueco', hu: 'Húngaro', el: 'Griego', la: 'Latín', da: 'Danés', ru: 'Ruso', pl: 'Polaco', cs: 'Checo', ca: 'Catalán', gl: 'Gallego', eu: 'Euskera', no: 'Noruego', ja: 'Japonés', zh: 'Chino', he: 'Hebreo', ro: 'Rumano', bg: 'Búlgaro', sl: 'Esloveno', et: 'Estonio', is: 'Islandés', ga: 'Irlandés', cy: 'Galés', eo: 'Esperanto', sr: 'Serbio', af: 'Afrikáans', tl: 'Tagalo', fy: 'Frisón', fa: 'Persa' }
+    : { en: 'English', es: 'Spanish', fr: 'French', de: 'German', it: 'Italian', nl: 'Dutch', pt: 'Portuguese', fi: 'Finnish', sv: 'Swedish', hu: 'Hungarian', el: 'Greek', la: 'Latin', da: 'Danish', ru: 'Russian', pl: 'Polish', cs: 'Czech', ca: 'Catalan', gl: 'Galician', eu: 'Basque', no: 'Norwegian', ja: 'Japanese', zh: 'Chinese', he: 'Hebrew', ro: 'Romanian', bg: 'Bulgarian', sl: 'Slovenian', et: 'Estonian', is: 'Icelandic', ga: 'Irish', cy: 'Welsh', eo: 'Esperanto', sr: 'Serbian', af: 'Afrikaans', tl: 'Tagalog', fy: 'Frisian', fa: 'Persian' };
+  // Géneros: el vocabulario común de scripts/catalogo-generos.mjs. Una obra, un género, así que
+  // los contadores de los botones suman el total. [español, inglés]
+  var GEN = {
+    nov: ['Novela', 'Novels'], cue: ['Cuentos y relatos', 'Short stories'], poe: ['Poesía', 'Poetry'],
+    tea: ['Teatro', 'Drama'], cf: ['Ciencia ficción y fantasía', 'Science fiction & fantasy'],
+    mis: ['Misterio y policiaca', 'Mystery & crime'], ter: ['Terror', 'Horror'], ave: ['Aventuras', 'Adventure'],
+    inf: ['Infantil y juvenil', 'Children & young adult'], mit: ['Mitos, leyendas y fábulas', 'Myths, legends & fables'],
+    hum: ['Humor y sátira', 'Humour & satire'], lit: ['Otra literatura', 'Other literature'],
+    bio: ['Biografías y memorias', 'Biography & memoir'], his: ['Historia', 'History'], via: ['Viajes', 'Travel'],
+    fil: ['Filosofía', 'Philosophy'], rel: ['Religión', 'Religion'], ens: ['Ensayo y crítica', 'Essays & criticism'],
+    cie: ['Ciencia y técnica', 'Science & technology'], soc: ['Sociedad y política', 'Society & politics'],
+    art: ['Arte y música', 'Art & music'], len: ['Lengua y consulta', 'Language & reference'],
+    pro: ['Informática', 'Computing'],
   };
-  var MAT2 = {
-    PA: ['Literatura griega y latina', 'Greek and Latin literature'], PB: ['Filología', 'Philology'],
-    PC: ['Lenguas románicas', 'Romance languages'], PD: ['Lenguas germánicas', 'Germanic languages'],
-    PE: ['Lengua inglesa', 'English language'], PG: ['Lenguas eslavas', 'Slavic languages'],
-    PH: ['Lenguas urálicas y otras', 'Uralic and other languages'], PN: ['Crítica literaria', 'Literary criticism'],
-    PQ: ['Literatura románica', 'Romance literature'], PR: ['Literatura inglesa', 'English literature'],
-    PS: ['Literatura americana', 'American literature'], PT: ['Literatura germánica y nórdica', 'Germanic and Nordic literature'],
-    PZ: ['Ficción y juvenil', 'Fiction and juvenile'],
-    DA: ['Historia de Europa central', 'Central European history'], DC: ['Historia de Francia', 'French history'],
-    DD: ['Historia de Alemania', 'German history'], DE: ['Historia del Mediterráneo', 'Mediterranean history'],
-    DG: ['Historia de Roma', 'Roman history'], DS: ['Historia de Asia', 'Asian history'],
-    DT: ['Historia de África', 'African history'], DU: ['Historia de Oceanía', 'Oceanian history'],
-    F1: ['Historia de EE. UU.', 'US history'], E0: ['Historia de América', 'American history'],
-    BX: ['Confesiones cristianas', 'Christian denominations'], BV: ['Teología práctica', 'Practical theology'],
-    BS: ['Biblia', 'Bible'], BR: ['Cristianismo', 'Christianity'], BQ: ['Budismo', 'Buddhism'],
-    BL: ['Religiones comparadas', 'Comparative religion'], AP: ['Prensa y periódicos', 'Periodicals'],
-    QL: ['Zoología', 'Zoology'], QH: ['Biología', 'Biology'], QC: ['Física', 'Physics'],
-    QA: ['Matemáticas', 'Mathematics'], QK: ['Botánica', 'Botany'],
-  };
-  function etiquetaMat(code) {
-    if (!code) return L.sinclasif;
-    var e = MAT2[code] || MAT[code[0]];
-    return e ? e[ES ? 0 : 1] : (ES ? 'Otras materias' : 'Other subjects');
-  }
-  var SRCN = { se: 'Standard Ebooks', pg: 'Project Gutenberg', el: 'Elejandría', ws: 'Wikisource', tec: ES ? 'Técnico' : 'Technical' };
+  var FICCION = ['nov', 'cue', 'poe', 'tea', 'cf', 'mis', 'ter', 'ave', 'inf', 'mit', 'hum', 'lit'];
+  var NOFICCION = ['bio', 'his', 'via', 'fil', 'rel', 'ens', 'cie', 'soc', 'art', 'len', 'pro'];
+  function genLabel(g) { var e = GEN[g] || GEN.lit; return e[ES ? 0 : 1]; }
+  var SRCN = { se: 'Standard Ebooks', pg: 'Project Gutenberg', el: 'Elejandría', ws: 'Wikisource', tec: ES ? 'Técnicos con licencia abierta' : 'Open-licence technical' };
+
   var input = root.querySelector('input[type="search"]');
   var list = root.querySelector('.lib-list');
   var status = root.querySelector('.lib-status');
   var moreBtn = root.querySelector('.lib-more');
   var facetBox = root.querySelector('.lib-facets');
+  var genBox = root.querySelector('.lib-genres');
   var all = [];
-  var filtro = { lang: '', mat: '', era: '', src: '' };
+  var filtro = { gen: '', lang: '', era: '', src: '' };
   var orden = '';
   var shown = PAGE;
   var restoPedido = false;
@@ -101,19 +100,22 @@
   var fondoPendiente = 0;
 
   function fmt(s, p) { return s.replace(/\{(\w+)\}/g, function (_, k) { return p[k]; }); }
-  function fold(s) { return (s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); }
-  // `key` es la huella sobre la que busca el cajón (título y autor, sin acentos ni mayúsculas). Se
-  // ponía en ninguna parte: el buscador filtraba sobre `undefined` y reventaba con
-  // «Cannot read properties of undefined (reading 'indexOf')», que dejaba la lista intacta y parecía
-  // que no pasaba nada.
+  // Sin acentos, sin mayúsculas y con la puntuación como espacio: «“We”», «D'Artagnan» y
+  // «Ruy-Blas» se encuentran escribiendo las palabras sin más.
+  function fold(s) {
+    return (s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9ñç]+/g, ' ').trim();
+  }
+  // Huellas de búsqueda, puestas en el único sitio donde entran filas (también las del fondo): un
+  // campo que el filtro lee y nadie asigna mata render() sin dejar rastro en la página.
   function ponerClave(b) {
-    b.key = fold((b.title || '') + ' ' + (b.author || ''));
+    b.ft = ' ' + fold(b.title) + ' ';
+    b.fa = ' ' + fold(b.author) + ' ';
+    b.key = b.ft + b.fa;
     return b;
   }
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
 
-  // Época = siglo de nacimiento del autor. Los años a.C. tienen su propio tramo en lugar de caer
-  // en «sin dato», que es lo que hacía perder a Platón y a Séneca.
+  // Época = siglo de nacimiento del autor. Los años a.C. tienen su propio tramo.
   function epoca(y) {
     if (y === null || y === undefined) return L.sindato;
     if (y < 0) return ES ? 'Antigüedad (a.C.)' : 'Antiquity (BC)';
@@ -124,169 +126,310 @@
     if (y < 1900) return ES ? 'fin del XIX (1850-1899)' : 'late 19th (1850–1899)';
     return ES ? 'siglo XX' : '20th century';
   }
-  function materia(c) {
-    return etiquetaMat(c);
+
+  // ── búsqueda ──────────────────────────────────────────────────────────────────────────
+  // Cada palabra de la consulta tiene que estar en el título o en el autor, en cualquier orden
+  // («cervantes quijote» encuentra «Don Quijote», de Cervantes). Las que se escriben enteras
+  // puntúan más que las que solo son un trozo; título y autor pesan lo mismo, porque «austen» busca
+  // sus novelas antes que los libros sobre ella, y eso lo desempata lo destacado.
+  var consulta = { q: '', toks: [] };
+  function prepararConsulta() {
+    var q = fold(input.value);
+    consulta = { q: q, toks: q ? q.split(' ') : [] };
+  }
+  function puntua(b) {
+    var toks = consulta.toks;
+    if (!toks.length) return 1;
+    var s = 0;
+    for (var i = 0; i < toks.length; i++) {
+      var t = toks[i];
+      if (b.key.indexOf(t) === -1) return 0;
+      if (b.ft.indexOf(' ' + t + ' ') !== -1) s += 6;
+      else if (b.ft.indexOf(' ' + t) !== -1) s += 4;
+      else if (b.fa.indexOf(' ' + t + ' ') !== -1) s += 6;
+      else if (b.fa.indexOf(' ' + t) !== -1) s += 4;
+      else s += 1;
+    }
+    var q = ' ' + consulta.q + ' ';
+    if (b.ft === q) s += 40;
+    else if (b.ft.indexOf(q) === 0) s += 20;
+    else if (b.ft.indexOf(q) !== -1) s += 10;
+    if (b.fa === q) s += 15;
+    else if (b.fa.indexOf(q) !== -1) s += 10;
+    return s;
+  }
+  // Destacado: puntos de las estanterías curadas de Gutenberg o puesto de popularidad de Standard
+  // Ebooks (scripts/catalogo-generos.mjs). El idioma de la página pesa: en /es/muestra/ un clásico
+  // en español sale antes que otro igual de señalado en inglés.
+  function peso(b) {
+    var p = Math.log(1 + (b.pop || 0));
+    if (b.lang === LANG) p += 1.5;
+    if (b.src === 'se') p += 0.5; // edición revisada: a igual demanda, primero
+    return p;
   }
 
+  function casa(b, skip) {
+    if (skip !== 'gen' && filtro.gen && b.gen !== filtro.gen) return false;
+    if (skip !== 'lang' && filtro.lang && b.lang !== filtro.lang) return false;
+    if (skip !== 'era' && filtro.era && b.era !== filtro.era) return false;
+    if (skip !== 'src' && filtro.src && b.src !== filtro.src) return false;
+    return !consulta.toks.length || b._s > 0;
+  }
+
+  function ordenar(hits) {
+    var loc = ES ? 'es' : 'en';
+    var porTitulo = function (a, b) { return String(a.title || '').localeCompare(String(b.title || ''), loc); };
+    if (orden === 'year') return hits.sort(function (a, b) { return (a.year === null || a.year === undefined ? 9999 : a.year) - (b.year === null || b.year === undefined ? 9999 : b.year) || porTitulo(a, b); });
+    if (orden === 'year-desc') return hits.sort(function (a, b) { return (b.year === null || b.year === undefined ? -9999 : b.year) - (a.year === null || a.year === undefined ? -9999 : a.year) || porTitulo(a, b); });
+    if (orden === 'author') return hits.sort(function (a, b) { return String(a.author || '').localeCompare(String(b.author || ''), loc) || porTitulo(a, b); });
+    if (orden === 'title') return hits.sort(porTitulo);
+    // Por defecto: lo que mejor casa con la búsqueda y, a igualdad, lo más destacado.
+    // Lo destacado pesa también dentro de la búsqueda (×2), para que entre coincidencias parecidas
+    // gane la obra conocida; un título exacto (+40) sigue mandando.
+    return hits.sort(function (a, b) { return b._s + 2 * b._p - (a._s + 2 * a._p) || porTitulo(a, b); });
+  }
+
+  // ── filas ─────────────────────────────────────────────────────────────────────────────
+  function enlace(id, title) { return base + 'app/?sample=' + encodeURIComponent(id) + '&t=' + encodeURIComponent(title || ''); }
   function row(b) {
     var li = el('li', 'lib-row');
     var main = el('div', 'lib-main');
     main.appendChild(el('span', 'lib-title', b.title));
-    main.appendChild(el('span', 'lib-author', b.author));
+    if (b.author) {
+      // El autor es un atajo: pulsarlo busca sus otras obras.
+      var au = el('button', 'lib-author', b.author);
+      au.type = 'button';
+      au.title = fmt(L.byAuthor, { a: b.author });
+      au.addEventListener('click', function () {
+        input.value = String(b.author).split(',')[0].trim();
+        filtro.gen = '';
+        cambio();
+        input.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      });
+      main.appendChild(au);
+    }
     var meta = el('span', 'lib-meta');
-    meta.appendChild(el('span', 'lib-tag', b.kind === 'tec' ? L.tech : L.lit));
-    meta.appendChild(document.createTextNode(b.format.toUpperCase() + ' · ' + (LANGNAME[b.lang] || (b.lang || '').toUpperCase()) + ' · ' + b.license + ' · '));
+    meta.appendChild(el('span', 'lib-tag', genLabel(b.gen)));
+    var trozos = [LANGNAME[b.lang] || (b.lang || '').toUpperCase(), b.format.toUpperCase()];
+    // El año es el de nacimiento del firmante más antiguo según la fuente (a veces el del autor
+    // adaptado, no el del adaptador): se enseña sin etiqueta, como orientación de época.
+    if (b.year !== null && b.year !== undefined) trozos.push(b.year < 0 ? -b.year + (ES ? ' a.C.' : ' BC') : String(b.year));
+    meta.appendChild(document.createTextNode(trozos.join(' · ') + ' · ' + b.license + ' · '));
     var src = el('a', null, b.sourceName);
     src.href = b.home; src.rel = 'noopener'; src.target = '_blank';
     meta.appendChild(src);
-    if (b.mat !== L.sinclasif) meta.appendChild(document.createTextNode(' · ' + b.mat));
-    if (b.year !== null && b.year !== undefined) meta.appendChild(document.createTextNode(' · ' + (b.year < 0 ? (ES ? 'a.C. ' : 'BC ') + -b.year : b.year)));
     // La misma obra en otro idioma va en la misma fila, no en otra (Pro Git EN/ES parecía duplicado).
     (b.alt || []).forEach(function (o) {
       meta.appendChild(document.createTextNode(' · '));
       var a = el('a', 'lib-alt', L.alsoIn[o.lang] || o.lang.toUpperCase());
-      a.href = base + 'app/?sample=' + encodeURIComponent(o.id) + '&t=' + encodeURIComponent(o.title || '');
+      a.href = enlace(o.id, o.title);
       a.setAttribute('data-umami-event', 'Free library read');
       a.setAttribute('data-umami-event-kind', o.kind);
       meta.appendChild(a);
     });
     main.appendChild(meta);
     var go = el('a', 'lib-read', L.read);
-    go.href = base + 'app/?sample=' + encodeURIComponent(b.id) + '&t=' + encodeURIComponent(b.title);
+    go.href = enlace(b.id, b.title);
+    go.setAttribute('aria-label', L.read + ': ' + b.title);
     go.setAttribute('data-umami-event', 'Free library read');
     go.setAttribute('data-umami-event-kind', b.kind);
+    go.setAttribute('data-umami-event-genre', b.gen);
     li.appendChild(main);
     li.appendChild(go);
     return li;
   }
 
-  // Un filtro casa si pasa todos los ejes activos salvo el que se esté contando (`skip`): así el
-  // contador de Idioma dice cuántos hay en cada idioma CON lo de Materia y Época ya aplicado, que es
-  // lo que espera quien está filtrando. Contar sobre todo el catálogo era mentir con números.
-  function casa(b, skip) {
-    if (skip !== 'lang' && filtro.lang && b.lang !== filtro.lang) return false;
-    if (skip !== 'mat' && filtro.mat && (b.matCode || '').indexOf(filtro.mat) !== 0) return false;
-    if (skip !== 'era' && filtro.era && b.era !== filtro.era) return false;
-    if (skip !== 'src' && filtro.src && b.src !== filtro.src) return false;
-    var q = fold(input.value.trim());
-    return !q || (b.key || '').indexOf(q) !== -1;
+  // ── filtros ───────────────────────────────────────────────────────────────────────────
+  function contar(campo) {
+    var o = {};
+    for (var i = 0; i < all.length; i++) {
+      var b = all[i];
+      if (casa(b, campo)) o[b[campo]] = (o[b[campo]] || 0) + 1;
+    }
+    return o;
+  }
+  function porCuenta(o) {
+    return Object.keys(o).map(function (k) { return [k, o[k]]; }).sort(function (a, b) { return b[1] - a[1]; });
   }
 
-  function opciones(campo, etiqueta, valores, grupos) {
+  function select(campo, etiqueta, pares) {
     var sel = el('select');
     sel.setAttribute('aria-label', etiqueta);
-    var vacio = el('option', null, etiqueta);
+    sel.setAttribute('data-facet', campo);
+    var vacio = el('option', null, etiqueta + ': ' + L.all.toLowerCase());
     vacio.value = '';
     sel.appendChild(vacio);
-    if (grupos) {
-      // Materia va en dos niveles: la letra agrupa (Literatura) y las subclases filtran (PA).
-      grupos.forEach(function (g) {
-        var og = el('optgroup');
-        og.setAttribute('label', g.etiqueta);
-        g.opciones.forEach(function (p) {
-          var o = el('option', null, p[0] + ' (' + p[1].toLocaleString(ES ? 'es' : 'en') + ')');
-          o.value = p[2];
-          og.appendChild(o);
-        });
-        if (og.children.length) sel.appendChild(og);
-      });
-    } else {
-      valores.forEach(function (p) {
-        var o = el('option', null, p[0] + ' (' + p[1].toLocaleString(ES ? 'es' : 'en') + ')');
-        o.value = p[2];
-        sel.appendChild(o);
-      });
+    pares.forEach(function (p) {
+      var o = el('option', null, p[0] + ' (' + p[1].toLocaleString(NUM) + ')');
+      o.value = p[2];
+      sel.appendChild(o);
+    });
+    // Un valor de la URL que ya no tiene obras (otro filtro lo vació) se mantiene visible.
+    if (filtro[campo] && !sel.querySelector('option[value="' + CSS.escape(filtro[campo]) + '"]')) {
+      var x = el('option', null, filtro[campo] + ' (0)');
+      x.value = filtro[campo];
+      sel.appendChild(x);
     }
     sel.value = filtro[campo];
-    sel.addEventListener('change', function () { filtro[campo] = sel.value; shown = PAGE; render(); });
+    sel.addEventListener('change', function () { filtro[campo] = sel.value; cambio(); });
     return sel;
+  }
+
+  function chip(g, n, total) {
+    var b = el('button', 'lib-chip');
+    b.type = 'button';
+    b.setAttribute('data-gen', g);
+    b.setAttribute('aria-pressed', String(filtro.gen === g));
+    b.appendChild(el('span', null, g ? genLabel(g) : L.all));
+    b.appendChild(el('span', 'lib-chip-n', (g ? n : total).toLocaleString(NUM)));
+    if (g && !n && filtro.gen !== g) b.disabled = true;
+    b.addEventListener('click', function () {
+      filtro.gen = filtro.gen === g ? '' : g;
+      cambio();
+    });
+    return b;
+  }
+
+  function pintarGeneros() {
+    if (!genBox) return;
+    var c = contar('gen');
+    var total = 0;
+    Object.keys(c).forEach(function (k) { total += c[k]; });
+    // En el teléfono cada grupo es una tira que se desliza: se repinta entera, así que se guarda
+    // dónde estaba cada una y después se trae a la vista el género elegido. Sin esto, tocar
+    // «Poesía» devolvía la tira al principio y el botón pulsado quedaba fuera de la pantalla.
+    var antes = Array.prototype.map.call(genBox.querySelectorAll('.lib-chips'), function (x) { return x.scrollLeft; });
+    genBox.textContent = '';
+    var todos = el('div', 'lib-genrow');
+    todos.appendChild(el('span', 'lib-genlabel'));
+    var solo = el('div', 'lib-chips');
+    solo.appendChild(chip('', 0, total));
+    todos.appendChild(solo);
+    genBox.appendChild(todos);
+    [[L.fic, FICCION], [L.nofic, NOFICCION]].forEach(function (grupo) {
+      var fila = el('div', 'lib-genrow');
+      fila.setAttribute('role', 'group');
+      fila.setAttribute('aria-label', grupo[0]);
+      fila.appendChild(el('span', 'lib-genlabel', grupo[0]));
+      var chips = el('div', 'lib-chips');
+      grupo[1]
+        .filter(function (g) { return c[g] || filtro.gen === g; })
+        .sort(function (a, b) { return (c[b] || 0) - (c[a] || 0); })
+        .forEach(function (g) { chips.appendChild(chip(g, c[g] || 0)); });
+      fila.appendChild(chips);
+      genBox.appendChild(fila);
+    });
+    Array.prototype.forEach.call(genBox.querySelectorAll('.lib-chips'), function (tira, i) {
+      if (antes[i]) tira.scrollLeft = antes[i];
+      var on = tira.querySelector('.lib-chip[aria-pressed="true"]');
+      if (on && tira.scrollWidth > tira.clientWidth) {
+        var izq = on.offsetLeft - tira.offsetLeft;
+        if (izq < tira.scrollLeft || izq + on.offsetWidth > tira.scrollLeft + tira.clientWidth) tira.scrollLeft = Math.max(0, izq - 24);
+      }
+    });
   }
 
   function pintarFacetas() {
     if (!facetBox) return;
-    var cuenta = { lang: {}, mat: {}, era: {}, src: {} };
-    var codigos = {};
-    all.forEach(function (b) {
-      if (casa(b, 'lang')) cuenta.lang[b.lang] = (cuenta.lang[b.lang] || 0) + 1;
-      if (casa(b, 'era')) cuenta.era[b.era] = (cuenta.era[b.era] || 0) + 1;
-      if (casa(b, 'src')) cuenta.src[b.src] = (cuenta.src[b.src] || 0) + 1;
-      if (casa(b, 'mat')) {
-        var c = b.matCode || '?';
-        codigos[c] = (codigos[c] || 0) + 1;
-        cuenta.mat[c[0]] = (cuenta.mat[c[0]] || 0) + 1;
-      }
-    });
-    var orden = function (o) {
-      return Object.keys(o).map(function (k) { return [k, o[k]]; }).sort(function (a, b) { return b[1] - a[1]; });
-    };
     facetBox.textContent = '';
-    facetBox.appendChild(opciones('lang', L.lang, orden(cuenta.lang).map(function (p) { return [LANGNAME[p[0]] || p[0].toUpperCase(), p[1], p[0]]; })));
-    // Materia: un grupo por letra (con su total) y dentro, las subclases con obras.
-    var grupos = orden(cuenta.mat).map(function (p) {
-      var letra = p[0];
-      // Solo se listan las subclases que tienen nombre propio y obras: un código suelto sin etiqueta
-      // («PL», «P») no le dice nada al lector, y esas obras ya están dentro del total de su materia.
-      var dentro = orden(codigos)
-        .filter(function (c) { return c[0][0] === letra && c[0].length > 1 && MAT2[c[0]]; })
-        .map(function (c) { return [etiquetaMat(c[0]), c[1], c[0]]; });
-      var total = [etiquetaMat(letra) + (ES ? ' (toda)' : ' (all)'), p[1], letra];
-      return { etiqueta: etiquetaMat(letra), opciones: [total].concat(dentro.length > 1 ? dentro : []) };
-    });
-    facetBox.appendChild(opciones('mat', L.mat, null, grupos));
-    facetBox.appendChild(opciones('era', L.era, orden(cuenta.era).map(function (p) { return [p[0], p[1], p[0]]; })));
-    facetBox.appendChild(opciones('src', L.src, orden(cuenta.src).map(function (p) { return [SRCN[p[0]] || p[0], p[1], p[0]]; })));
-  }
-
-  // Orden explícito: el de serie (por fuente: técnicos, luego clásicos curados, luego el fondo) no
-  // sirve para nada cuando ya has filtrado y quieres, por ejemplo, el más antiguo que haya.
-  function ordenar(hits) {
-    if (!orden) return hits;
-    var c = hits.slice();
-    if (orden === 'year') c.sort(function (a, b) { return (a.year || 9999) - (b.year || 9999); });
-    else if (orden === 'year-desc') c.sort(function (a, b) { return (b.year || 0) - (a.year || 0); });
-    else if (orden === 'author') c.sort(function (a, b) { return String(a.author || '').localeCompare(String(b.author || ''), ES ? 'es' : 'en'); });
-    else c.sort(function (a, b) { return String(a.title || '').localeCompare(String(b.title || ''), ES ? 'es' : 'en'); });
-    return c;
+    facetBox.appendChild(select('lang', L.lang, porCuenta(contar('lang')).map(function (p) { return [LANGNAME[p[0]] || p[0].toUpperCase(), p[1], p[0]]; })));
+    // La época va en orden cronológico, no por cuenta: así se lee como una línea del tiempo.
+    var eras = [ES ? 'Antigüedad (a.C.)' : 'Antiquity (BC)', ES ? 'antes de 1600' : 'before 1600', ES ? 'siglo XVII' : '17th century', ES ? 'siglo XVIII' : '18th century', ES ? 'siglo XIX (1800-1849)' : '19th century (1800–1849)', ES ? 'fin del XIX (1850-1899)' : 'late 19th (1850–1899)', ES ? 'siglo XX' : '20th century', L.sindato];
+    var ce = contar('era');
+    facetBox.appendChild(select('era', L.era, eras.filter(function (e) { return ce[e]; }).map(function (e) { return [e, ce[e], e]; })));
+    facetBox.appendChild(select('src', L.src, porCuenta(contar('src')).map(function (p) { return [SRCN[p[0]] || p[0], p[1], p[0]]; })));
+    if (filtro.gen || filtro.lang || filtro.era || filtro.src || consulta.q) {
+      var x = el('button', 'lib-clear', L.clear);
+      x.type = 'button';
+      x.addEventListener('click', function () {
+        filtro = { gen: '', lang: '', era: '', src: '' };
+        input.value = '';
+        cambio();
+      });
+      facetBox.appendChild(x);
+    }
   }
 
   function pintarOrden() {
     var tools = root.querySelector('.lib-tools');
     if (!tools || tools.querySelector('.lib-sort')) return;
     var s = el('select', 'lib-sort');
-    s.setAttribute('aria-label', ES ? 'Orden' : 'Sort');
+    s.setAttribute('aria-label', L.sort);
     [
-      ['', ES ? 'Como viene' : 'Default'],
+      ['', ES ? 'Destacados' : 'Featured'],
       ['title', ES ? 'Título (A-Z)' : 'Title (A-Z)'],
       ['author', ES ? 'Autor (A-Z)' : 'Author (A-Z)'],
-      ['year', ES ? 'Más antiguos' : 'Oldest first'],
-      ['year-desc', ES ? 'Más recientes' : 'Newest first'],
+      ['year', ES ? 'Autores más antiguos' : 'Oldest authors'],
+      ['year-desc', ES ? 'Autores más recientes' : 'Newest authors'],
     ].forEach(function (o) {
       var op = el('option', null, o[1]);
       op.value = o[0];
       s.appendChild(op);
     });
-    s.addEventListener('change', function () { orden = s.value; shown = PAGE; render(); });
+    s.value = orden;
+    s.addEventListener('change', function () { orden = s.value; cambio(); });
     tools.appendChild(s);
   }
 
+  // ── estado en la URL ──────────────────────────────────────────────────────────────────
+  var PARAMS = { q: 'q', gen: 'genero', lang: 'idioma', era: 'epoca', src: 'edicion', orden: 'orden' };
+  function leerUrl() {
+    var p = new URLSearchParams(location.search);
+    input.value = p.get(PARAMS.q) || '';
+    filtro.gen = p.get(PARAMS.gen) || '';
+    if (filtro.gen && !GEN[filtro.gen]) filtro.gen = '';
+    filtro.lang = p.get(PARAMS.lang) || '';
+    filtro.era = p.get(PARAMS.era) || '';
+    filtro.src = p.get(PARAMS.src) || '';
+    orden = p.get(PARAMS.orden) || '';
+  }
+  function escribirUrl() {
+    var p = new URLSearchParams(location.search);
+    var v = { q: input.value.trim(), gen: filtro.gen, lang: filtro.lang, era: filtro.era, src: filtro.src, orden: orden };
+    Object.keys(PARAMS).forEach(function (k) { if (v[k]) p.set(PARAMS[k], v[k]); else p.delete(PARAMS[k]); });
+    var qs = p.toString();
+    try {
+      history.replaceState(history.state, '', location.pathname + (qs ? '?' + qs : '') + location.hash);
+    } catch {
+      // sin historial (vista previa, iframe con sandbox): el filtro funciona igual, solo no se comparte
+    }
+  }
+
+  function cambio() { shown = PAGE; escribirUrl(); render(); }
+
   function render() {
+    prepararConsulta();
+    for (var i = 0; i < all.length; i++) all[i]._s = puntua(all[i]);
     var hits = ordenar(all.filter(function (b) { return casa(b, null); }));
+    pintarGeneros();
     pintarFacetas();
+    var sortSel = root.querySelector('.lib-sort');
+    if (sortSel) sortSel.value = orden;
     list.textContent = '';
     var frag = document.createDocumentFragment();
     hits.slice(0, shown).forEach(function (b) { frag.appendChild(row(b)); });
     list.appendChild(frag);
-    status.textContent = hits.length ? (hits.length === 1 ? L.countOne : fmt(L.count, { n: hits.length.toLocaleString(ES ? 'es' : 'en') })) : fmt(L.none, { q: input.value.trim() });
-    var rest = hits.length - shown;
+    var q = input.value.trim();
+    var n = hits.length;
+    if (!n) status.textContent = q ? fmt(L.none, { q: q }) : L.noneFiltro;
+    else if (q) status.textContent = fmt(n === 1 ? L.countQOne : L.countQ, { n: n.toLocaleString(NUM), q: q });
+    else status.textContent = n === 1 ? L.countOne : fmt(L.count, { n: n.toLocaleString(NUM) });
+    var rest = n - shown;
     moreBtn.hidden = rest <= 0;
     if (rest > 0) moreBtn.textContent = fmt(L.more, { n: Math.min(rest, PAGE) });
-    // El resto del fondo se ofrece cuando ya hay algo en pantalla, no antes.
     var ya = root.querySelector('.lib-fondo');
     if (fondoPendiente > 0 && !restoPedido && !ya) {
-      ya = el('button', 'lib-more lib-fondo', fmt(L.fondo, { n: fondoPendiente.toLocaleString(ES ? 'es' : 'en') }));
+      ya = el('button', 'lib-more lib-fondo', fmt(L.fondo, { n: fondoPendiente.toLocaleString(NUM) }));
       ya.addEventListener('click', function () { pedirResto(ya); });
       moreBtn.parentNode.insertBefore(ya, moreBtn.nextSibling);
     }
+  }
+
+  function preparar(b) {
+    ponerClave(b);
+    b.era = epoca(b.year);
+    b._p = peso(b);
+    return b;
   }
 
   function pedirResto(btn) {
@@ -297,17 +440,16 @@
     fetch(base + 'assets/muestra/catalogo-completo.json')
       .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
       .then(function (c) {
-        all = all.concat((c.pg || []).map(desdePg).map(ponerClave)).sort(function (a, b) { return a.key < b.key ? -1 : 1; });
+        all = all.concat((c.pg || []).map(desdePg).map(preparar));
         fondoPendiente = 0;
-        btn.parentNode.removeChild(btn);
+        if (btn.parentNode) btn.parentNode.removeChild(btn);
         render();
       })
       .catch(function () {
         btn.disabled = false;
-        btn.textContent = fmt(L.fondo, { n: fondoPendiente.toLocaleString(ES ? 'es' : 'en') });
+        btn.textContent = fmt(L.fondo, { n: fondoPendiente.toLocaleString(NUM) });
         restoPedido = false;
-        // Un solo reintento: son 3,5 MB y si el primer intento falla (red móvil, pestaña de fondo)
-        // el lector se queda con 4.000 de 48.000 y unos contadores que no cuadran con la página.
+        // Un solo reintento: son 3,5 MB y en red móvil el primero puede fallar.
         if (!reintentado) {
           reintentado = true;
           setTimeout(function () { if (!restoPedido) pedirResto(btn); }, 4000);
@@ -315,16 +457,16 @@
       });
   }
 
-  // [id, título, autor, idioma, clase LoCC, año] de Gutenberg → fila de la lista.
+  // [id, título, autor, idioma, LoCC, año, género, descargas] de Gutenberg → fila de la lista.
   function desdePg(w) {
     return {
-      id: 'pg:' + w[0], kind: 'lit', title: w[1], author: w[2], lang: w[3] || 'en', matCode: w[4] || '', mat: materia(w[4]),
-      year: w[5], era: epoca(w[5]), src: 'pg', format: 'epub',
-      license: ES ? 'Dominio público en España' : 'Public domain in Spain',
+      id: 'pg:' + w[0], kind: 'lit', title: w[1], author: w[2], lang: w[3] || 'en', year: w[5], gen: w[6] || 'lit', pop: w[7] || 0,
+      src: 'pg', format: 'epub', license: ES ? 'Dominio público en España' : 'Public domain in Spain',
       home: 'https://www.gutenberg.org/ebooks/' + w[0], sourceName: 'Project Gutenberg',
     };
   }
 
+  leerUrl();
   Promise.all([
     fetch(base + 'assets/muestra/catalogo.json').then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }),
     fetch(base + 'assets/muestra/catalogo-es.json').then(function (r) { return r.ok ? r.json() : { pg: [], el: [] }; }).catch(function () { return { pg: [], el: [] }; }),
@@ -333,22 +475,21 @@
       var c = res[0];
       var curada = res[1];
       var tec = c.tecnicos.map(function (b) {
-        return { id: 'tec:' + b.id, kind: 'tec', title: b.title, author: b.author, lang: b.lang, format: b.format, license: b.license, home: b.home, src: 'tec', matCode: 'T', mat: ES ? 'Técnico' : 'Technical', era: L.sindato, year: null, sourceName: new URL(b.home).hostname.replace(/^www\./, '') };
+        return { id: 'tec:' + b.id, kind: 'tec', title: b.title, author: b.author, lang: b.lang, format: b.format, license: b.license, home: b.home, src: 'tec', gen: 'pro', year: null, pop: 6, sourceName: new URL(b.home).hostname.replace(/^www\./, '') };
       });
       var se = c.se.map(function (b) {
-        return { id: 'se:' + b.p, kind: 'lit', title: b.t, author: b.a, lang: 'en', format: 'epub', license: ES ? 'Dominio público en EE. UU.' : 'Public domain in the US', home: 'https://standardebooks.org/ebooks/' + b.p, src: 'se', matCode: 'P', mat: ES ? 'Literatura' : 'Literature', era: L.sindato, year: null, sourceName: 'Standard Ebooks' };
+        return { id: 'se:' + b.p, kind: 'lit', title: b.t, author: b.a, lang: 'en', format: 'epub', license: ES ? 'Dominio público en EE. UU.' : 'Public domain in the US', home: 'https://standardebooks.org/ebooks/' + b.p, src: 'se', gen: b.g || 'nov', year: b.y === undefined ? null : b.y, pop: b.n || 0, sourceName: 'Standard Ebooks' };
       });
-      // Ediciones de la misma obra (`work` en tecnicos.json) en una sola fila, en el sitio de la
-      // primera: el botón abre la del idioma de la página y las demás salen como «También en…».
-      var lang = ES ? 'es' : 'en';
+      // Ediciones de la misma obra (`work` en tecnicos.json) en una sola fila: el botón abre la del
+      // idioma de la página y las demás salen como «También en…».
       var obras = {};
       c.tecnicos.forEach(function (raw, i) { if (raw.work) (obras[raw.work] = obras[raw.work] || []).push(tec[i]); });
       var filas = [];
       c.tecnicos.forEach(function (raw, i) {
         var w = raw.work;
         if (!w) { filas.push(tec[i]); return; }
-        if (obras[w] === null) return; // obra ya puesta
-        var eds = obras[w].slice().sort(function (x, y) { return (y.lang === lang) - (x.lang === lang); });
+        if (obras[w] === null) return;
+        var eds = obras[w].slice().sort(function (x, y) { return (y.lang === LANG) - (x.lang === LANG); });
         var fila = {};
         for (var k in eds[0]) fila[k] = eds[0][k];
         fila.alt = eds.slice(1);
@@ -356,37 +497,31 @@
         obras[w] = null;
       });
       var pgEs = (curada.pg || []).map(desdePg);
+      // [id, título, autor, LoCC, año, formato, género, descargas] de Elejandría.
       var el_ = (curada.el || []).map(function (w) {
         return {
-          id: 'el:' + w[0], kind: 'lit', title: w[1], author: w[2], lang: 'es', matCode: w[3] || '', mat: materia(w[3]),
-          year: w[4], era: epoca(w[4]), src: 'el', format: 'epub',
-          license: ES ? 'Dominio público o licencia abierta' : 'Public domain or open licence',
-          format: w[5] || 'epub', home: 'https://www.elejandria.com/libro/' + w[0], sourceName: 'Elejandría',
+          id: 'el:' + w[0], kind: 'lit', title: w[1], author: w[2], lang: 'es', year: w[4], gen: w[6] || 'lit', pop: w[7] || 0, src: 'el',
+          format: w[5] || 'epub', license: ES ? 'Dominio público o licencia abierta' : 'Public domain or open licence',
+          home: 'https://www.elejandria.com/libro/' + w[0], sourceName: 'Elejandría',
         };
       });
-      // Obras compuestas desde Wikisource (EPUB generado por nosotros, con su atribución dentro).
       var wiki = (c.wiki || []).map(function (w) {
-        var anio = w.authorYear === undefined ? null : w.authorYear;
         return {
-          id: 'ws:' + w.id, kind: 'lit', title: w.title, author: w.author, lang: w.lang || 'es',
-          matCode: 'P', mat: ES ? 'Literatura' : 'Literature', year: anio, era: epoca(anio), src: 'ws',
-          format: w.format || 'epub', license: w.licence || (ES ? 'Dominio público' : 'Public domain'),
+          id: 'ws:' + w.id, kind: 'lit', title: w.title, author: w.author, lang: w.lang || 'es', year: w.authorYear === undefined ? null : w.authorYear,
+          // Compuestas a mano a partir de Wikisource: clásicos elegidos, cuentan como destacados.
+          gen: w.genre || 'lit', pop: 9, src: 'ws', format: w.format || 'epub', license: w.licence || (ES ? 'Dominio público' : 'Public domain'),
           home: w.source, sourceName: 'Wikisource',
         };
       });
-      // Los técnicos primero: son pocos y en la lista larga de clásicos se perderían.
-      all = filas.concat(se, pgEs, el_, wiki).map(ponerClave);
-      all.forEach(function (b) { b.key = fold(b.title + ' ' + b.author); });
-      // Cuántas obras quedan fuera de lo cargado, según el índice de ids del catálogo.
+      all = filas.concat(se, pgEs, el_, wiki).map(preparar);
       var cargados = {};
       all.forEach(function (b) { if (b.id.indexOf('pg:') === 0) cargados[b.id.slice(3)] = 1; });
       fondoPendiente = (c.pgIds || []).filter(function (n) { return !cargados[String(n)]; }).length;
       root.classList.add('is-ready');
       pintarOrden();
       render();
-      // El fondo se pide solo, en segundo plano: con los contadores por faceta, filtrar sobre 4.000
-      // de 48.000 daría números que no cuadran con la promesa de la página. El botón sigue ahí por
-      // si el navegador no llega (o el lector prefiere no bajarlo).
+      // El fondo se pide solo, en segundo plano: con los contadores por género, filtrar sobre 4.000
+      // de 48.000 daría números que no cuadran con la página. El botón queda por si no llega.
       if (fondoPendiente > 0) {
         setTimeout(function () {
           var b = root.querySelector('.lib-fondo');
@@ -397,6 +532,8 @@
     .catch(function () { status.textContent = L.err; });
 
   var timer;
-  input.addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(function () { shown = PAGE; render(); }, 120); });
+  input.addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(cambio, 150); });
+  // Enter no envía nada (no hay formulario), pero en el móvil cierra el teclado.
+  input.addEventListener('keydown', function (e) { if (e.key === 'Enter') input.blur(); });
   moreBtn.addEventListener('click', function () { shown += PAGE; render(); });
 })();

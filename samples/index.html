@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <script src="../assets/landing/prefs.js?v=20261108a"></script>
-<title>Four books, free to read — BookReader samples</title>
-<meta name="description" content="Four public-domain books, free to download and open in BookReader: two classics in English and two in Spanish. No account, no paywall.">
+<title>48,000 free books to read — BookReader free library</title>
+<meta name="description" content="Search 48,000 public-domain classics and open-licence technical books by title, author or genre, and read them in BookReader with one click. No account, no paywall.">
 <meta property="og:type" content="article">
-<meta property="og:title" content="Four books, free to read — BookReader samples">
-<meta property="og:description" content="Public-domain editions to try the reader with: Frankenstein, The Time Machine, Niebla and Bodas de sangre.">
+<meta property="og:title" content="48,000 free books to read — BookReader">
+<meta property="og:description" content="Novels, poetry, drama, mystery, history and philosophy in the public domain, plus technical books under open licences. Search and read in one click.">
 <meta property="og:url" content="https://bookreader.raiatech.com/samples/">
 <meta property="og:image" content="https://bookreader.raiatech.com/assets/muestra/frankenstein.webp?v=3">
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
@@ -20,7 +20,7 @@
 <link rel="icon" href="../app/icons/icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="../app/css/themes.css">
 <link rel="stylesheet" href="../assets/landing/brand.css?v=20261108b">
-<link rel="stylesheet" href="../assets/landing/samples.css?v=20261124d">
+<link rel="stylesheet" href="../assets/landing/samples.css?v=20261129a">
 <script>
 if (location.hostname === 'bookreader.raiatech.com') {
   var u = document.createElement('script');
@@ -41,11 +41,23 @@ if (location.hostname === 'bookreader.raiatech.com') {
 
 <main class="samples">
   <header>
-    <h1>Four books you can read today.</h1>
-    <p class="lede">Public-domain editions that open in BookReader with one click. No account, no paywall, nothing to sign, and nothing to download to your disk. They are here so you can try the reader with something worth reading — two in English, two in Spanish.</p>
+    <h1 id="libre-h">48,000 free books, one click from reading.</h1>
+    <p class="lede">Classics in the public domain and technical books under open licences, from <a href="https://standardebooks.org/">Standard Ebooks</a>, <a href="https://www.gutenberg.org/">Project Gutenberg</a>, <a href="https://www.elejandria.com/">Elejandría</a> and Wikisource. Search, pick a genre and press “Read”: BookReader opens the book with no account and no paywall. Almost none live on this site: your browser fetches each book from its source.</p>
   </header>
 
-  <h2>The shelf</h2>
+  <section id="libre" class="libre" data-base="../" aria-labelledby="libre-h">
+    <div class="lib-tools">
+      <input type="search" placeholder="Title or author, in any order" aria-label="Search by title or author" autocomplete="off" enterkeyhint="search">
+    </div>
+    <div class="lib-genres" aria-label="Genre"></div>
+    <div class="lib-facets" aria-label="Filters"></div>
+    <p class="lib-status" role="status">Loading the catalogue…</p>
+    <ul class="lib-list"></ul>
+    <button type="button" class="lib-more" hidden></button>
+  </section>
+
+  <h2>Four to start with</h2>
+  <p class="lede">Editions with their own covers, kept on this site so they always open: two in English, two in Spanish.</p>
   <div class="shelf">
     <div class="book">
       <a class="cover" href="../app/?sample=frankenstein" title="Read it now"><img src="../assets/muestra/frankenstein.webp?v=3" alt="Cover of Frankenstein, by Mary Shelley" width="400" height="600" loading="lazy"></a>
@@ -81,23 +93,12 @@ if (location.hostname === 'bookreader.raiatech.com') {
     </div>
   </div>
 
-  <section id="libre" class="libre" data-base="../" aria-labelledby="libre-h">
-    <h2 id="libre-h">The free library</h2>
-    <p class="lede">Over 48,000 works from <a href="https://standardebooks.org/">Standard Ebooks</a>, <a href="https://www.gutenberg.org/">Project Gutenberg</a>, <a href="https://www.elejandria.com/">Elejandría</a> and Wikisource: public-domain classics plus a shelf of technical books under open licences (under Edition → Technical). We don’t keep a copy of any of them: when you press “Read”, your browser fetches the book from its source and BookReader opens it.</p>
-    <div class="lib-tools">
-      <input type="search" placeholder="Search by title or author" aria-label="Search by title or author" autocomplete="off">
-    </div>
-    <div class="lib-facets" aria-label="Filters"></div>
-    <p class="lib-status" role="status">Loading the catalogue…</p>
-    <ul class="lib-list"></ul>
-    <button type="button" class="lib-more" hidden></button>
-  </section>
 
   <h2>How to read them</h2>
   <div class="steps">
     <div class="step">
       <b>1. Pick a book</b>
-      <p>“Read it now” opens BookReader with that book already loaded. If you would rather keep the file, the link underneath downloads it: no DRM, no watermark.</p>
+      <p>“Read” opens BookReader with that book already loaded. Every source lets you keep the file too: no DRM, no watermark.</p>
     </div>
     <div class="step">
       <b>2. It stays in your library</b>
@@ -110,19 +111,19 @@ if (location.hostname === 'bookreader.raiatech.com') {
   </div>
 
   <h2>Why these books, and what you may do with them</h2>
-  <p class="lede">All four are in the public domain, and each one is credited below. You can copy them, print them, quote them, put them on a USB stick and give them away.</p>
+  <p class="lede">The classics are in the public domain and the technical books carry their own open licence, shown on each row. You can copy the classics, print them, quote them, put them on a USB stick and give them away.</p>
   <ul class="credits">
     <li><b>Frankenstein</b> (1818) and <b>The Time Machine</b> (1895) — editions by <a href="https://standardebooks.org/">Standard Ebooks</a>, whose editorial work is released under CC0. Covers by the same project. Mary Shelley died in 1851 and H. G. Wells in 1946.</li>
     <li><b>Niebla</b> (1914) — text from Project Gutenberg, distributed by <a href="https://www.elejandria.com/">Elejandría</a>. Cover made for this page. Miguel de Unamuno died in 1936.</li>
     <li><b>Bodas de sangre</b> (1933) — text from <a href="https://es.wikisource.org/">Wikisource in Spanish</a>, distributed by Elejandría. Cover made for this page. Federico García Lorca died in 1936.</li>
       <li><b>Covers</b> — <em>Niebla</em>: <em>Morning Mist in the Mountains</em>, Caspar David Friedrich (c. 1808); <em>Bodas de sangre</em>: <em>Duelo a garrotazos</em>, Francisco de Goya (1820-23). Both paintings are in the public domain (<a href="https://commons.wikimedia.org/">Wikimedia Commons</a>); the cover design is ours.</li>
-      <li><b>The free library</b> — classics from <a href="https://standardebooks.org/">Standard Ebooks</a>, which publishes works in the public domain in the United States and releases its own editorial work under CC0. Depending on your country, a few may still be under copyright there. Technical books: each one shows its licence and links to its source; the ones marked NC are offered here only because BookReader gives them away, never as part of a paid plan.</li>
+      <li><b>The free library</b> — Project Gutenberg works are listed only when every author and translator died before 1946, the rule for the public domain in Spain. Classics from <a href="https://standardebooks.org/">Standard Ebooks</a> are in the public domain in the United States and its editorial work is released under CC0; depending on your country, a few may still be under copyright there. Genres come from each source’s own labels (Gutenberg categories and subjects, Standard Ebooks tags, Elejandría categories), and “Featured” puts first what Project Gutenberg’s curated shelves (Classics of Literature, Best Books Ever, Harvard Classics…) and Standard Ebooks’ popularity order point to. Technical books: each one shows its licence and links to its source; the ones marked NC are offered here only because BookReader gives them away, never as part of a paid plan.</li>
   </ul>
   <p class="fine">The authors died more than 80 years ago, which is the term that applies in Spain to authors who died before 1987, and more than 70 in the rest of the European Union. The transcriptions come from volunteer projects; if you spot a typo, the fix belongs in the source, not here. Nothing on this page is scraped from a video, a course or a paid edition.</p>
 
   <a class="back" href="../">← BookReader</a>
 </main>
-<script src="../assets/landing/catalogo.js?v=20261125d" defer></script>
+<script src="../assets/landing/catalogo.js?v=20261129a" defer></script>
 <footer class="foot">
   <div class="wrap"><a href="../">Home</a> · <a href="../why/">Why</a> · <a href="../samples/" aria-current="page">Samples</a> · <a href="../blog/">Blog</a> · <a href="../help/">Help</a> · <a href="../privacy/">Privacy</a> · © 2026 Luis González · <a href="https://github.com/iamluisgb/bookreader">Code</a>
     <div class="foot-tools"><span class="lang-pick" role="group" aria-label="Language"><span aria-current="true">English</span><a href="../es/muestra/?lang=es" hreflang="es" lang="es" data-umami-event="Language" data-umami-event-to="es" data-umami-event-where="footer">Español</a></span><span class="theme-pick" role="group" aria-label="Theme"><button type="button" data-pick="system" aria-pressed="false">Auto</button><button type="button" data-pick="light" aria-pressed="false">Light</button><button type="button" data-pick="dark" aria-pressed="false">Dark</button></span></div>

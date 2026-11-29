@@ -1,12 +1,11 @@
 import { test, expect, type Page } from '@playwright/test';
 
-// Los filtros de la biblioteca libre. Se puede apuntar a producción con
+// Buscador, géneros y filtros de la biblioteca libre. Se puede apuntar a producción con
 //   SMOKE_BASE=https://bookreader.raiatech.com npx playwright test tests/samples-landing.spec.ts --config playwright.local.config.ts
-// El fallo que vigila la prueba de contadores era real: se calculaban sobre todo el catálogo, así que
+// Los contadores se vigilan porque el fallo fue real: se calculaban sobre todo el catálogo, así que
 // fijar un filtro dejaba los números de los demás iguales y el lector filtraba a ciegas.
 const ORIGEN = (process.env.SMOKE_BASE || 'http://localhost:8899').replace(/\/$/, '');
-// La ruta se elige a mano (SMOKE_PATH) en vez de deducirla del dominio: deducirla hacía que la
-// pasada contra producción probara la página inglesa sin que nadie lo pidiera.
+// La ruta se elige a mano (SMOKE_PATH) en vez de deducirla del dominio.
 const RUTA = process.env.SMOKE_PATH || '/es/muestra/';
 const ES = RUTA.startsWith('/es');
 const INICIO = ORIGEN + RUTA;
@@ -17,111 +16,168 @@ async function cargarFondo(page: Page) {
   const boton = page.locator('.lib-fondo');
   if (await boton.count()) await boton.click({ timeout: 5000 }).catch(() => {});
   await expect
-    .poll(async () => Number(((await page.locator('.lib-status').textContent()) || '').replace(/\D/g, '')), { timeout: 120000 })
+    .poll(async () => total(page), { timeout: 120000 })
     .toBeGreaterThan(40000);
 }
 
-const sel = (page: Page, i: number) => page.locator('.lib-facets select').nth(i);
-const idioma = (page: Page) => sel(page, 0);
-const materia = (page: Page) => sel(page, 1);
-const total = async (page: Page) => Number(((await page.locator('.lib-status').textContent()) || '').replace(/\D/g, ''));
+const facet = (page: Page, campo: string) => page.locator(`.lib-facets select[data-facet="${campo}"]`);
+const chip = (page: Page, g: string) => page.locator(`.lib-chip[data-gen="${g}"]`);
+// El estado dice «N libros» o «N libros para «q»»: el número es el primero que aparece.
+const total = async (page: Page) => Number((((await page.locator('.lib-status').textContent()) || '').match(/[\d.,]+/) || ['0'])[0].replace(/[.,]/g, ''));
 const filas = (page: Page) => page.locator('.lib-row');
+const buscar = (page: Page) => page.locator('#libre input[type="search"]');
 
-// Suma de una faceta: para Materia solo las opciones de letra (cada obra cae en una sola materia),
-// porque el desplegable repite el total de cada grupo.
-async function suma(page: Page, i: number, soloLetras = false) {
-  return page.evaluate(
-    ([idx, filtro]) => {
-      const s = document.querySelectorAll('.lib-facets select')[idx] as HTMLSelectElement;
-      let t = 0;
-      for (const o of Array.from(s.options)) {
-        if (!o.value) continue;
-        if (filtro && o.value.length !== 1) continue;
-        // Los miles van con punto en español y con coma en inglés: hay que quitar los dos, o en la
-        // página inglesa «35,403» se lee como 35 y el total no cuadra (falsa alarma, no bug).
-        const m = o.textContent && o.textContent.match(/\(([\d.,]+)\)/);
-        if (m) t += Number(m[1].replace(/[.,]/g, ''));
-      }
-      return t;
-    },
-    [i, soloLetras] as [number, boolean],
+// Los miles van con punto en español y con coma en inglés: hay que quitar los dos.
+const num = (s: string | null) => Number(((s || '').match(/[\d.,]+/) || ['0'])[0].replace(/[.,]/g, ''));
+
+async function sumaSelect(page: Page, campo: string) {
+  const textos = await facet(page, campo).locator('option').evaluateAll((os) =>
+    (os as HTMLOptionElement[]).filter((o) => o.value).map((o) => o.textContent || ''),
   );
+  return textos.reduce((t, s) => t + num((s.match(/\(([\d.,]+)\)/) || ['', '0'])[1]), 0);
+}
+async function sumaGeneros(page: Page) {
+  const ns = await page.locator('.lib-chip[data-gen]:not([data-gen=""]) .lib-chip-n').allTextContents();
+  return ns.reduce((t, s) => t + num(s), 0);
 }
 
-test.describe('biblioteca libre: filtros', () => {
+test.describe('biblioteca libre: buscador y géneros', () => {
   if (ES) test.use({ locale: 'es-ES' });
 
-  test('los contadores de cada faceta cuadran con el total filtrado', async ({ page }) => {
+  test('los contadores de géneros y filtros cuadran con el total filtrado', async ({ page }) => {
     await page.goto(INICIO);
     await cargarFondo(page);
     const n = await total(page);
-    expect(n).toBeGreaterThan(40000);
+    // Sin filtros, cada eje suma el total: una obra, un género, un idioma, una época, una edición.
+    expect(await sumaGeneros(page)).toBe(n);
+    for (const c of ['lang', 'era', 'src']) expect(await sumaSelect(page, c)).toBe(n);
 
-    // Sin filtros, las cuatro facetas suman lo mismo que el total.
-    for (const i of [0, 2, 3]) expect(await suma(page, i)).toBe(n);
-    expect(await suma(page, 1, true)).toBe(n);
+    // Con un género puesto, los OTROS ejes cuadran con lo filtrado y el de género sigue mostrando el
+    // reparto global, para poder cambiar de género sin quedarse a ciegas.
+    await chip(page, 'poe').click();
+    const poe = await total(page);
+    expect(poe).toBeGreaterThan(100);
+    expect(poe).toBeLessThan(n);
+    for (const c of ['lang', 'era', 'src']) expect(await sumaSelect(page, c)).toBe(poe);
+    expect(await sumaGeneros(page)).toBe(n);
 
-    // Con un filtro puesto, las OTRAS facetas siguen cuadrando con el total y la suya propia muestra el
-    // reparto global, para poder cambiar de valor sin quedarse a ciegas.
-    await idioma(page).selectOption('es');
-    const es = await total(page);
-    expect(es).toBeGreaterThan(100);
-    expect(await suma(page, 1, true)).toBe(es);
-    expect(await suma(page, 2)).toBe(es);
-    expect(await suma(page, 3)).toBe(es);
-    expect(await suma(page, 0)).toBe(n);
-
-    // Con dos ejes a la vez cada faceta tiene su propia referencia: Idioma se cuenta dentro de la
-    // materia elegida (sin aplicar el idioma) y Materia dentro del idioma elegido (sin aplicar la
-    // materia). Se comprueba que la referencia cuadra al quitar el filtro correspondiente.
-    await materia(page).selectOption('PA');
-    const paEs = await total(page);
-    expect(paEs).toBeGreaterThan(0);
-    expect(paEs).toBeLessThan(es);
-    const sumaIdioma = await suma(page, 0); // reparto por idioma dentro de PA
-    expect(sumaIdioma).toBeGreaterThanOrEqual(paEs);
-    expect(await suma(page, 1, true)).toBe(es); // reparto por materia dentro del español
-    await idioma(page).selectOption('');
-    expect(await total(page)).toBe(sumaIdioma);
+    // Dos ejes: el género se cuenta dentro del idioma elegido.
+    await facet(page, 'lang').selectOption('es');
+    const poeEs = await total(page);
+    expect(poeEs).toBeGreaterThan(10);
+    expect(poeEs).toBeLessThan(poe);
+    const generosEnEs = await sumaGeneros(page);
+    await chip(page, 'poe').click(); // quitarlo
+    expect(await total(page)).toBe(generosEnEs);
   });
 
-  test('la materia se agrupa por letra y la subclase filtra de verdad', async ({ page }) => {
+  test('un género filtra de verdad y queda en la URL', async ({ page }) => {
     await page.goto(INICIO);
     await cargarFondo(page);
-    // Un <optgroup> no es «visible» para Playwright (no es una caja); lo que se comprueba es que exista.
-    await expect(materia(page).locator('optgroup')).not.toHaveCount(0);
-    await expect(materia(page).locator('option[value="PA"]')).toHaveCount(1);
-    await materia(page).selectOption('PA');
-    const n = await total(page);
-    expect(n).toBeGreaterThan(50);
-    // Ninguna fila se escapa de la subclase: todas se anuncian como griega y latina.
-    const metas = await filas(page).locator('.lib-meta').allTextContents();
-    expect(metas.length).toBeGreaterThan(10);
-    for (const m of metas) expect(m.toLowerCase()).toContain(ES ? 'griega y latina' : 'greek and latin');
+    await chip(page, 'mis').click();
+    await expect(chip(page, 'mis')).toHaveAttribute('aria-pressed', 'true');
+    expect(new URL(page.url()).searchParams.get('genero')).toBe('mis');
+    const tags = await filas(page).locator('.lib-tag').allTextContents();
+    expect(tags.length).toBeGreaterThan(10);
+    for (const t of tags) expect(t).toBe(ES ? 'Misterio y policiaca' : 'Mystery & crime');
   });
 
-  test('la búsqueda se combina con los filtros y el vacío se dice', async ({ page }) => {
+  test('la búsqueda acepta las palabras en cualquier orden y sin acentos', async ({ page }) => {
     await page.goto(INICIO);
     await cargarFondo(page);
-    await materia(page).selectOption('PQ');
-    const conFiltro = await total(page);
-    await page.locator('input[type="search"]').fill('quijote');
-    await expect.poll(() => total(page), { timeout: 10000 }).toBeLessThan(conFiltro);
+    await buscar(page).fill('cervantes quijote');
+    // Don Quijote ya abre la lista española: sin esperar al estado, se leería la lista sin filtrar.
+    await expect(page.locator('.lib-status')).toContainText('cervantes quijote', { timeout: 10000 });
+    await expect(filas(page).first().locator('.lib-title')).toContainText(/quijote/i, { timeout: 10000 });
+    // Cada fila lleva las dos palabras entre título y autor (un ensayo de otro autor sobre «el Quijote
+    // de Cervantes» también vale); no basta con que salga una.
+    const textos = await filas(page).evaluateAll((ls) => ls.map((l) => ((l.querySelector('.lib-title')?.textContent || '') + ' ' + (l.querySelector('.lib-author')?.textContent || '')).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()));
+    expect(textos.length).toBeGreaterThan(0);
+    for (const t of textos) {
+      expect(t).toContain('cervantes');
+      expect(t).toContain('quijote');
+    }
+    await expect(filas(page).first().locator('.lib-author')).toContainText(/cervantes/i);
+    // Sin acentos encuentra lo mismo que con ellos.
+    await buscar(page).fill('galdos');
+    await expect.poll(() => total(page), { timeout: 10000 }).toBeGreaterThan(20);
+    const sin = await total(page);
+    await buscar(page).fill('Galdós');
+    // El buscador espera 150 ms antes de filtrar; con el mismo total, hay que esperar a la URL.
+    await expect.poll(() => new URL(page.url()).searchParams.get('q')).toBe('Galdós');
+    expect(await total(page)).toBe(sin);
+  });
+
+  test('lo que se escribe entero en el título sale antes que un trozo', async ({ page }) => {
+    await page.goto(INICIO);
+    await cargarFondo(page);
+    await buscar(page).fill('dracula');
+    await expect(page.locator('.lib-status')).toContainText('dracula', { timeout: 10000 });
+    await expect(filas(page).first().locator('.lib-title')).toHaveText(/^Dr[aá]cula$/i, { timeout: 10000 });
+  });
+
+  test('buscar un autor trae sus obras antes que los libros sobre él', async ({ page }) => {
+    await page.goto(INICIO);
+    await cargarFondo(page);
+    await buscar(page).fill('austen');
+    await expect(page.locator('.lib-status')).toContainText('austen', { timeout: 10000 });
+    const autores = await filas(page).locator('.lib-author').allTextContents();
+    expect(autores.slice(0, 3).every((a) => /austen/i.test(a))).toBe(true);
+  });
+
+  test('la vista inicial abre con libros leídos, no por orden alfabético', async ({ page }) => {
+    await page.goto(INICIO);
+    await cargarFondo(page);
     const titulos = await filas(page).locator('.lib-title').allTextContents();
-    for (const t of titulos) expect(t.toLowerCase()).toContain('quijote');
+    expect(titulos.length).toBe(24);
+    // El alfabético abría en «!Tention» y «813»: un título que empieza por signo o cifra delata
+    // que el orden por popularidad no se aplicó.
+    expect(titulos[0]).not.toMatch(/^[^A-Za-zÁÉÍÓÚÑáéíóúñ¡¿]/);
+    expect([...titulos].sort((a, b) => a.localeCompare(b))).not.toEqual(titulos);
+    // En la página española, el primero está en español.
+    const meta = await filas(page).first().locator('.lib-meta').textContent();
+    expect(meta).toContain(ES ? 'Español' : 'English');
+  });
 
-    // Sin resultados no se queda en blanco: lo dice y no deja filas.
-    await page.locator('input[type="search"]').fill('zzzzqqq');
+  test('el estado de la URL se restaura al entrar', async ({ page }) => {
+    await page.goto(INICIO + '?q=poe&genero=ter');
+    await expect(buscar(page)).toHaveValue('poe');
+    await expect(chip(page, 'ter')).toHaveAttribute('aria-pressed', 'true', { timeout: 15000 });
+    await cargarFondo(page).catch(() => {}); // con filtros el total es pequeño: basta con que cargue
+    await expect.poll(() => filas(page).count(), { timeout: 60000 }).toBeGreaterThan(0);
+    const tags = await filas(page).locator('.lib-tag').allTextContents();
+    for (const t of tags) expect(t).toBe(ES ? 'Terror' : 'Horror');
+  });
+
+  test('pulsar el autor busca sus obras y «Quitar filtros» lo deja todo como al principio', async ({ page }) => {
+    await page.goto(INICIO);
+    await cargarFondo(page);
+    const n = await total(page);
+    const autor = ((await filas(page).first().locator('.lib-author').textContent()) || '').split(',')[0].trim();
+    await filas(page).first().locator('.lib-author').click();
+    await expect(buscar(page)).toHaveValue(autor);
+    await expect.poll(() => total(page)).toBeLessThan(n);
+    await page.locator('.lib-clear').click();
+    await expect(buscar(page)).toHaveValue('');
+    await expect.poll(() => total(page)).toBe(n);
+    expect(new URL(page.url()).search).toBe('');
+  });
+
+  test('sin resultados lo dice y no deja filas', async ({ page }) => {
+    await page.goto(INICIO);
+    await cargarFondo(page);
+    await buscar(page).fill('zzzzqqq');
     await expect.poll(() => filas(page).count(), { timeout: 10000 }).toBe(0);
     await expect(page.locator('.lib-status')).not.toHaveText(/\d/);
   });
 
-  test('ordenar por más antiguos funciona y no rompe el filtro', async ({ page }) => {
+  test('ordenar por autores más antiguos funciona con un género puesto', async ({ page }) => {
     await page.goto(INICIO);
     await cargarFondo(page);
-    await materia(page).selectOption('PA');
+    await chip(page, 'fil').click();
     await page.locator('.lib-sort').selectOption('year');
     await expect(page.locator('.lib-sort')).toHaveValue('year');
-    await expect(filas(page).first()).toContainText(ES ? /griega y latina/i : /greek and latin/i);
+    await expect(filas(page).first().locator('.lib-meta')).toContainText(ES ? /a\.C\./ : /BC/);
+    await expect(filas(page).first().locator('.lib-tag')).toHaveText(ES ? 'Filosofía' : 'Philosophy');
   });
 });

@@ -3,6 +3,43 @@
 Registro histórico de lo entregado. Lo **pendiente** vive en [`BACKLOG.md`](BACKLOG.md).
 Los IDs (`E*`, `F*`, `T*`, `B*`) se conservan para trazar con el histórico de git.
 
+## 2026-11-29 — Biblioteca libre: la página la encabeza la biblioteca, con géneros y un buscador que ordena
+
+Caso: `/samples/` y `/es/muestra/` seguían titulándose «Cuatro libros» con 48.685 obras debajo, la
+materia era LoCC de bibliotecario («Literatura románica») y la lista abría en orden alfabético
+(«!Tention», «813»).
+
+- **Página:** h1, `<title>`, description y OG hablan de la biblioteca; el buscador va justo debajo
+  y las cuatro ediciones con portada pasan a «Cuatro para empezar». Créditos al día (regla de
+  Gutenberg en España, de dónde salen géneros y destacados).
+- **Géneros** (`scripts/catalogo-generos.mjs` → `assets/muestra/generos.json`, commiteado):
+  22 géneros de lector en dos tiras (Ficción / No ficción), un género por obra para que los
+  contadores sumen el total. Salen de las etiquetas de cada fuente: «Category: …» y materias del
+  CSV de Gutenberg (LoCC de reserva), los 20 tags de Standard Ebooks y las 35 categorías de
+  Elejandría. Prioridad medida contra el CSV: humor detrás de novela («Emma» salía humor), teatro
+  antes que poesía, terror solo declarado («Cuento de Navidad» salía terror), historia detrás de
+  filosofía y religión (Gutenberg usa «History - <época>» como sello de periodo).
+- **Destacados** (orden por defecto): puntos de las estanterías curadas de Gutenberg (Classics of
+  Literature, Best Books Ever, Harvard Classics, Best Loved Spanish…), puesto de popularidad de
+  Standard Ebooks y los 50 libros y 20 autores más descargados de Elejandría. No hay descargas de
+  Gutenberg: gutendex no contestó (60 s) y gutenberg.org da 503. Abre con Don Quijote, Noches
+  blancas y El arte de la guerra en español; Aeneid, Don Quixote y Frankenstein en inglés.
+- **Elejandría con sus títulos:** título y autor se toman de la ficha («La República», «Platón»);
+  antes salían de la URL («La Republica», «Platon», «Dostoyevski Fiodor»). Entre «Libros de» y el
+  nombre hay un espacio duro (U+00A0): la regex necesita `\s`.
+- **Buscador:** palabras en cualquier orden y sin tildes ni puntuación; puntúa palabra entera >
+  trozo, título y autor por igual, y desempata lo destacado («austen» trae sus novelas antes que
+  los libros sobre ella). El autor de cada fila es un botón que busca sus obras. Estado en la URL
+  (`?q=&genero=&idioma=&epoca=&edicion=&orden=`) y «Quitar filtros». Fuera el desplegable de
+  materia LoCC.
+- Año del autor para 971 de 1.548 obras de Standard Ebooks (voto mayoritario por autor en
+  Gutenberg, ≥60 %: el año de una obra es el del firmante más antiguo).
+- En el teléfono cada tira de géneros se desliza, conserva su posición al repintarse y trae a la
+  vista el género elegido.
+- Tests: `tests/samples-landing.spec.ts` reescrito (10 casos, las dos páginas): contadores que
+  cuadran, género en la URL, palabras en cualquier orden, autor antes que libros sobre él, vista
+  inicial no alfabética, estado restaurado, autor-botón y «Quitar filtros», orden por época.
+
 ## 2026-11-26 — Modo scroll (táctil): desplazarse ya no selecciona texto
 
 Caso: leyendo un EPUB en modo scroll, al desplazarse con el dedo se seleccionaba texto sin querer.
