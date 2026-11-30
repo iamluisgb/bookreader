@@ -119,7 +119,9 @@ export function build({ shelf, books, parts = PARTS, author = '', customTemplate
     // Miniatura de la portada (la prepara export.js): sin ella, lo importado salía con las
     // iniciales hasta abrir cada libro, que es justo lo primero que se ve al recibirlo.
     if (isCover(cover)) b.cover = cover;
-    if (want.has('highlights')) b.highlights = live(highlights).map(highlightOut);
+    // Un subrayado de EPUB que aún no tiene sitio (P61: ancla de texto sin colocar) no tiene ancla
+    // que compartir; los de PDF pendientes sí llevan su página.
+    if (want.has('highlights')) b.highlights = live(highlights).filter(h => h.cfi || h.page != null).map(highlightOut);
     if (want.has('notebooks')) {
       b.notebooks = (convos || [])
         .map(({ convo, notes, messages }) => notebookOut(convo, notes, messages, want.has('chat')))

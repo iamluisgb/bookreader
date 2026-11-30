@@ -136,7 +136,7 @@ test('add_highlights: rechaza duplicados, rects fuera de la página, EPUB y libr
   assert.equal((await s.readBook()).etag, etag, 'ningún intento fallido escribe');
 
   const epub = await tool(s.e, rw, 'add_highlights', { bookId: BOOK_1.id, highlights: [PASSAGE] });
-  assert.ok(epub.isError && /no es un PDF/.test(epub.text));
+  assert.ok(epub.isError && /es un EPUB/.test(epub.text), 'en EPUB no hay página ni rects');
 
   const fantasma = 'ffffffffffffffff';
   const nadie = await tool(s.e, rw, 'add_highlights', { bookId: fantasma, highlights: [PASSAGE] });
@@ -221,8 +221,33 @@ test('copy_annotations: sin texto en el sync, las notas con citas esperan en vez
   assert.equal(r.json.notes.copied, 0);
   assert.equal(r.json.notes.waitingForText, 1);
   assert.equal((await s.readBook()).book.notes.length, 0);
-  const epub = await tool(s.e, rw, 'copy_annotations', { from: OLD_ID, to: BOOK_1.id });
-  assert.ok(epub.isError && /no es un PDF/.test(epub.text));
+});
+
+test('add_highlights en EPUB: solo el texto, sin CFI ni página, para que lo coloque el lector', async () => {
+  const s = await seeded();
+  const rw = await s.token(['write']);
+  const r = await tool(s.e, rw, 'add_highlights', { bookId: BOOK_1.id, highlights: [{ text: 'Las réplicas siguen al líder por el log de replicación.', chapter: 'Capítulo 5', note: 'del agente' }] });
+  assert.equal(r.json.toPlace, 1);
+  const list = (await s.readBook(`bookreader/books/${BOOK_1.id}.json`)).book.local['highlights_' + BOOK_1.id];
+  const h = list[list.length - 1];
+  assert.equal(h.cfi, null);
+  assert.equal(h.page, undefined);
+  assert.ok(h.id.startsWith('txt-') && h.uid && h.uid !== h.id);
+  assert.equal(h.chapter, 'Capítulo 5');
+  const dup = await tool(s.e, rw, 'add_highlights', { bookId: BOOK_1.id, highlights: [{ text: 'las réplicas siguen al líder, por el log de replicación' }] });
+  assert.ok(dup.isError && /ya está subrayado/.test(dup.text));
+});
+
+test('copy_annotations hacia un EPUB: anclas de texto, sin pista de sección de la otra edición', async () => {
+  const s = await seeded({ [OLD_PATH]: oldVersion(), ...textFiles(OLD_ID, OLD_TEXT) });
+  const rw = await s.token(['write', 'text']);
+  const r = await tool(s.e, rw, 'copy_annotations', { from: OLD_ID, to: BOOK_1.id, notes: false });
+  assert.equal(r.json.highlights.copied, 3);
+  assert.equal(r.json.highlights.skippedWithoutPage, 0);
+  const list = (await s.readBook(`bookreader/books/${BOOK_1.id}.json`)).book.local['highlights_' + BOOK_1.id];
+  const copied = list.filter((h) => h.copiedFrom === OLD_ID);
+  assert.equal(copied.length, 3);
+  assert.ok(copied.every((h) => h.cfi === null && h.page === undefined && h.id.startsWith('txt-') && !h.hint));
 });
 
 test('copy_annotations: un subrayado que ya estaba sin nota recibe la del libro viejo', async () => {

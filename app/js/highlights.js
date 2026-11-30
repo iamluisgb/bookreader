@@ -195,6 +195,52 @@ export function pendingPdf() {
   return getAll().filter(isPendingPdf);
 }
 
+// EPUB: pendiente = sin CFI ni página, con texto y sin veredicto. Su `id` provisional no es un
+// CFI (`txt-…`); al colocarlo pasa a ser el CFI, como el de un subrayado hecho en el lector. El
+// `uid` no cambia: es lo que funde el sync, así que dos dispositivos que lo colocan a la vez
+// escriben sobre el mismo subrayado.
+export function isPendingEpub(h) {
+  return !!h && !h.deleted && h.page == null && !h.cfi && !!h.text && !h.unplaced;
+}
+
+export function pendingEpub() {
+  return getAll().filter(isPendingEpub);
+}
+
+// Un subrayado de EPUB con ancla de TEXTO, como lo deja el MCP (add_highlights, copy_annotations):
+// sin CFI, con `id` provisional `txt-…`. Lo coloca placePendingEpubHighlights al abrir el libro.
+export function addTextAnchor(text, { color = '#ffeb3b', chapter = '', note = '' } = {}) {
+  const highlights = getAllRaw();
+  const now = Date.now();
+  const id = 'txt-' + newUid();
+  highlights.push({ uid: newUid(), id, cfi: null, text: text || '', color, chapter, note, timestamp: now, updatedAt: now });
+  Storage.set(getKey(), highlights);
+  if (onChangeCallback) onChangeCallback();
+  return id;
+}
+
+export function placeEpub(id, { cfi }) {
+  const highlights = getAllRaw();
+  const h = highlights.find(x => !x.deleted && x.id === id);
+  if (!h || !cfi) return false;
+  const now = Date.now();
+  // Si ese pasaje ya estaba subrayado a mano, el pendiente se funde en él: lleva su nota si
+  // el otro no tenía, y se borra (tombstone) para no pintar dos veces el mismo CFI.
+  const same = highlights.find(x => !x.deleted && x !== h && x.cfi === cfi);
+  if (same) {
+    if (h.note && !same.note) { same.note = h.note; same.updatedAt = now; }
+    tombstone(h, now);
+  } else {
+    h.cfi = cfi;
+    h.id = cfi;
+    delete h.unplaced;
+    h.updatedAt = now;
+  }
+  Storage.set(getKey(), highlights);
+  if (onChangeCallback) onChangeCallback();
+  return true;
+}
+
 // Fija los rects (y la página, si el texto apareció en otra) de un pendiente.
 export function place(id, { page, rects }) {
   const highlights = getAllRaw();
@@ -211,11 +257,13 @@ export function place(id, { page, rects }) {
 
 // Deja el veredicto de un pasaje que no se pudo colocar: `not_found`, o `ambiguous` con
 // las páginas donde aparece (la lista lateral las ofrece para elegir).
-export function markUnplaced(id, { reason, pages = [] }) {
+export function markUnplaced(id, { reason, pages = [], hrefs = [] }) {
   const highlights = getAllRaw();
   const h = highlights.find(x => !x.deleted && x.id === id);
   if (!h) return false;
-  h.unplaced = reason === 'ambiguous' ? { reason, pages: pages.slice(0, 20) } : { reason: 'not_found' };
+  h.unplaced = reason === 'ambiguous'
+    ? { reason, pages: pages.slice(0, 20), ...(hrefs.length ? { hrefs: hrefs.slice(0, 20) } : {}) }
+    : { reason: 'not_found' };
   h.updatedAt = Date.now();
   Storage.set(getKey(), highlights);
   if (onChangeCallback) onChangeCallback();

@@ -3,6 +3,29 @@
 Registro histórico de lo entregado. Lo **pendiente** vive en [`BACKLOG.md`](BACKLOG.md).
 Los IDs (`E*`, `F*`, `T*`, `B*`) se conservan para trazar con el histórico de git.
 
+## 2026-11-30 — P61 en EPUB: el lector pone el CFI a los subrayados que llegan con su texto
+
+- **`app/js/epub-anchor.js`** (nuevo): busca el texto en el DOM de cada sección, cargada con
+  epub.js sin pintarla (como `segment.js`), con el mismo esqueleto de casado que el PDF, y el CFI
+  sale de `section.cfiFromRange(range)`, la misma cuenta que hace el lector al seleccionar. Todos
+  los pendientes en UNA pasada: cada sección se carga e indexa una vez (de ~25 s a 0,6 s para 69).
+- **Identidad:** el pendiente nace con `uid` UUID e `id` `txt-…`; al colocarlo, `id` y `cfi` pasan
+  a ser el CFI y el `uid` no cambia, que es lo que funde el sync. Si ese pasaje ya estaba subrayado
+  a mano, el pendiente se funde en él (con su nota). La lista lateral, el minimapa y compartir no
+  tropiezan con un subrayado sin CFI (compartir lo deja fuera hasta que tenga sitio).
+- **Medido con 122 subrayados reales** (*El pez en el agua*, 69; *Los últimos días de los incas*,
+  53), quitándoles el CFI y buscando sin pista: 121 en su sitio (108 con CFI idéntico al original
+  y 13 con el mismo pasaje salvo un espacio o un signo en el borde de la selección original), 1
+  ambiguo («TUCÍDIDES», en 4 epígrafes: se marca, no se elige) y **0 mal colocados**.
+- **MCP:** `add_highlights` acepta EPUB (solo `text`, `chapter` opcional) y `copy_annotations`
+  copia hacia un EPUB, sin pista de sección del libro viejo (otra edición puede tener otra
+  estructura y elegiría mal un pasaje repetido).
+- **Tests:** `tests/epub-text-anchor.spec.ts` (reabrir, CFI que recupera exactamente el pasaje,
+  «sin colocar», sin duplicar al subrayar a mano) y 2 casos más en `mcp-highlights.test.mjs`.
+  `test:sync` 121/121, `test:mcp` 131/131 y 67 de la app en verde (`bookreader`, `pdf`,
+  `highlight-edit`, `share-reader`, `merge`, `book-identity`, `sw-precache` y los dos de P61).
+  SW `bookreader-v289` (precache de `epub-anchor.js`).
+
 ## 2026-11-30 — P61: subrayar por texto y pasar anotaciones a otra versión del libro (PDF)
 
 Caso: el mismo día, pasar 8 subrayados de un PDF a su versión recompilada costó media sesión

@@ -21,6 +21,7 @@ import * as PdfTextSelect from './pdf-text-select.js';
 import * as PdfTouchSelect from './pdf-touch-select.js';
 import * as Storage from './storage.js';
 import { locate } from './pdf-anchor.js';
+import { locateMany as locateEpub } from './epub-anchor.js';
 
 const DEFAULT_COLOR = '#ffd54f';
 const COLORS = ['#ffd54f', '#81c784', '#64b5f6', '#f06292'];
@@ -1106,12 +1107,40 @@ export async function placePendingPdfHighlights(pdfDoc, stillHere = () => true) 
   return { placed, unplaced };
 }
 
-// Texto de la etiqueta «sin colocar» de un subrayado de PDF con ancla de texto, o '' si está bien.
+// P61 · Lo mismo para EPUB: los pendientes se buscan en UNA pasada por el libro (cada sección se
+// carga una vez, sin pintarla) y se pintan los que encuentran sitio.
+export async function placePendingEpubHighlights(book, stillHere = () => true) {
+  const pending = Highlights.pendingEpub();
+  if (!book || !pending.length) return { placed: 0, unplaced: 0 };
+  let results;
+  try {
+    results = await locateEpub({ book, items: pending.map((h) => ({ text: h.text, hint: h.hint || null })) });
+  } catch (e) {
+    console.warn('P61 · no se pudieron colocar los subrayados del EPUB:', e);
+    return { placed: 0, unplaced: 0 };     // se reintenta la próxima vez que se abra el libro
+  }
+  if (!stillHere()) return { placed: 0, unplaced: 0 };
+  let placed = 0, unplaced = 0;
+  pending.forEach((hl, i) => {
+    const r = results[i];
+    if (r.status === 'placed') {
+      if (Highlights.placeEpub(hl.id, { cfi: r.cfi })) { placed++; applyHighlightToRendition(r.cfi, hl.color); }
+    } else if (Highlights.markUnplaced(hl.id, { reason: r.status, hrefs: r.hrefs || [] })) {
+      unplaced++;
+    }
+  });
+  if (placed || unplaced) renderHighlights();
+  return { placed, unplaced };
+}
+
+// Texto de la etiqueta «sin colocar» de un subrayado con ancla de texto, o '' si está colocado.
 function unplacedLabel(hl) {
-  if (hl.page == null || (hl.rects || []).length) return '';
+  const isPdf = hl.page != null;
+  if (isPdf ? (hl.rects || []).length : hl.cfi) return '';
   if (!hl.unplaced) return t('Colocando el subrayado…');
   if (hl.unplaced.reason === 'ambiguous') {
-    return t('Sin colocar: el texto aparece en las págs. {p}', { p: (hl.unplaced.pages || []).join(', ') });
+    if (isPdf) return t('Sin colocar: el texto aparece en las págs. {p}', { p: (hl.unplaced.pages || []).join(', ') });
+    return t('Sin colocar: el texto aparece en {n} sitios del libro', { n: (hl.unplaced.hrefs || []).length });
   }
   return t('Sin colocar: el texto no está en este libro');
 }
@@ -1153,7 +1182,11 @@ export function renderHighlights() {
         await PdfReader.goTo(to);
         drawPdfHighlights(to);
       } else {
-        await EpubReader.goTo(hl.cfi);
+        // Sin CFI todavía (P61): uno ambiguo lleva al primer sitio donde aparece; uno que no
+        // está en el libro no lleva a ninguna parte.
+        const to = hl.cfi || (hl.unplaced && (hl.unplaced.hrefs || [])[0]);
+        if (!to) return;
+        await EpubReader.goTo(to);
       }
       document.getElementById('sidebar').classList.remove('open');
     });

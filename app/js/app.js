@@ -14,7 +14,7 @@ import { mergeFileMeta, editBookMeta } from './library/book-meta.js';
 import { countBookWords, countPdfWords, updateProgressDetail, getCurrentPct, WORDS_PER_LOCATION } from './progress.js';
 import * as FeatureGuide from './ui/feature-guide.js';
 import * as ReadingLog from './reading-log.js';
-import { initHighlights, loadSharedHighlights, setupHighlights, setupPdfSelection, drawPdfHighlights, placePendingPdfHighlights, renderHighlights, applyStoredHighlights, repaintStoredHighlights, hideHighlightTooltip, pdfHighlightAt, pdfFractionalRects, pdfRectToBox, setBookMeta } from './highlights-ui.js';
+import { initHighlights, loadSharedHighlights, setupHighlights, setupPdfSelection, drawPdfHighlights, placePendingPdfHighlights, placePendingEpubHighlights, renderHighlights, applyStoredHighlights, repaintStoredHighlights, hideHighlightTooltip, pdfHighlightAt, pdfFractionalRects, pdfRectToBox, setBookMeta } from './highlights-ui.js';
 import { initBookmarkButton, updateBookmarkButton, renderBookmarks } from './bookmarks-ui.js';
 import * as Library from './library/view.js';
 import * as LibStore from './library/store.js';
@@ -2035,6 +2035,10 @@ async function loadEpub(buffer, bookId, aiBookId, persist = null) {
     // Render bookmark and highlight lists
     renderBookmarks();
     renderHighlights();
+    // P61: los subrayados que llegaron solo con su texto (MCP, copia de otra versión del libro)
+    // se colocan ahora, sin await: una pasada por las secciones, sin pintarlas.
+    placePendingEpubHighlights(EpubReader.getBook(), () => seq === epubLoadSeq && currentBook && currentBook.id === aiBookId)
+      .catch((e) => console.warn('P61 · colocar subrayados:', e));
     loadSharedHighlights(currentBook.id);   // P24: lo de un dossier importado, si lo hay
 
     updateBookmarkButton();

@@ -887,7 +887,7 @@ así la respuesta llega vacía y cortada, se repite **una** vez sin razonamiento
   pasada con 3 repeticiones dio 8 respuestas distintas de 24. El arnés marca ahora cada repetición en el
   system prompt; sin eso, «N repeticiones» es una sola muestra contada N veces.
 
-### P61 — Subrayar por texto: que el lector coloque lo que escribe un agente · `M` + `S` · **las anotaciones sobreviven a una recompilación** · **✓ PDF (F1 + F2, 2026-11-30, ver CHANGELOG)** · EPUB pendiente
+### P61 — Subrayar por texto: que el lector coloque lo que escribe un agente · `M` + `S` · **las anotaciones sobreviven a una recompilación** · **✓ PDF y EPUB (F1 + F2, 2026-11-30, ver CHANGELOG)**
 
 **El caso (2026-11-30).** Un PDF propio (informe de ontologías de Palantir) se rehízo: más
 secciones, otra portada, fuentes en tabla. El `bookId` es el SHA-256, así que la versión nueva es
