@@ -123,6 +123,7 @@ node cli.mjs --dir ~/bookreader-layout reading_stats '{"range":"7d"}'
 | `add_exercise` | escritura | Una matriz para rellenar (P43) en un mazo, validada como en la app; las citas de cada celda se comprueban contra el texto del capítulo. |
 | `delete_exercise` | escritura | Borra una matriz de un mazo (tombstone); las tarjetas que salieron de ella se quedan. |
 | `review_cards` | escritura | Apunta repasos que hizo el lector fuera de la app (nota again/hard/good/easy) como el modo Estudiar: FSRS con sus parámetros, `srsAt` y registro de intentos. Idempotente con `reviewId`; `tzOffset` decide qué día es «hoy». La racha no se toca. |
+| `add_highlights` | escritura | Subraya pasajes de un **PDF** como el lector: por pasaje `page`, `text` y `rects` (fracciones 0..1 de la página entera; el agente los calcula, p. ej. con PyMuPDF `page.search_for`), `color` y `note` opcionales. Rechaza duplicados (misma página y texto), rects fuera de la página, EPUB (su ancla es un CFI) y libros que no existen. Llega a los dispositivos por la unión por `uid` de siempre. |
 | `create_mindmap` | escritura | Un mapa mental en el Studio (2–8 ramas, hasta 6 conceptos cada una). |
 | `create_infographic` | escritura | Una infografía con la plantilla de la app (tesis, ideas, paneles, cita). |
 | `create_summary` | escritura | Un resumen por capítulos, con viñetas que citan el pasaje. |

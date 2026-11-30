@@ -3,6 +3,22 @@
 Registro histórico de lo entregado. Lo **pendiente** vive en [`BACKLOG.md`](BACKLOG.md).
 Los IDs (`E*`, `F*`, `T*`, `B*`) se conservan para trazar con el histórico de git.
 
+## 2026-11-30 — MCP: `add_highlights`, subrayados de PDF escritos por un agente
+
+Caso: al rehacer un PDF propio cambia su SHA-256 y BookReader lo trata como libro nuevo; los
+subrayados del anterior no pasaban porque el MCP podía leerlos y no escribirlos.
+
+- **`add_highlights`** (`mcp/src/write-tools.mjs`, scope `write`): crea subrayados con la forma de
+  `highlights.js · addPdf` —`uid` nuevo, `id pdf-<pág>-…`, `rects` fraccionales, «Pág. N»,
+  `timestamp`/`updatedAt`— más `editedBy: agent:<token>`, en `local['highlights_<id>']`. Los
+  dispositivos los funden por `uid` como los suyos (`layout.js · MERGE_PREFIXES`).
+- **Lo que rechaza sin escribir:** pasaje ya subrayado en esa página, rects fuera de 0..1 o de la
+  página, color que no sea `#rrggbb`, libros EPUB (ficha con `format` o subrayados con CFI) y ids
+  que no están en el catálogo: `writeBook` sobre un id desconocido habría creado un
+  `books/<id>.json` fantasma.
+- **Test:** `workers/sync/test/mcp-highlights.test.mjs` (2 casos). `test:sync` 115/115,
+  `test:mcp` 126/126.
+
 ## 2026-11-29 — Biblioteca libre: la página la encabeza la biblioteca, con géneros y un buscador que ordena
 
 Caso: `/samples/` y `/es/muestra/` seguían titulándose «Cuatro libros» con 48.685 obras debajo, la
