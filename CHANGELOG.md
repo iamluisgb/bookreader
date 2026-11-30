@@ -3,6 +3,32 @@
 Registro histórico de lo entregado. Lo **pendiente** vive en [`BACKLOG.md`](BACKLOG.md).
 Los IDs (`E*`, `F*`, `T*`, `B*`) se conservan para trazar con el histórico de git.
 
+## 2026-11-30 — P61: subrayar por texto y pasar anotaciones a otra versión del libro (PDF)
+
+Caso: el mismo día, pasar 8 subrayados de un PDF a su versión recompilada costó media sesión
+(PyMuPDF, casar palabras, pintar para comprobar) y la nota de libreta no se pudo pasar.
+
+- **El lector coloca** (`app/js/pdf-anchor.js`, nuevo): un subrayado de PDF sin `rects` se busca
+  al abrir el libro en el `getTextContent()` de pdf.js, sin pintar la página: la página indicada,
+  sus vecinas y, si no, todo el libro. Casa por esqueleto (letras y números, sin tildes, ligaduras
+  abiertas) e incluye la puntuación del borde. El ancho de cada carácter sale de las métricas AFM
+  de Times/Helvetica según la familia que declara pdf.js: repartirlo a partes iguales desviaba el
+  final hasta un 3,8 % de página. Lo que no aparece, o aparece más de una vez, queda «sin colocar»
+  con el motivo y las páginas candidatas en la lista de subrayados, y no se reintenta (el libro no
+  cambia sin cambiar de id).
+- **Medido con el PDF real** (pdf.js 3.11.174 en Node, la versión de la app): 8/8 pasajes en su
+  página, con la pista desplazada +3 en la mitad, y error máximo 0,16 % de página frente a los
+  rects de PyMuPDF (contrato: ≤0,5 %). Un texto ausente da `not_found` y uno repetido, `ambiguous`.
+- **MCP:** `add_highlights` acepta pasajes sin `rects`; nuevo `copy_annotations {from, to}` pasa
+  subrayados (como anclas de texto) y notas de libreta (con su conversación, `uid` nuevos y las
+  citas `[[aN]]` re-ancladas al pasaje del libro nuevo con el mismo texto). Repetir no duplica.
+- **Tests:** `tests/pdf-text-anchor.spec.ts` (abre, coloca, pinta y marca «sin colocar» por el
+  camino real de reapertura), `mcp/test/pdf-anchor.test.mjs` (5) y 3 casos nuevos en
+  `workers/sync/test/mcp-highlights.test.mjs`. `test:sync` 118/118, `test:mcp` 131/131, y
+  `pdf.spec`, `highlight-edit`, `sw-precache`, `merge`, `book-identity`, `purge-orphans` y
+  `share-reader` en verde. SW `bookreader-v288` (precache de `pdf-anchor.js`).
+- **Pendiente:** EPUB (el ancla es un CFI y el `uid` de un subrayado EPUB es su CFI: ver P61).
+
 ## 2026-11-30 — MCP: `add_highlights`, subrayados de PDF escritos por un agente
 
 Caso: al rehacer un PDF propio cambia su SHA-256 y BookReader lo trata como libro nuevo; los

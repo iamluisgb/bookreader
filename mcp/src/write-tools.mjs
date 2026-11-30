@@ -16,7 +16,8 @@
 
 import { ToolError } from './errors.mjs';
 import { resolveBookArg, fold } from './book-arg.mjs';
-import { chapterText } from './text-tools.mjs';
+import { chapterText, bookPassages } from './text-tools.mjs';
+import { skeleton } from '../../app/js/pdf-anchor.js';
 import { validateMcqItem, MCQ_LIMITS } from '../../app/js/ai/widgets/mcq.js';
 import { verifyQuotes, WIDGET_VERSION } from '../../app/js/ai/widgets/core.js';
 import { validateMatrix, matrixCites, MATRIX_LIMITS } from '../../app/js/ai/widgets/matrix.js';
@@ -684,11 +685,13 @@ const ADD_HIGHLIGHTS = {
   title: 'Subrayar pasajes de un PDF',
   description:
     'Crea subrayados en un libro PDF, como los que hace el lector al seleccionar: por pasaje, la ' +
-    '`page` (1 = primera), el `text` subrayado y sus `rects` (rectángulos de cada línea en FRACCIONES ' +
-    '0..1 de la página entera, origen arriba a la izquierda: left/top/width/height). Opcionales ' +
-    '`color` (#rrggbb; por defecto amarillo) y `note`. Se rechaza un pasaje que ya esté subrayado ' +
-    'en esa página. Solo PDF: en EPUB el ancla es un CFI. Hasta ' + MAX_HIGHLIGHTS + ' por llamada; ' +
-    'con `dry_run`, solo lo enseña.',
+    '`page` (1 = primera) y el `text` LITERAL del libro. Basta con eso: el lector busca el texto al ' +
+    'abrir el libro (en esa página, sus vecinas y, si no, en todo el libro) y lo coloca; si no lo ' +
+    'encuentra o aparece varias veces, queda «sin colocar» con el motivo. Opcional `rects` si ya los ' +
+    'tienes (rectángulos de cada línea en FRACCIONES 0..1 de la página entera, origen arriba a la ' +
+    'izquierda). Opcionales `color` (#rrggbb; por defecto amarillo) y `note`. Se rechaza un pasaje ' +
+    'que ya esté subrayado en esa página. Solo PDF. Hasta ' + MAX_HIGHLIGHTS + ' por llamada; con ' +
+    '`dry_run`, solo lo enseña.',
   capability: 'canWrite',
   inputSchema: {
     type: 'object',
@@ -713,7 +716,7 @@ const ADD_HIGHLIGHTS = {
             color: { type: 'string', description: '#rrggbb, como los colores del lector (#ffd54f amarillo, #f06292 rosa…).' },
             note: { type: 'string' },
           },
-          required: ['page', 'text', 'rects'],
+          required: ['page', 'text'],
           additionalProperties: false,
         },
       },
@@ -761,7 +764,7 @@ function highlightsEdit(source, args) {
         uid: crypto.randomUUID(),
         id: 'pdf-' + page + '-' + now + '-' + i,
         page,
-        rects: checkRects(input.rects, label),
+        rects: input.rects === undefined ? [] : checkRects(input.rects, label),   // [] = lo coloca el lector (P61)
         text: body,
         color: color.toLowerCase(),
         chapter: 'Pág. ' + page,
@@ -772,8 +775,165 @@ function highlightsEdit(source, args) {
       };
     });
     book.local[key] = current.concat(added);
-    return { changed: true, result: { added: added.map(({ uid, page, text: t, color, note }) => ({ uid, page, text: t, color, note })) } };
+    return {
+      changed: true,
+      result: {
+        added: added.map(({ uid, page, text: t, color, note, rects }) => ({ uid, page, text: t, color, note, placed: rects.length > 0 })),
+        toPlace: added.filter((h) => !h.rects.length).length,
+      },
+    };
   };
 }
 
-export const WRITE_TOOLS = [ADD_CARDS, UPDATE_CARDS, DELETE_CARDS, CREATE_DECK, ADD_EXERCISE, DELETE_EXERCISE, REVIEW_CARDS, ADD_HIGHLIGHTS];
+// ---- Copiar anotaciones a otra versión del libro (P61 F2) ---------------------------------
+// Al recompilar un PDF cambia su SHA-256 y BookReader lo trata como otro libro. Esto pasa los
+// subrayados (como anclas de TEXTO: los coloca el lector del libro nuevo al abrirlo) y las notas
+// de libreta, con su conversación (la app lista las notas por conversación: db.js · getNotes) y
+// las citas `[[aN]]` re-ancladas buscando el texto del pasaje en el libro nuevo.
+const CITE = /\[\[(a\d+)\]\]/g;
+
+async function rawBook(source, bookId) {
+  return source.writeBook(bookId, (raw) => ({ next: null, result: raw && typeof raw === 'object' ? raw : emptyBook() }), { dryRun: true });
+}
+
+// aN del libro viejo → aM del nuevo: el pasaje del nuevo con el mismo texto (o el único que lo
+// contiene). Lo que no casa de forma única se queda sin re-anclar.
+function anchorMap(fromPassages, toPassages) {
+  const bySkel = new Map();
+  for (const [id, text] of toPassages) {
+    const s = skeleton(text);
+    if (s.length < 12) continue;
+    bySkel.set(s, bySkel.has(s) ? null : id);
+  }
+  const map = new Map();
+  for (const [id, text] of fromPassages) {
+    const s = skeleton(text);
+    if (s.length < 12) continue;
+    let to = bySkel.get(s);
+    if (to === undefined) {
+      const hits = [...toPassages].filter(([, tt]) => skeleton(tt).includes(s));
+      to = hits.length === 1 ? hits[0][0] : null;
+    }
+    if (to) map.set(id, to);
+  }
+  return map;
+}
+
+const COPY_ANNOTATIONS = {
+  name: 'copy_annotations',
+  title: 'Pasar subrayados y notas a otra versión de un libro',
+  description:
+    'Copia los subrayados y las notas de libreta del libro `from` al libro `to` (p. ej. un PDF ' +
+    'recompilado, que es otro bookId). Los subrayados entran como anclas de texto con su color, ' +
+    'nota y página como pista: el lector los coloca al abrir el libro nuevo y marca «sin colocar» ' +
+    'los que no encuentre. Las notas llegan con su conversación y con las citas [[aN]] re-ancladas ' +
+    'al pasaje del libro nuevo que tiene el mismo texto; las que no casan se quitan y se cuentan. ' +
+    'Repetir no duplica. Solo hacia un PDF. Con `dry_run`, solo lo enseña.',
+  capability: 'canWrite',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      from: { type: 'string', description: 'bookId del libro de origen (de list_books).' },
+      to: { type: 'string', description: 'bookId del libro de destino.' },
+      notes: { type: 'boolean', description: 'false: solo los subrayados (por defecto también las notas).' },
+      ...DRY_RUN,
+    },
+    required: ['from', 'to'],
+    additionalProperties: false,
+  },
+  run: async (source, args) => {
+    const from = text(args.from, 'from', { required: true });
+    const to = text(args.to, 'to', { required: true });
+    if (from === to) throw new ToolError('«from» y «to» son el mismo libro.');
+    const titles = await source.titles();
+    for (const id of [from, to]) {
+      if (!Object.prototype.hasOwnProperty.call(titles, id)) throw new ToolError('No hay ningún libro con id «' + id + '». Mira list_books.');
+    }
+    const old = await rawBook(source, from);
+    const oldHl = live((old.local || {})['highlights_' + from]);
+    const withNotes = args.notes !== false;
+    const oldNotes = withNotes ? live(old.notes).filter((n) => n.content) : [];
+    const oldConvos = new Map(live(old.convos).map((c) => [c.id, c]));
+
+    // Citas: solo si los dos libros tienen texto en el sync y el token puede leerlo.
+    let anchors = null;
+    let citesWhy = null;
+    const cites = (n) => /\[\[a\d+\]\]/.test(n.content) || (n.sourceCfis || []).some((s) => /^a\d+$/.test(s));
+    if (oldNotes.some(cites)) {
+      const [fp, tp] = await Promise.all([bookPassages(source, from), bookPassages(source, to)]);
+      if (fp && tp) anchors = anchorMap(fp, tp);
+      else citesWhy = 'uno de los dos libros aún no tiene texto en el sync (se sube al abrirlo en la app), o el token no puede leer texto';
+    }
+
+    return onBook(source, { ...args, bookId: to }, (book, now, bookId) => {
+      const key = 'highlights_' + bookId;
+      if (!book.local || typeof book.local !== 'object') book.local = {};
+      const current = Array.isArray(book.local[key]) ? book.local[key] : [];
+      if ((book.meta && book.meta.format && book.meta.format !== 'pdf') || live(current).some((h) => h.cfi)) {
+        throw new ToolError('El libro de destino no es un PDF.');
+      }
+      const have = new Set(live(current).map((h) => normalizeText(h.text)));
+      const copied = [];
+      let alreadyThere = 0;
+      let noPage = 0;
+      for (const h of oldHl) {
+        if (!h.text) continue;
+        const page = Number.isInteger(h.page) ? h.page : null;
+        if (!page) { noPage++; continue; }
+        if (have.has(normalizeText(h.text))) { alreadyThere++; continue; }
+        have.add(normalizeText(h.text));
+        const at = now + copied.length;
+        copied.push({
+          uid: crypto.randomUUID(), id: 'pdf-' + page + '-' + at + '-c', page, rects: [],
+          text: h.text, color: HEX.test(h.color || '') ? h.color.toLowerCase() : '#ffeb3b',
+          chapter: 'Pág. ' + page, note: h.note || '', timestamp: h.timestamp || at, updatedAt: at,
+          editedBy: agentOf(source), copiedFrom: from,
+        });
+      }
+      book.local[key] = current.concat(copied);
+
+      // Notas: idempotente por (fieldKey, contenido de origen).
+      if (!Array.isArray(book.notes)) book.notes = [];
+      if (!Array.isArray(book.convos)) book.convos = [];
+      const seen = new Set(live(book.notes).map((n) => n.copiedFromUid).filter(Boolean));
+      const convoFor = new Map();
+      const notes = [];
+      let citationsKept = 0;
+      let citationsDropped = 0;
+      let waitingForText = 0;
+      for (const n of oldNotes) {
+        if (n.uid && seen.has(n.uid)) continue;
+        // Sin texto en el sync no se pueden re-anclar sus citas, y las viejas apuntarían a otros
+        // pasajes del libro nuevo: esa nota espera a que el libro nuevo tenga texto.
+        if (citesWhy && cites(n)) { waitingForText++; continue; }
+        const remap = (id) => {
+          const m = anchors && anchors.get(id);
+          if (m) citationsKept++; else citationsDropped++;
+          return m || null;
+        };
+        const content = n.content.replace(CITE, (_, id) => { const m = remap(id); return m ? '[[' + m + ']]' : ''; }).replace(/[ \t]+([.,;:)])/g, '$1');
+        const sourceCfis = (n.sourceCfis || []).filter((s) => /^a\d+$/.test(s)).map((s) => anchors && anchors.get(s)).filter(Boolean);
+        if (!convoFor.has(n.convoId)) {
+          const c = oldConvos.get(n.convoId) || {};
+          const id = 'cv_' + crypto.randomUUID().replace(/-/g, '').slice(0, 16);
+          book.convos.push({ id, bookId, templateId: c.templateId || null, goal: c.goal || '', createdAt: now, lastUsedAt: now, copiedFrom: from });
+          convoFor.set(n.convoId, id);
+        }
+        const { id: _localId, uid: _uid, ...rest } = n;
+        notes.push({ ...rest, uid: crypto.randomUUID(), convoId: convoFor.get(n.convoId), bookId, content, sourceCfis, updatedAt: now, editedBy: agentOf(source), copiedFromUid: n.uid || null });
+      }
+      book.notes = book.notes.concat(notes);
+      const changed = copied.length > 0 || notes.length > 0;
+      return {
+        changed,
+        result: {
+          from, to: bookId,
+          highlights: { copied: copied.length, alreadyThere, skippedWithoutPage: noPage, toPlace: copied.length },
+          notes: { copied: notes.length, conversations: convoFor.size, citationsKept, citationsDropped, ...(waitingForText ? { waitingForText, why: citesWhy } : {}) },
+        },
+      };
+    });
+  },
+};
+
+export const WRITE_TOOLS = [ADD_CARDS, UPDATE_CARDS, DELETE_CARDS, CREATE_DECK, ADD_EXERCISE, DELETE_EXERCISE, REVIEW_CARDS, ADD_HIGHLIGHTS, COPY_ANNOTATIONS];

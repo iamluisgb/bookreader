@@ -20,6 +20,7 @@ import { toScreen, anchorRect } from './ui/frame-rect.js';
 import * as PdfTextSelect from './pdf-text-select.js';
 import * as PdfTouchSelect from './pdf-touch-select.js';
 import * as Storage from './storage.js';
+import { locate } from './pdf-anchor.js';
 
 const DEFAULT_COLOR = '#ffd54f';
 const COLORS = ['#ffd54f', '#81c784', '#64b5f6', '#f06292'];
@@ -1067,6 +1068,54 @@ export function repaintStoredHighlights() {
   });
 }
 
+// P61 · Coloca los subrayados de PDF que llegaron solo con su texto (MCP, copia de otra versión
+// del libro). Se lanza sin await al abrir el libro: lee el texto de las páginas con pdf.js, sin
+// pintarlas. `stillHere()` corta si el usuario abrió otro libro a mitad. → { placed, unplaced }
+export async function placePendingPdfHighlights(pdfDoc, stillHere = () => true) {
+  const pending = Highlights.pendingPdf();
+  if (!pdfDoc || !pending.length) return { placed: 0, unplaced: 0 };
+  const cache = new Map();
+  const pageContent = (p) => {
+    if (!cache.has(p)) {
+      cache.set(p, pdfDoc.getPage(p).then(async (page) => ({
+        textContent: await page.getTextContent(),
+        viewport: page.getViewport({ scale: 1 }),
+      })));
+    }
+    return cache.get(p);
+  };
+  let placed = 0, unplaced = 0;
+  const touched = new Set();
+  for (const hl of pending) {
+    let r;
+    try {
+      r = await locate({ text: hl.text, page: hl.page, total: pdfDoc.numPages, pageContent });
+    } catch (e) {
+      console.warn('P61 · no se pudo colocar un subrayado:', e);
+      continue;                       // se reintenta la próxima vez que se abra el libro
+    }
+    if (!stillHere()) return { placed, unplaced };
+    if (r.status === 'placed') {
+      if (Highlights.place(hl.id, { page: r.page, rects: r.rects })) { placed++; touched.add(r.page); }
+    } else if (Highlights.markUnplaced(hl.id, { reason: r.status, pages: r.pages })) {
+      unplaced++;
+    }
+  }
+  touched.forEach((p) => drawPdfHighlights(p));
+  if (placed || unplaced) renderHighlights();
+  return { placed, unplaced };
+}
+
+// Texto de la etiqueta «sin colocar» de un subrayado de PDF con ancla de texto, o '' si está bien.
+function unplacedLabel(hl) {
+  if (hl.page == null || (hl.rects || []).length) return '';
+  if (!hl.unplaced) return t('Colocando el subrayado…');
+  if (hl.unplaced.reason === 'ambiguous') {
+    return t('Sin colocar: el texto aparece en las págs. {p}', { p: (hl.unplaced.pages || []).join(', ') });
+  }
+  return t('Sin colocar: el texto no está en este libro');
+}
+
 export function renderHighlights() {
   const list = document.getElementById('highlights-list');
   const highlights = Highlights.getAll();
@@ -1083,9 +1132,12 @@ export function renderHighlights() {
     const item = document.createElement('div');
     item.className = 'highlight-item';
     item.style.setProperty('--hl-color', hl.color);   // tiñe la ficha (ver .highlight-item)
+    const sinColocar = unplacedLabel(hl);
+    if (sinColocar) item.classList.add('highlight-unplaced');
     item.innerHTML = `
       <div class="highlight-text">"${escapeHtml(dehyphenate(hl.text))}"</div>
       ${hl.note ? `<div class="highlight-note">${icon('note', { size: 'sm' })}<span>${escapeHtml(hl.note)}</span></div>` : ''}
+      ${sinColocar ? `<div class="highlight-unplaced-note">${escapeHtml(sinColocar)}</div>` : ''}
       <div class="highlight-meta">
         ${hl.chapter ? `<span>${escapeHtml(hl.chapter)}</span>` : ''}
         ${hl.timestamp ? `<span class="highlight-when" title="${escapeHtml(fullWhen(hl.timestamp))}">${escapeHtml(whenLabel(hl.timestamp))}</span>` : ''}
@@ -1096,8 +1148,10 @@ export function renderHighlights() {
 
     item.addEventListener('click', async () => {
       if (hl.page != null) {                 // PDF: navegar a la página y re-pintar
-        await PdfReader.goTo(hl.page);
-        drawPdfHighlights(hl.page);
+        // Uno ambiguo lleva a la primera página donde aparece el texto (P61).
+        const to = hl.unplaced && hl.unplaced.reason === 'ambiguous' && (hl.unplaced.pages || [])[0] || hl.page;
+        await PdfReader.goTo(to);
+        drawPdfHighlights(to);
       } else {
         await EpubReader.goTo(hl.cfi);
       }
