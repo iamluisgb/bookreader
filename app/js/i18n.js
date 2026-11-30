@@ -554,6 +554,7 @@ const EN = {
   'Colocando el subrayado…': 'Placing the highlight…',
   'Sin colocar: el texto aparece en las págs. {p}': 'Not placed: the text appears on pp. {p}',
   'Sin colocar: el texto no está en este libro': 'Not placed: the text is not in this book',
+  'Sin colocar: el texto aparece en {n} sitios del libro': 'Not placed: the text appears in {n} places in the book',
   'Volver al repaso · {n} pendiente{s}': 'Back to review · {n} left',
   'a la primera': 'first try',
   'de sesión': 'session',

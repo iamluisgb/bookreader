@@ -682,16 +682,15 @@ function checkRects(rects, label) {
 
 const ADD_HIGHLIGHTS = {
   name: 'add_highlights',
-  title: 'Subrayar pasajes de un PDF',
+  title: 'Subrayar pasajes de un libro',
   description:
-    'Crea subrayados en un libro PDF, como los que hace el lector al seleccionar: por pasaje, la ' +
-    '`page` (1 = primera) y el `text` LITERAL del libro. Basta con eso: el lector busca el texto al ' +
-    'abrir el libro (en esa página, sus vecinas y, si no, en todo el libro) y lo coloca; si no lo ' +
-    'encuentra o aparece varias veces, queda «sin colocar» con el motivo. Opcional `rects` si ya los ' +
-    'tienes (rectángulos de cada línea en FRACCIONES 0..1 de la página entera, origen arriba a la ' +
-    'izquierda). Opcionales `color` (#rrggbb; por defecto amarillo) y `note`. Se rechaza un pasaje ' +
-    'que ya esté subrayado en esa página. Solo PDF. Hasta ' + MAX_HIGHLIGHTS + ' por llamada; con ' +
-    '`dry_run`, solo lo enseña.',
+    'Crea subrayados como los que hace el lector al seleccionar, a partir del `text` LITERAL del ' +
+    'libro: el lector lo busca al abrir el libro y lo coloca; si no lo encuentra o aparece varias ' +
+    'veces, queda «sin colocar» con el motivo. En PDF va con su `page` (1 = primera: se busca ahí, ' +
+    'en sus vecinas y, si no, en todo el libro) y, opcional, `rects` si ya los tienes (fracciones ' +
+    '0..1 de la página entera). En EPUB, sin `page`: se busca en todo el libro; `chapter` opcional ' +
+    'para la lista. Opcionales `color` (#rrggbb; por defecto amarillo) y `note`. Se rechaza un ' +
+    'pasaje que ya esté subrayado. Hasta ' + MAX_HIGHLIGHTS + ' por llamada; con `dry_run`, solo lo enseña.',
   capability: 'canWrite',
   inputSchema: {
     type: 'object',
@@ -715,8 +714,9 @@ const ADD_HIGHLIGHTS = {
             },
             color: { type: 'string', description: '#rrggbb, como los colores del lector (#ffd54f amarillo, #f06292 rosa…).' },
             note: { type: 'string' },
+            chapter: { type: 'string', description: 'Solo EPUB: el capítulo, para la lista de subrayados.' },
           },
-          required: ['page', 'text'],
+          required: ['text'],
           additionalProperties: false,
         },
       },
@@ -732,26 +732,63 @@ const ADD_HIGHLIGHTS = {
     if (!Object.prototype.hasOwnProperty.call(await source.titles(), bookId)) {
       throw new ToolError('No hay ningún libro con id «' + bookId + '». Mira list_books.');
     }
-    return onBook(source, { ...args, bookId }, highlightsEdit(source, args));
+    const format = await formatOf(source, bookId);
+    return onBook(source, { ...args, bookId }, highlightsEdit(source, args, format));
   },
 };
 
-function highlightsEdit(source, args) {
+// 'pdf' | 'epub' | null: del catálogo (library.json) y, si no, de la ficha del libro.
+async function formatOf(source, bookId) {
+  try {
+    const lib = source.library ? await source.library() : null;
+    const f = lib && lib.books && lib.books[bookId] && lib.books[bookId].format;
+    if (f === 'pdf' || f === 'epub') return f;
+  } catch { /* sin catálogo: se decide con la ficha */ }
+  return null;
+}
+
+// El formato que manda para escribir: catálogo, ficha, o lo que delatan sus subrayados.
+function bookFormat(format, book, current) {
+  if (format) return format;
+  const f = book.meta && book.meta.format;
+  if (f === 'pdf' || f === 'epub') return f;
+  if (live(current).some((h) => h.cfi)) return 'epub';
+  if (live(current).some((h) => h.page != null)) return 'pdf';
+  return null;
+}
+
+function newEpubHighlight({ text: body, color, chapter, note, hint }, at, source) {
+  return {
+    uid: crypto.randomUUID(),
+    id: 'txt-' + crypto.randomUUID(),   // provisional: al colocarlo, el lector pone el CFI
+    cfi: null,
+    text: body,
+    color,
+    chapter: chapter || '',
+    note: note || '',
+    ...(hint ? { hint } : {}),
+    timestamp: at,
+    updatedAt: at,
+    editedBy: agentOf(source),
+  };
+}
+
+function highlightsEdit(source, args, knownFormat) {
   return (book, now, bookId) => {
-    const format = book.meta && book.meta.format;
     const key = 'highlights_' + bookId;
     if (!book.local || typeof book.local !== 'object') book.local = {};
     const current = Array.isArray(book.local[key]) ? book.local[key] : [];
-    if ((format && format !== 'pdf') || live(current).some((h) => h.cfi)) {
-      throw new ToolError('Este libro no es un PDF: en EPUB el subrayado se ancla con un CFI y solo lo crea el lector.');
-    }
     const inputs = args.highlights;
     if (!Array.isArray(inputs) || !inputs.length) throw new ToolError('«highlights» tiene que ser una lista no vacía.');
     if (inputs.length > MAX_HIGHLIGHTS) throw new ToolError('Como mucho ' + MAX_HIGHLIGHTS + ' subrayados por llamada.');
+    const format = bookFormat(knownFormat, book, current) || (inputs.every((x) => x && x.page !== undefined) ? 'pdf' : null);
+    if (!format) throw new ToolError('No sé si este libro es PDF o EPUB: pasa `page` si es un PDF.');
+    if (format === 'epub') return epubEdit(source, inputs, current, book, key, now);
     const seen = new Set(live(current).map((h) => h.page + '|' + normalizeText(h.text)));
     const added = inputs.map((input, i) => {
       const label = 'Subrayado ' + (i + 1);
       if (!input || typeof input !== 'object') throw new ToolError(label + ': tiene que ser un objeto.');
+      if (input.chapter !== undefined) throw new ToolError(label + ': «chapter» es solo para EPUB; en PDF el capítulo es la página.');
       const page = input.page;
       if (!Number.isInteger(page) || page < 1) throw new ToolError(label + ': «page» es un número de página desde 1.');
       const body = text(input.text, label + ' · text', { required: true });
@@ -782,6 +819,32 @@ function highlightsEdit(source, args) {
         toPlace: added.filter((h) => !h.rects.length).length,
       },
     };
+  };
+}
+
+// EPUB: el ancla es solo el texto; el lector pone el CFI al abrir el libro (epub-anchor.js).
+function epubEdit(source, inputs, current, book, key, now) {
+  const seen = new Set(live(current).map((h) => normalizeText(h.text)));
+  const added = inputs.map((input, i) => {
+    const label = 'Subrayado ' + (i + 1);
+    if (!input || typeof input !== 'object') throw new ToolError(label + ': tiene que ser un objeto.');
+    if (input.page !== undefined || input.rects !== undefined) {
+      throw new ToolError(label + ': este libro es un EPUB; va sin «page» ni «rects» (el lector busca el texto).');
+    }
+    const body = text(input.text, label + ' · text', { required: true });
+    if (seen.has(normalizeText(body))) throw new ToolError(label + ': ese pasaje ya está subrayado.');
+    seen.add(normalizeText(body));
+    const color = input.color === undefined ? '#ffeb3b' : input.color;
+    if (typeof color !== 'string' || !HEX.test(color)) throw new ToolError(label + ': «color» va como #rrggbb.');
+    return newEpubHighlight({
+      text: body, color: color.toLowerCase(), chapter: text(input.chapter, label + ' · chapter'),
+      note: text(input.note, label + ' · note'),
+    }, now + i, source);
+  });
+  book.local[key] = current.concat(added);
+  return {
+    changed: true,
+    result: { added: added.map(({ uid, text: t, color, note }) => ({ uid, text: t, color, note, placed: false })), toPlace: added.length },
   };
 }
 
@@ -828,7 +891,8 @@ const COPY_ANNOTATIONS = {
     'nota y página como pista: el lector los coloca al abrir el libro nuevo y marca «sin colocar» ' +
     'los que no encuentre. Las notas llegan con su conversación y con las citas [[aN]] re-ancladas ' +
     'al pasaje del libro nuevo que tiene el mismo texto; las que no casan se quitan y se cuentan. ' +
-    'Repetir no duplica. Solo hacia un PDF. Con `dry_run`, solo lo enseña.',
+    'Repetir no duplica. Hacia un PDF o un EPUB (en EPUB el lector busca el texto en todo el libro). ' +
+    'Con `dry_run`, solo lo enseña.',
   capability: 'canWrite',
   inputSchema: {
     type: 'object',
@@ -865,13 +929,14 @@ const COPY_ANNOTATIONS = {
       else citesWhy = 'uno de los dos libros aún no tiene texto en el sync (se sube al abrirlo en la app), o el token no puede leer texto';
     }
 
+    const toFormatKnown = await formatOf(source, to);
+
     return onBook(source, { ...args, bookId: to }, (book, now, bookId) => {
       const key = 'highlights_' + bookId;
       if (!book.local || typeof book.local !== 'object') book.local = {};
       const current = Array.isArray(book.local[key]) ? book.local[key] : [];
-      if ((book.meta && book.meta.format && book.meta.format !== 'pdf') || live(current).some((h) => h.cfi)) {
-        throw new ToolError('El libro de destino no es un PDF.');
-      }
+      const toFormat = bookFormat(toFormatKnown, book, current);
+      if (!toFormat) throw new ToolError('No sé si el libro de destino es PDF o EPUB.');
       const have = new Map(live(current).map((h) => [normalizeText(h.text), h]));
       const copied = [];
       let alreadyThere = 0;
@@ -891,7 +956,8 @@ const COPY_ANNOTATIONS = {
       }
       for (const h of merged.values()) {
         const page = Number.isInteger(h.page) ? h.page : null;
-        if (!page) { noPage++; continue; }
+        // Hacia un PDF hace falta la página como pista; hacia un EPUB basta el texto.
+        if (toFormat === 'pdf' && !page) { noPage++; continue; }
         const there = have.get(normalizeText(h.text));
         if (there) {
           alreadyThere++;
@@ -901,9 +967,20 @@ const COPY_ANNOTATIONS = {
         }
         have.set(normalizeText(h.text), h);
         const at = now + copied.length;
+        const color = HEX.test(h.color || '') ? h.color.toLowerCase() : '#ffeb3b';
+        if (toFormat === 'epub') {
+          // Sin pista de sección: el CFI del libro viejo es de OTRA edición y, si su estructura
+          // cambió, apuntaría a otra sección y elegiría mal un pasaje repetido. Mejor «ambiguo»
+          // (lo elige el lector) que colocado en otro sitio.
+          copied.push({
+            ...newEpubHighlight({ text: h.text, color, chapter: h.chapter, note: h.note }, at, source),
+            timestamp: h.timestamp || at, copiedFrom: from,
+          });
+          continue;
+        }
         copied.push({
           uid: crypto.randomUUID(), id: 'pdf-' + page + '-' + at + '-c', page, rects: [],
-          text: h.text, color: HEX.test(h.color || '') ? h.color.toLowerCase() : '#ffeb3b',
+          text: h.text, color,
           chapter: 'Pág. ' + page, note: h.note || '', timestamp: h.timestamp || at, updatedAt: at,
           editedBy: agentOf(source), copiedFrom: from,
         });
