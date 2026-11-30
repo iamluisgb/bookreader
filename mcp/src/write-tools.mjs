@@ -651,4 +651,129 @@ const REVIEW_CARDS = {
   },
 };
 
-export const WRITE_TOOLS = [ADD_CARDS, UPDATE_CARDS, DELETE_CARDS, CREATE_DECK, ADD_EXERCISE, DELETE_EXERCISE, REVIEW_CARDS];
+// ---- Subrayados de PDF ------------------------------------------------------------------
+// Como highlights.js · addPdf: el ancla es {page, rects} con rects FRACCIONALES (0..1) de la
+// página entera, identidad por uid (en PDF no hay clave natural) y la colección vive en
+// `local['highlights_<bookId>']`, que los dispositivos funden por uid (layout.js · MERGE_PREFIXES).
+// El agente calcula los rects (p. ej. con PyMuPDF: page.search_for(text) / tamaño de la página);
+// aquí solo se validan. EPUB no: su ancla es un CFI que solo sabe calcular el lector.
+const MAX_HIGHLIGHTS = 100;
+const MAX_RECTS = 60;
+const HEX = /^#[0-9a-f]{6}$/i;
+
+function checkRects(rects, label) {
+  if (!Array.isArray(rects) || !rects.length) throw new ToolError(label + ': «rects» tiene que ser una lista no vacía.');
+  if (rects.length > MAX_RECTS) throw new ToolError(label + ': como mucho ' + MAX_RECTS + ' rectángulos.');
+  return rects.map((r, j) => {
+    const v = {};
+    for (const k of ['left', 'top', 'width', 'height']) {
+      const x = r && r[k];
+      if (typeof x !== 'number' || !Number.isFinite(x) || x < 0 || x > 1) {
+        throw new ToolError(label + ', rect ' + (j + 1) + ': «' + k + '» es una fracción de la página entre 0 y 1.');
+      }
+      v[k] = x;
+    }
+    if (v.width <= 0.001 || v.height <= 0.001) throw new ToolError(label + ', rect ' + (j + 1) + ': demasiado pequeño.');
+    if (v.left + v.width > 1.001 || v.top + v.height > 1.001) throw new ToolError(label + ', rect ' + (j + 1) + ': se sale de la página.');
+    return v;
+  });
+}
+
+const ADD_HIGHLIGHTS = {
+  name: 'add_highlights',
+  title: 'Subrayar pasajes de un PDF',
+  description:
+    'Crea subrayados en un libro PDF, como los que hace el lector al seleccionar: por pasaje, la ' +
+    '`page` (1 = primera), el `text` subrayado y sus `rects` (rectángulos de cada línea en FRACCIONES ' +
+    '0..1 de la página entera, origen arriba a la izquierda: left/top/width/height). Opcionales ' +
+    '`color` (#rrggbb; por defecto amarillo) y `note`. Se rechaza un pasaje que ya esté subrayado ' +
+    'en esa página. Solo PDF: en EPUB el ancla es un CFI. Hasta ' + MAX_HIGHLIGHTS + ' por llamada; ' +
+    'con `dry_run`, solo lo enseña.',
+  capability: 'canWrite',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      ...BOOK_PROPS,
+      highlights: {
+        type: 'array',
+        items: {
+          type: 'object',
+          properties: {
+            page: { type: 'integer', minimum: 1 },
+            text: { type: 'string' },
+            rects: {
+              type: 'array',
+              items: {
+                type: 'object',
+                properties: { left: { type: 'number' }, top: { type: 'number' }, width: { type: 'number' }, height: { type: 'number' } },
+                required: ['left', 'top', 'width', 'height'],
+                additionalProperties: false,
+              },
+            },
+            color: { type: 'string', description: '#rrggbb, como los colores del lector (#ffd54f amarillo, #f06292 rosa…).' },
+            note: { type: 'string' },
+          },
+          required: ['page', 'text', 'rects'],
+          additionalProperties: false,
+        },
+      },
+      ...DRY_RUN,
+    },
+    required: ['highlights'],
+    additionalProperties: false,
+  },
+  // Antes de escribir, que el libro exista: writeBook sobre un id desconocido crearía un
+  // books/<id>.json fantasma (las tools de tarjetas no corren ese riesgo porque exigen un mazo).
+  run: async (source, args) => {
+    const bookId = await resolveBookArg(source, args);
+    if (!Object.prototype.hasOwnProperty.call(await source.titles(), bookId)) {
+      throw new ToolError('No hay ningún libro con id «' + bookId + '». Mira list_books.');
+    }
+    return onBook(source, { ...args, bookId }, highlightsEdit(source, args));
+  },
+};
+
+function highlightsEdit(source, args) {
+  return (book, now, bookId) => {
+    const format = book.meta && book.meta.format;
+    const key = 'highlights_' + bookId;
+    if (!book.local || typeof book.local !== 'object') book.local = {};
+    const current = Array.isArray(book.local[key]) ? book.local[key] : [];
+    if ((format && format !== 'pdf') || live(current).some((h) => h.cfi)) {
+      throw new ToolError('Este libro no es un PDF: en EPUB el subrayado se ancla con un CFI y solo lo crea el lector.');
+    }
+    const inputs = args.highlights;
+    if (!Array.isArray(inputs) || !inputs.length) throw new ToolError('«highlights» tiene que ser una lista no vacía.');
+    if (inputs.length > MAX_HIGHLIGHTS) throw new ToolError('Como mucho ' + MAX_HIGHLIGHTS + ' subrayados por llamada.');
+    const seen = new Set(live(current).map((h) => h.page + '|' + normalizeText(h.text)));
+    const added = inputs.map((input, i) => {
+      const label = 'Subrayado ' + (i + 1);
+      if (!input || typeof input !== 'object') throw new ToolError(label + ': tiene que ser un objeto.');
+      const page = input.page;
+      if (!Number.isInteger(page) || page < 1) throw new ToolError(label + ': «page» es un número de página desde 1.');
+      const body = text(input.text, label + ' · text', { required: true });
+      const sig = page + '|' + normalizeText(body);
+      if (seen.has(sig)) throw new ToolError(label + ': ese pasaje ya está subrayado en la página ' + page + '.');
+      seen.add(sig);
+      const color = input.color === undefined ? '#ffeb3b' : input.color;
+      if (typeof color !== 'string' || !HEX.test(color)) throw new ToolError(label + ': «color» va como #rrggbb.');
+      return {
+        uid: crypto.randomUUID(),
+        id: 'pdf-' + page + '-' + now + '-' + i,
+        page,
+        rects: checkRects(input.rects, label),
+        text: body,
+        color: color.toLowerCase(),
+        chapter: 'Pág. ' + page,
+        note: text(input.note, label + ' · note') || '',
+        timestamp: now + i,
+        updatedAt: now + i,
+        editedBy: agentOf(source),
+      };
+    });
+    book.local[key] = current.concat(added);
+    return { changed: true, result: { added: added.map(({ uid, page, text: t, color, note }) => ({ uid, page, text: t, color, note })) } };
+  };
+}
+
+export const WRITE_TOOLS = [ADD_CARDS, UPDATE_CARDS, DELETE_CARDS, CREATE_DECK, ADD_EXERCISE, DELETE_EXERCISE, REVIEW_CARDS, ADD_HIGHLIGHTS];
