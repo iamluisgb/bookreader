@@ -87,6 +87,24 @@ export async function chapterText(source, bookId, chapter) {
   return { title: ch.title, text: texts.join('\n'), anchors };
 }
 
+// Todos los pasajes de un libro, `aN` → texto (P61 F2: re-anclar las citas de una nota en otra
+// versión del libro). `null` si el libro no tiene texto en el sync o el token no puede leerlo.
+export async function bookPassages(source, bookId) {
+  if (!source.canReadText || !source.bookText) return null;
+  const toc = await source.bookText(bookId);
+  if (!toc || toc.v !== TEXT_FORMAT || !Array.isArray(toc.chapters) || !toc.chapters.length) return null;
+  const out = new Map();
+  for (const p of [...new Set(toc.chapters.map((c) => c.part))]) {
+    const raw = await source.bookTextFile(bookId, 'p' + p + '.txt');
+    if (raw === null) return null;
+    for (const l of raw.split('\n')) {
+      const m = LINE.exec(l);
+      if (m) out.set(m[1], m[2]);
+    }
+  }
+  return out;
+}
+
 const BOOK_PROPS = {
   bookId: { type: 'string', description: 'Id del libro (de `list_books`).' },
   book: { type: 'string', description: 'O el título del libro (o parte).' },

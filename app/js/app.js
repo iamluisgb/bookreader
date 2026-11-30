@@ -14,7 +14,7 @@ import { mergeFileMeta, editBookMeta } from './library/book-meta.js';
 import { countBookWords, countPdfWords, updateProgressDetail, getCurrentPct, WORDS_PER_LOCATION } from './progress.js';
 import * as FeatureGuide from './ui/feature-guide.js';
 import * as ReadingLog from './reading-log.js';
-import { initHighlights, loadSharedHighlights, setupHighlights, setupPdfSelection, drawPdfHighlights, renderHighlights, applyStoredHighlights, repaintStoredHighlights, hideHighlightTooltip, pdfHighlightAt, pdfFractionalRects, pdfRectToBox, setBookMeta } from './highlights-ui.js';
+import { initHighlights, loadSharedHighlights, setupHighlights, setupPdfSelection, drawPdfHighlights, placePendingPdfHighlights, renderHighlights, applyStoredHighlights, repaintStoredHighlights, hideHighlightTooltip, pdfHighlightAt, pdfFractionalRects, pdfRectToBox, setBookMeta } from './highlights-ui.js';
 import { initBookmarkButton, updateBookmarkButton, renderBookmarks } from './bookmarks-ui.js';
 import * as Library from './library/view.js';
 import * as LibStore from './library/store.js';
@@ -2119,6 +2119,10 @@ async function loadPdf(buffer, bookId, aiBookId, persist = null, displayTitle = 
     // PDF2/PDF3: seleccionar texto en el PDF → barra (preguntar/subrayar/nota/copiar).
     setupPdfSelection();
     renderHighlights();              // poblar la lista lateral con los subrayados guardados
+    // P61: los que llegaron solo con su texto (MCP, copia de otra versión) se colocan ahora,
+    // sin await: leen el texto de las páginas, no las pintan.
+    placePendingPdfHighlights(PdfReader.getDocument(), () => seq === pdfLoadSeq && currentBook && currentBook.id === aiBookId)
+      .catch((e) => console.warn('P61 · colocar subrayados:', e));
     loadSharedHighlights(currentBook.id);   // P24: lo de un dossier importado, si lo hay
     renderBookmarks();               // poblar la lista de marcadores del PDF
     updateBookmarkButton();          // estado del botón para la página inicial

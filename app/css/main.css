@@ -1797,6 +1797,8 @@ textarea.is-recording { display: none; }
   font-size: var(--fs-xs); color: var(--text-soft);
 }
 .highlight-note .icon { color: var(--text-faint); flex: 0 0 auto; margin-top: 1px; }
+/* P61: subrayado con ancla de texto que aún no tiene sitio en la página (o no lo encontró). */
+.highlight-unplaced-note { margin-top: 6px; font-size: var(--fs-xs); color: var(--text-faint); font-style: italic; }
 
 /* ============================================================================
    FOCO accesible (Fase 3): borde verde limpio, sin halo/glow. Coherente con la

@@ -183,6 +183,45 @@ export function update(id, { color, note } = {}) {
   return true;
 }
 
+// P61 · Subrayados de PDF con ancla de TEXTO (escritos por un agente o copiados de otra
+// versión del libro): llegan con `rects: []` y los coloca el lector al abrir el libro
+// (pdf-anchor.js). Pendiente = sin rects y sin veredicto; un veredicto «sin colocar» no se
+// reintenta, porque el contenido de un libro no cambia sin cambiar su id.
+export function isPendingPdf(h) {
+  return !!h && !h.deleted && h.page != null && !(h.rects || []).length && !h.unplaced;
+}
+
+export function pendingPdf() {
+  return getAll().filter(isPendingPdf);
+}
+
+// Fija los rects (y la página, si el texto apareció en otra) de un pendiente.
+export function place(id, { page, rects }) {
+  const highlights = getAllRaw();
+  const h = highlights.find(x => !x.deleted && x.id === id);
+  if (!h || !Array.isArray(rects) || !rects.length) return false;
+  h.rects = rects;
+  if (page && page !== h.page) { h.page = page; h.chapter = `Pág. ${page}`; }
+  delete h.unplaced;
+  h.updatedAt = Date.now();
+  Storage.set(getKey(), highlights);
+  if (onChangeCallback) onChangeCallback();
+  return true;
+}
+
+// Deja el veredicto de un pasaje que no se pudo colocar: `not_found`, o `ambiguous` con
+// las páginas donde aparece (la lista lateral las ofrece para elegir).
+export function markUnplaced(id, { reason, pages = [] }) {
+  const highlights = getAllRaw();
+  const h = highlights.find(x => !x.deleted && x.id === id);
+  if (!h) return false;
+  h.unplaced = reason === 'ambiguous' ? { reason, pages: pages.slice(0, 20) } : { reason: 'not_found' };
+  h.updatedAt = Date.now();
+  Storage.set(getKey(), highlights);
+  if (onChangeCallback) onChangeCallback();
+  return true;
+}
+
 // Deshace un borrado reciente (el "Deshacer" del aviso). `tombstone()` no limpia los
 // campos, así que quitarlo devuelve el subrayado entero, con su uid: el sync lo ve como
 // una edición posterior al borrado y no lo resucita en el otro dispositivo por error.
