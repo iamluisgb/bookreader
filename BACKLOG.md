@@ -887,6 +887,72 @@ así la respuesta llega vacía y cortada, se repite **una** vez sin razonamiento
   pasada con 3 repeticiones dio 8 respuestas distintas de 24. El arnés marca ahora cada repetición en el
   system prompt; sin eso, «N repeticiones» es una sola muestra contada N veces.
 
+### P61 — Subrayar por texto: que el lector coloque lo que escribe un agente · `M` + `S` · **las anotaciones sobreviven a una recompilación**
+
+**El caso (2026-11-30).** Un PDF propio (informe de ontologías de Palantir) se rehízo: más
+secciones, otra portada, fuentes en tabla. El `bookId` es el SHA-256, así que la versión nueva es
+otro libro y sus 8 subrayados y la nota de libreta se quedaron en el viejo. Pasarlos costó media
+sesión: primero hubo que escribir `add_highlights` (eb34213, Worker `5528ade9`), que exige que el
+agente mande los `rects` fraccionales ya calculados, así que el agente necesitó el PDF exacto en
+local, PyMuPDF, casar las palabras del pasaje en orden, agruparlas por línea y pintarlas para
+comprobarlas antes de escribir. En EPUB ni eso: el ancla es un CFI que solo calcula el lector. Y la
+nota de libreta no se pudo pasar. No es un caso raro: cada recompilación de video-a-pdf, de un
+informe o de un artefacto deja subrayados huérfanos y un duplicado (ver «Re-subir un documento
+corregido crea un libro NUEVO» en la skill).
+
+**Lo que ya existe y se reutiliza.**
+- La forma del subrayado de PDF: `addPdf` ([`highlights.js`](app/js/highlights.js)), ancla
+  `{page, rects}` fraccional; `fractionalFromRects` ([`highlights-ui.js`](app/js/highlights-ui.js))
+  pasa rectángulos de pantalla a fracciones de la página.
+- La fusión: `local['highlights_<id>']` se une por `uid` con LWW y tombstones
+  (`MERGE_PREFIXES`, [`sync/layout.js`](app/js/sync/layout.js)), así que un subrayado que llega del
+  MCP sin rects y luego se completa en un dispositivo se propaga como cualquier edición.
+- El pintado ya salta lo que no tiene rects: `drawPdfHighlights` hace `if (!rects.length) continue;`.
+  Hoy eso es silencio; es exactamente el punto donde colocar.
+- Las anclas de pasaje: `segment.js` guarda `aN → {cfi, chapter, href}` (CFI de bloque) en EPUB y
+  `segment-pdf.js` `aN → {page, chapter}` en PDF. El MCP ya habla en `aN` (`read_chapter`,
+  `search_book`, `src` de las tarjetas).
+
+**F1 · Ancla de texto, colocada por el lector** (`M`).
+- `add_highlights` acepta `rects` opcional: sin él, guarda `{text, page?}` en PDF o
+  `{text, src: 'aN'}` en EPUB, con `rects: []`/`cfi: null` y `anchor: 'text'`. Lo de hoy sigue
+  valiendo (con rects, entra tal cual).
+- PDF: al abrir el libro, para cada página con pendientes, `page.getTextContent()` y buscar el
+  texto **con la geometría de los items** (transform + width/height sobre el viewport), sin
+  renderizar la página ni depender del DOM; rects por línea → `Highlights.update(id, {rects})`. La
+  página es una pista: si no está, buscar en ±2 y luego en todo el libro.
+- EPUB: el `aN` da el bloque; al cargar esa sección, buscar el texto dentro del rango del bloque y
+  `cfiFromRange`. Riesgo a comprobar antes de escribir código: en EPUB el `uid` de un subrayado
+  propio ES su CFI y `removeById` busca por `id ?? cfi`; uno colocado tarde tendrá un `uid` UUID y
+  un CFI que llega después. Revisar todos los consumidores que asumen `uid === cfi`.
+- Normalizar antes de casar: espacios y saltos de línea, comillas rectas/curvas, guion de corte
+  de palabra a final de línea, ligaduras (`ﬁ`).
+- **Lo que no se coloca no desaparece:** en la pestaña Subrayados sale como «sin colocar», con el
+  motivo («no está en el libro» / «aparece N veces») y, si es ambiguo, las páginas candidatas para
+  elegir. Nada de quedarse con la primera coincidencia en silencio.
+
+**F2 · `copy_annotations {from, to, dry_run}`** (`S`, sobre F1).
+- Subrayados del libro `from` → anclas de texto en `to`, con su color, nota y página como pista.
+- Notas de libreta: se copian, y sus `sourceCfis`/`[[aN]]` se re-anclan buscando el texto del pasaje
+  citado en `to` (los `aN` cambian entre versiones); los que no aparezcan se quitan y se cuentan,
+  como `citationsDropped` en los artefactos.
+- Devuelve copiados, pendientes de colocar y no encontrados. Dos ejecuciones no duplican (mismo
+  criterio que `add_highlights`: página + texto normalizado).
+
+**Contrato.** Baseline medido hoy: 8 subrayados pasados a mano, ~media sesión, 0 en EPUB, 0 notas.
+- Primaria: con el par real de este caso (`eebbabcd…` → `745083cb…`), `copy_annotations` coloca
+  **8/8** y los rects quedan a ≤0,5 % de página de los que calculó PyMuPDF el 30-nov (están en el
+  libro nuevo: sirven de oráculo). La nota de libreta llega con sus 3 citas re-ancladas o contadas.
+- Guardas: 0 subrayados colocados en un sitio equivocado (un ambiguo se marca, no se elige); un
+  EPUB del dataset de tests con 5 pasajes, uno partido entre dos bloques, otro repetido.
+- Time-box: F1 + F2 en dos sesiones; si la colocación en EPUB se atasca en la identidad
+  `uid`/`cfi`, se entrega F1 solo para PDF y EPUB queda como ítem aparte.
+
+**Fuera, a propósito:** casar texto que cambió entre versiones (parafraseado o corregido): eso es
+«no encontrado», no un parecido aproximado que coloque mal; copiar conversaciones, mazos y
+artefactos (sus `src` sí cambian, pero es otro ítem); borrar el libro viejo, que el token de
+biblioteca no puede (`delete_books` no está en el MCP).
+
 ---
 
 ## 🎨 Producto / UX
