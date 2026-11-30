@@ -21,7 +21,10 @@ Caso: el mismo día, pasar 8 subrayados de un PDF a su versión recompilada cost
   rects de PyMuPDF (contrato: ≤0,5 %). Un texto ausente da `not_found` y uno repetido, `ambiguous`.
 - **MCP:** `add_highlights` acepta pasajes sin `rects`; nuevo `copy_annotations {from, to}` pasa
   subrayados (como anclas de texto) y notas de libreta (con su conversación, `uid` nuevos y las
-  citas `[[aN]]` re-ancladas al pasaje del libro nuevo con el mismo texto). Repetir no duplica.
+  citas `[[aN]]` re-ancladas al pasaje del libro nuevo con el mismo texto, o al único que contiene
+  su comienzo: un pasaje de PDF arrastra el pie de página, «7 / 23» → «7 / 34»). Dos subrayados
+  iguales en el viejo se funden sin perder la nota, y uno que ya estaba sin nota recibe la suya.
+  Repetir no duplica.
 - **Tests:** `tests/pdf-text-anchor.spec.ts` (abre, coloca, pinta y marca «sin colocar» por el
   camino real de reapertura), `mcp/test/pdf-anchor.test.mjs` (5) y 3 casos nuevos en
   `workers/sync/test/mcp-highlights.test.mjs`. `test:sync` 118/118, `test:mcp` 131/131, y
