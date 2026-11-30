@@ -796,25 +796,25 @@ async function rawBook(source, bookId) {
   return source.writeBook(bookId, (raw) => ({ next: null, result: raw && typeof raw === 'object' ? raw : emptyBook() }), { dryRun: true });
 }
 
-// aN del libro viejo → aM del nuevo: el pasaje del nuevo con el mismo texto (o el único que lo
-// contiene). Lo que no casa de forma única se queda sin re-anclar.
+// aN del libro viejo → aM del nuevo, de más a menos estricto: el pasaje del nuevo con el mismo
+// texto; el único que contiene el viejo entero; y el único que contiene su COMIENZO (~80 letras).
+// Lo último hace falta en un PDF: un pasaje arrastra el pie de página del trozo («… 7 / 23»), que
+// cambia en cada versión, y entonces ni es igual ni está contenido. Lo que no casa de forma única
+// se queda sin re-anclar: una cita que apunta a otro pasaje es peor que una cita de menos.
+const HEAD = 80;
 function anchorMap(fromPassages, toPassages) {
-  const bySkel = new Map();
-  for (const [id, text] of toPassages) {
-    const s = skeleton(text);
-    if (s.length < 12) continue;
-    bySkel.set(s, bySkel.has(s) ? null : id);
-  }
+  const to = [...toPassages].map(([id, text]) => [id, skeleton(text)]).filter(([, s]) => s.length >= 12);
+  const unique = (pred) => {
+    const hits = to.filter(([, s]) => pred(s));
+    return hits.length === 1 ? hits[0][0] : null;
+  };
   const map = new Map();
   for (const [id, text] of fromPassages) {
     const s = skeleton(text);
     if (s.length < 12) continue;
-    let to = bySkel.get(s);
-    if (to === undefined) {
-      const hits = [...toPassages].filter(([, tt]) => skeleton(tt).includes(s));
-      to = hits.length === 1 ? hits[0][0] : null;
-    }
-    if (to) map.set(id, to);
+    const head = s.slice(0, HEAD);
+    const m = unique((x) => x === s) || unique((x) => x.includes(s)) || (head.length >= 40 ? unique((x) => x.includes(head)) : null);
+    if (m) map.set(id, m);
   }
   return map;
 }
@@ -872,16 +872,34 @@ const COPY_ANNOTATIONS = {
       if ((book.meta && book.meta.format && book.meta.format !== 'pdf') || live(current).some((h) => h.cfi)) {
         throw new ToolError('El libro de destino no es un PDF.');
       }
-      const have = new Set(live(current).map((h) => normalizeText(h.text)));
+      const have = new Map(live(current).map((h) => [normalizeText(h.text), h]));
       const copied = [];
       let alreadyThere = 0;
       let noPage = 0;
+      let notesFilled = 0;
+      // Dos subrayados del mismo texto en el libro viejo (uno con nota y otro sin ella, p. ej.)
+      // se funden en uno: si no, el primero se copia, el segundo se descarta y su nota se pierde.
+      const merged = new Map();
       for (const h of oldHl) {
         if (!h.text) continue;
+        const k = normalizeText(h.text);
+        const cur = merged.get(k);
+        if (!cur) { merged.set(k, { ...h }); continue; }
+        const notes = [cur.note, h.note].map((x) => (x || '').trim()).filter(Boolean);
+        const later = (h.updatedAt || 0) > (cur.updatedAt || 0) ? h : cur;
+        merged.set(k, { ...later, note: [...new Set(notes)].join(' · '), timestamp: Math.min(cur.timestamp || Infinity, h.timestamp || Infinity) });
+      }
+      for (const h of merged.values()) {
         const page = Number.isInteger(h.page) ? h.page : null;
         if (!page) { noPage++; continue; }
-        if (have.has(normalizeText(h.text))) { alreadyThere++; continue; }
-        have.add(normalizeText(h.text));
+        const there = have.get(normalizeText(h.text));
+        if (there) {
+          alreadyThere++;
+          // Ya estaba, pero sin la nota que lleva en el libro viejo: se le pone.
+          if ((h.note || '').trim() && !(there.note || '').trim()) { there.note = h.note.trim(); there.updatedAt = now; notesFilled++; }
+          continue;
+        }
+        have.set(normalizeText(h.text), h);
         const at = now + copied.length;
         copied.push({
           uid: crypto.randomUUID(), id: 'pdf-' + page + '-' + at + '-c', page, rects: [],
@@ -923,12 +941,12 @@ const COPY_ANNOTATIONS = {
         notes.push({ ...rest, uid: crypto.randomUUID(), convoId: convoFor.get(n.convoId), bookId, content, sourceCfis, updatedAt: now, editedBy: agentOf(source), copiedFromUid: n.uid || null });
       }
       book.notes = book.notes.concat(notes);
-      const changed = copied.length > 0 || notes.length > 0;
+      const changed = copied.length > 0 || notes.length > 0 || notesFilled > 0;
       return {
         changed,
         result: {
           from, to: bookId,
-          highlights: { copied: copied.length, alreadyThere, skippedWithoutPage: noPage, toPlace: copied.length },
+          highlights: { copied: copied.length, alreadyThere, notesFilled, skippedWithoutPage: noPage, toPlace: copied.length },
           notes: { copied: notes.length, conversations: convoFor.size, citationsKept, citationsDropped, ...(waitingForText ? { waitingForText, why: citesWhy } : {}) },
         },
       };
