@@ -49,6 +49,12 @@ const mimeOf = (format) => (format === 'pdf' ? 'application/pdf' : 'application/
 // Escribe los libros elegidos (`ids`; por defecto todos). Devuelve un resumen.
 export async function apply(p, ids = p.books.map(b => b.entry.bookId), now = Date.now()) {
   const chosen = p.books.filter(b => ids.includes(b.entry.bookId));
+  // El orden de un dossier es deliberado (una serie numerada, un curso, una estantería
+  // ordenada por su autor), pero «Recientes» ordena por `addedAt` descendente: con la misma
+  // marca para todos, los libros salían barajados y el orden del paquete se perdía en la
+  // primera pantalla que ve el receptor. Se escalona 1 ms por posición, con el PRIMERO del
+  // paquete como el más reciente, así el orden por defecto reproduce el del dossier.
+  const stampOf = new Map(p.books.map((b, i) => [b.entry.bookId, now - i]));
   // Un libro suelto entra sin estantería: «Título · de X» con un solo libro sobra.
   const isBook = p.bundle.scope === 'book';
   const shelf = isBook ? null : await ensureShelf(shelfNameFor(p.bundle));
@@ -64,7 +70,7 @@ export async function apply(p, ids = p.books.map(b => b.entry.bookId), now = Dat
         ...(raw || {}),
         id: entry.bookId, title: entry.title, author: entry.author || '', format: entry.format,
         fileName: `${entry.title || 'libro'}.${entry.format === 'pdf' ? 'pdf' : 'epub'}`,
-        size: file.size, addedAt: now, progress: 0, lastCfi: null, status: 'unread',
+        size: file.size, addedAt: stampOf.get(entry.bookId) ?? now, progress: 0, lastCfi: null, status: 'unread',
         shelfIds, cover: entry.cover || raw?.cover || '', coverThumb: null,
         file: new Blob([file], { type: mimeOf(entry.format) }),
         deleted: false, deletedAt: 0,

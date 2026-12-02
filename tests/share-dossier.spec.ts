@@ -321,3 +321,27 @@ test('importar: los libros entran en la biblioteca, lo ajeno va aparte y lo tuyo
   expect(second.shelves).toBe(first.shelves);
   expect(second.sharedA.highlights).toHaveLength(1);
 });
+
+test('el orden del dossier manda al importar: «Recientes» lo reproduce', async ({ page }) => {
+  await page.goto('/');
+  const out = await page.evaluate(async () => {
+    const Import: any = await import('/js/share/import.js');
+    const Store: any = await import('/js/library/store.js');
+    const mk = (t: string, i: number) => ({
+      entry: { bookId: String(i + 1).repeat(64), title: t, author: 'X', format: 'pdf' },
+      file: new Blob([new Uint8Array(8)]), state: 'new',
+    });
+    // Paquete en un orden deliberado: A, B, C (no alfabético por casualidad).
+    // `key` es la del carril de dossiers importados; en el flujo real la pone plan().
+    const p = { key: 'orden-test', bundle: { shelf: { name: 'Orden' }, scope: 'shelf' },
+                books: [mk('Aaa', 0), mk('Bbb', 1), mk('Ccc', 2)] };
+    await Import.apply(p, undefined, 1000000);
+    const recs = await Store.getAllRecords();
+    const ids = ['1'.repeat(64), '2'.repeat(64), '3'.repeat(64)];
+    return recs.filter((r: any) => ids.includes(r.id))
+      // Mismo comparador que la vista: 'recent' = lastOpenedAt || addedAt, descendente.
+      .sort((a: any, b: any) => (b.lastOpenedAt || b.addedAt) - (a.lastOpenedAt || a.addedAt))
+      .map((r: any) => r.title);
+  });
+  expect(out).toEqual(['Aaa', 'Bbb', 'Ccc']);
+});
