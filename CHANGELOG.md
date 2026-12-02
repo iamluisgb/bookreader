@@ -3,6 +3,25 @@
 Registro histórico de lo entregado. Lo **pendiente** vive en [`BACKLOG.md`](BACKLOG.md).
 Los IDs (`E*`, `F*`, `T*`, `B*`) se conservan para trazar con el histórico de git.
 
+## 2026-12-02 — El orden de la biblioteca se recuerda
+
+- **`app/js/library/view.js`**: `sortBy` vivía solo en memoria y volvía a «Recientes» en cada
+  carga, así que una colección ordenada por título (una serie numerada, p. ej. «01 · …») se
+  desordenaba sola al recargar. Ahora se guarda en `localStorage` (`bookreader_lib_sort`) con el
+  mismo criterio que el plegado del rail: es una preferencia de **vista**, no un dato de la
+  biblioteca, y no viaja en el sync.
+- **Sigue sin haber orden manual por libro** dentro de una estantería: las únicas opciones son
+  Recientes · Título · Autor. Un orden elegido a mano pide un campo por libro y su UI, y eso es un
+  ítem de producto, no un parche. Mientras tanto, el prefijo numérico en el título ordena una
+  colección con el criterio «Título» — así se dejaron las 15 turras de Recuenco.
+- **Trampa medida al implementarlo:** declarar `const SORT_KEY` *después* de `let sortBy =
+  loadSortBy()` no rompe nada visible: la función lanza un `ReferenceError` de zona muerta que su
+  propio `try/catch` se traga, y la preferencia no se guarda nunca. El test lo cazó (recargar y
+  seguir en «Recientes»); la clave va declarada arriba y el comentario lo dice.
+- **Tests:** nuevo caso en `tests/library-organize.spec.ts` (ordena por título y la elección
+  sobrevive a la recarga), 7/7 del spec y 3/3 de `sw-precache` en verde. SW `bookreader-v290`,
+  desplegado a Pages (commit `07c328d`).
+
 ## 2026-11-30 — P61 en EPUB: el lector pone el CFI a los subrayados que llegan con su texto
 
 - **`app/js/epub-anchor.js`** (nuevo): busca el texto en el DOM de cada sección, cargada con
