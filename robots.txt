@@ -1,6 +1,10 @@
 User-agent: *
 Allow: /
 Disallow: /app/
-Disallow: /s/
+
+# Las puertas de los enlaces compartidos (`/s/` y `/s/libro/`) NO se prohíben aquí: no se
+# indexan porque el HTML lleva `<meta name="robots" content="noindex">`, pero Twitterbot y el
+# resto de crawlers de vista previa SÍ obedecen robots.txt. Con `Disallow: /s/` un enlace
+# compartido salía en el tuit como URL pelada, sin la tarjeta que el HTML ya declara.
 
 Sitemap: https://bookreader.raiatech.com/sitemap.xml
