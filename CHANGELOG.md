@@ -3,6 +3,20 @@
 Registro histórico de lo entregado. Lo **pendiente** vive en [`BACKLOG.md`](BACKLOG.md).
 Los IDs (`E*`, `F*`, `T*`, `B*`) se conservan para trazar con el histórico de git.
 
+## 2026-12-02 — El orden de un dossier compartido se respeta al importar
+
+- **`app/js/share/import.js`**: los libros de un dossier entraban con el MISMO `addedAt`
+  (`now`), y «Recientes» ordena por esa marca en descendente: con el empate, la rejilla salía
+  barajada (medido con el enlace de las 15 turras de Recuenco: 10, 05, 06, 01, 15…). El orden
+  del paquete es deliberado —una serie numerada, un curso, una estantería que su autor ordenó—
+  y se perdía en la primera pantalla que ve el receptor.
+- **Arreglo:** `addedAt` escalonado 1 ms por posición, con el PRIMERO del paquete como el más
+  reciente. Así el criterio por defecto reproduce el orden del dossier sin tocar el formato del
+  paquete (el `.bookreader` y los enlaces ya emitidos se comportan bien con la app nueva).
+- **Verificado end-to-end** con el enlace real, en una sesión de navegador limpia: importar y
+  leer la rejilla con «Recientes» da 01 · … · 15. Test en `tests/share-dossier.spec.ts` con el
+  mismo comparador que la vista. SW `bookreader-v291`, desplegado (commit `70224e7`).
+
 ## 2026-12-02 — El orden de la biblioteca se recuerda
 
 - **`app/js/library/view.js`**: `sortBy` vivía solo en memoria y volvía a «Recientes» en cada
