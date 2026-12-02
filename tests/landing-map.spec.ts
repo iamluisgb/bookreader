@@ -103,6 +103,11 @@ test.describe('landing · diagrama, práctica y manifiesto', () => {
     for (const f of ['og-en.png', 'og-es.png']) expect((await request.get(BASE + '/assets/landing/' + f)).ok()).toBe(true);
     const robots = readFileSync(join(__dirname, '..', 'robots.txt'), 'utf8');
     expect(robots).toContain('Sitemap: https://bookreader.raiatech.com/sitemap.xml');
+    // La puerta de los enlaces compartidos NO puede estar prohibida: Twitterbot y el resto de
+    // crawlers de vista previa obedecen robots.txt, así que `Disallow: /s/` dejaba el enlace
+    // del tuit como URL pelada, sin la tarjeta que el HTML ya declara (noindex, que no se toca).
+    expect(robots).not.toMatch(/^Disallow:\s*\/s\//m);   // anclado a la directiva, no al comentario
+    expect(robots).toMatch(/^Disallow:\s*\/app\//m);
     const sitemap = readFileSync(join(__dirname, '..', 'sitemap.xml'), 'utf8');
     for (const u of ['/', '/es/', '/why/', '/es/por-que/', '/blog/', '/es/blog/', '/blog/science-of-learning/', '/es/blog/ciencia-del-aprendizaje/', '/privacy/', '/es/privacidad/', '/anki/', '/es/anki/']) expect(sitemap).toContain(`<loc>https://bookreader.raiatech.com${u}</loc>`);
     const build = readFileSync(join(__dirname, '..', 'scripts', 'build-pages.mjs'), 'utf8');
