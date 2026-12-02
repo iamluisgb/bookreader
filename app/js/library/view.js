@@ -24,6 +24,25 @@ let onAddBook = () => {};
 let onDropFile = () => {};
 let onOpenSettings = () => {};
 
+// Criterio de orden de la rejilla. Se guarda por el mismo motivo que el plegado del
+// rail: es una preferencia de vista, no un dato de la biblioteca, así que no viaja en
+// el sync. Sin esto la estantería volvía a «Recientes» en cada carga y una colección
+// ordenada por título (p. ej. una serie numerada «01 · …») se desordenaba sola.
+// Va DECLARADO antes de `sortBy`: un const usado en una función llamada arriba cae en
+// su zona muerta y el try/catch lo leería como «sin preferencia» para siempre.
+const SORT_KEY = 'bookreader_lib_sort';
+const SORT_VALUES = ['recent', 'title', 'author'];
+function loadSortBy() {
+  try {
+    const v = localStorage.getItem(SORT_KEY);
+    return SORT_VALUES.includes(v) ? v : 'recent';
+  } catch (e) { return 'recent'; }
+}
+function saveSortBy() {
+  try { localStorage.setItem(SORT_KEY, sortBy); }
+  catch (e) { /* storage bloqueado: el orden vale solo para esta sesión */ }
+}
+
 // Selección de estanterías. Un conjunto, no un valor: las estanterías son
 // etiquetas y un libro está en varias, así que lo que la gente quiere ver casi
 // siempre es un CRUCE ("Técnico" ∩ "Pendientes"), no una carpeta. Vacía = todos
@@ -38,7 +57,7 @@ let onOpenSettings = () => {};
 // siempre vacío, y nunca lo que se quería pedir.
 let selection = new Map();   // key (id de estantería | 'g:<ruta>' | 'none') → { label, ids }
 let matchAllShelves = true;      // true = intersección (Y) · false = unión (O)
-let sortBy = 'recent';           // 'recent' | 'title' | 'author'
+let sortBy = loadSortBy();       // 'recent' | 'title' | 'author' (se recuerda entre sesiones)
 let filterProgress = 'all';      // 'all' | 'unread' | 'reading' | 'finished'
 let query = '';                  // texto del buscador de la estantería (título/autor)
 let allBooks = [];               // caché del último render (para refiltrar sin re-fetch)
@@ -1369,7 +1388,8 @@ async function onClick(e) {
   const opt = e.target.closest('.lib-dd-opt');
   if (opt) {
     const key = opt.closest('.lib-dd').dataset.dd;
-    if (key === 'sort') sortBy = opt.dataset.ddVal; else filterProgress = opt.dataset.ddVal;
+    if (key === 'sort') { sortBy = opt.dataset.ddVal; saveSortBy(); }
+    else filterProgress = opt.dataset.ddVal;
     await render();
     return;
   }

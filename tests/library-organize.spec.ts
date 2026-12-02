@@ -179,6 +179,33 @@ test('regla y orden sobreviven al ida y vuelta del sync', async ({ page }) => {
   expect(out.cambios).toBe(0);
 });
 
+test('el orden de la rejilla se recuerda al recargar (preferencia de vista, no viaja en el sync)', async ({ page }) => {
+  await page.goto('/');
+  await seed(page);
+  // Un libro recién añadido: por «Recientes» va el primero, por «Título» el último.
+  // Sin él los dos criterios podrían coincidir y el test no discriminaría nada.
+  await page.evaluate(async () => {
+    const Store: any = await import('/js/library/store.js');
+    await Store.putBook({ id: 'b5', title: 'Zzz cola', author: 'Z', format: 'epub', status: 'unread', addedAt: Date.now() + 5000, shelfIds: [] });
+  });
+  await page.reload();
+
+  const primero = () => expect.poll(async () => (await page.locator('.lib-grid .lib-title').allTextContents())[0]);
+  await primero().toBe('Zzz cola');
+
+  await page.locator('.lib-dd[data-dd="sort"] .lib-dd-btn').click();
+  await page.locator('.lib-dd[data-dd="sort"] .lib-dd-opt[data-dd-val="title"]').click();
+  await expect.poll(async () => await page.locator('.lib-grid .lib-title').allTextContents())
+    .toEqual(['Compiladores', 'Deep Learning', 'Rayuela', 'Redes', 'Zzz cola']);
+
+  // La preferencia sobrevive a la recarga: la clave está en localStorage y NO en la
+  // biblioteca del sync (cada pantalla ordena como quiere sin pisar a las demás).
+  await page.reload();
+  await expect(page.locator('.lib-dd[data-dd="sort"] .lib-dd-btn')).toContainText('Título');
+  await primero().toBe('Compiladores');
+  expect(await page.evaluate(() => localStorage.getItem('bookreader_lib_sort'))).toBe('title');
+});
+
 test('arrastrar un libro al rail lo AÑADE a esa estantería (y una inteligente no acepta)', async ({ page }) => {
   await page.goto('/');
   await seed(page);
