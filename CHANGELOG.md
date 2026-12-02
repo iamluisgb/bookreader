@@ -3,6 +3,20 @@
 Registro histórico de lo entregado. Lo **pendiente** vive en [`BACKLOG.md`](BACKLOG.md).
 Los IDs (`E*`, `F*`, `T*`, `B*`) se conservan para trazar con el histórico de git.
 
+## 2026-12-02 — El enlace compartido ya puede enseñar tarjeta al compartirse en X
+
+- **Causa:** `robots.txt` tenía `Disallow: /s/` para todos. La puerta `/s/` declara sus `og:` y
+  una imagen 1200×630 con `summary_large_image`, pero **Twitterbot y el resto de crawlers de
+  vista previa obedecen robots.txt**: no los leían y el enlace salía en el tuit como URL pelada.
+  No era privacidad de más: la no indexación ya la da `<meta name="robots" content="noindex">`.
+- **Arreglo:** se quita el `Disallow: /s/` (queda `Disallow: /app/`). Los crawlers de IA siguen
+  bloqueados por el bloque gestionado de Cloudflare, que es donde toca.
+- **Test:** `tests/landing-map.spec.ts` fija que la directiva no vuelva —anclada a la directiva
+  (`/^Disallow:\s*\/s\//m`), porque el comentario que la explica la menciona— y que `/app/`
+  siga fuera. 10/10 del spec.
+- **Ojo al verificar en X:** la tarjeta de un tuit ya publicado está cacheada; hay que refrescarla
+  con el validador de tarjetas o publicar el enlace de nuevo.
+
 ## 2026-12-02 — El orden de un dossier compartido se respeta al importar
 
 - **`app/js/share/import.js`**: los libros de un dossier entraban con el MISMO `addedAt`
