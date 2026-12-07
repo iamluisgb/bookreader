@@ -131,3 +131,63 @@ test('en un tirón de scroll no se ve ninguna página en blanco', async ({ page 
     )
     .toBe(true);
 });
+
+// Al parar en páginas sin pintar, primero el canvas de TODAS las visibles y después sus capas
+// (texto, enlaces, subrayados). Medido en móvil: la capa de texto y lo que va detrás costaban
+// más que el propio canvas, y la segunda página visible lo esperaba entero.
+test.describe('al parar, primero los lienzos', () => {
+  test.use({ viewport: { width: 412, height: 860 }, deviceScaleFactor: 2.6 });
+
+  test('las páginas a la vista tienen canvas antes de que se ponga la primera capa de texto', async ({ page }) => {
+    await abrir(page);
+    await page.evaluate(async () => {
+      const P: any = await import('/js/pdf-reader.js');
+      await P.setReadingMode('scroll');
+      P.setZoom(1.5);
+      await P.goTo(1);
+    });
+    await page.waitForTimeout(1500);
+    const r = await page.evaluate(
+      () =>
+        new Promise<any>((resolve) => {
+          const c = document.getElementById('pdf-container')!;
+          const orden: string[] = [];
+          const mo = new MutationObserver((ms) => {
+            for (const m of ms)
+              for (const el of m.addedNodes) {
+                const n = (m.target as HTMLElement).closest<HTMLElement>('.pdf-page')?.dataset.page;
+                if (el instanceof HTMLCanvasElement && !el.classList.contains('pdf-detail')) orden.push('lienzo ' + n);
+                else if ((m.target as HTMLElement).classList?.contains('textLayer') && !orden.includes('texto ' + n))
+                  orden.push('texto ' + n);
+              }
+          });
+          mo.observe(c, { childList: true, subtree: true });
+          const ult = c.querySelector<HTMLElement>('.pdf-page:last-child')!;
+          c.scrollTop = ult.offsetTop - 200;
+          const fin = () => {
+            const cr = c.getBoundingClientRect();
+            const vis = [...c.querySelectorAll<HTMLElement>('.pdf-page')].filter((w) => {
+              const b = w.getBoundingClientRect();
+              return b.bottom > cr.top && b.top < cr.bottom;
+            });
+            if (!vis.every((w) => w.dataset.rendered === '1')) return setTimeout(fin, 50);
+            mo.disconnect();
+            resolve({
+              vis: vis.map((w) => w.dataset.page),
+              orden,
+              texto: vis.every((w) => (w.querySelector('.textLayer')?.childElementCount || 0) > 0),
+              lienzo: vis.map((w) => w.dataset.lienzo || ''),
+            });
+          };
+          setTimeout(fin, 50);
+        }),
+    );
+    expect(r.vis.length).toBeGreaterThanOrEqual(2);
+    const ultimoLienzo = Math.max(...r.vis.map((n: string) => r.orden.indexOf('lienzo ' + n)));
+    const primerTexto = Math.min(...r.vis.map((n: string) => r.orden.indexOf('texto ' + n)));
+    expect(ultimoLienzo, r.orden.join(', ')).toBeGreaterThanOrEqual(0);
+    expect(ultimoLienzo, r.orden.join(', ')).toBeLessThan(primerTexto);
+    expect(r.texto).toBe(true);
+    expect(r.lienzo.every((x: string) => x === '')).toBe(true);
+  });
+});

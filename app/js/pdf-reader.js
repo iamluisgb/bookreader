@@ -850,7 +850,7 @@ async function refit() {
 
   // Solo lo pintado: las demás las repinta el observer perezoso cuando toque.
   for (const w of pages) {
-    if (w.dataset.rendered) renderInto(w, +w.dataset.page || currentPage);
+    if (w.dataset.rendered || w.dataset.lienzo) renderInto(w, +w.dataset.page || currentPage);
   }
 }
 
@@ -1213,7 +1213,7 @@ async function renderScroll() {
       } else {
         cercanas.delete(wrapper);
         renderQueue.delete(wrapper);        // ya no importa: que no gaste turno
-        if (wrapper.dataset.rendered) freeWrapper(wrapper);
+        if (wrapper.dataset.rendered || wrapper.dataset.lienzo) freeWrapper(wrapper);
       }
     }
   }, { root: container, rootMargin: '150% 0px' });
@@ -1277,20 +1277,43 @@ function enqueueRender(wrapper) {
   pumpRenderQueue();
 }
 
-// La pendiente cuyo centro está más cerca del centro del viewport. Se recalcula
-// entre página y página: si el usuario se ha movido, la siguiente es otra.
-function nearestPending() {
-  const container = document.getElementById('pdf-container');
-  if (!container) return null;
-  const cr = container.getBoundingClientRect();
-  const midY = cr.top + container.clientHeight / 2;
+// ---- Al parar: primero los lienzos, luego las capas ---------------------------
+// Al parar en páginas sin pintar, cada una pasaba por canvas → capa de texto → enlaces →
+// subrayados antes de empezar la siguiente. Medido en móvil (dpr 2,6, CPU ×4, PDF reales):
+// el canvas son 45-75 ms, pero la capa de texto 55-100 ms y lo de después ~70 ms más, así
+// que la segunda página visible esperaba ~200 ms de cosas que no se ven. Ahora la página
+// pasa a la vista con su canvas (fase «lienzo») y las capas se ponen cuando ya no queda
+// ninguna visible sin canvas. Un borrador a menos resolución no compensaba: lo caro es la
+// lista de operadores de pdf.js, igual a cualquier escala (borrador 50-60 ms, bueno 63-75).
+function aLaVista(w, cr) {
+  const r = w.getBoundingClientRect();
+  return r.bottom > cr.top && r.top < cr.bottom;
+}
+
+function masCentrada(lista, cr, midY) {
   let best = null, bestD = Infinity;
-  for (const w of renderQueue) {
+  for (const w of lista) {
     const r = w.getBoundingClientRect();
     const d = Math.abs(r.top + r.height / 2 - midY);
     if (d < bestD) { bestD = d; best = w; }
   }
   return best;
+}
+
+// Lo siguiente: el lienzo de una visible que no lo tiene; si no queda, las capas de una que
+// ya lo tiene; y si tampoco, el lienzo de la pendiente más centrada (las de fuera de la vista).
+function siguienteRender() {
+  const container = document.getElementById('pdf-container');
+  if (!container) return null;
+  const cr = container.getBoundingClientRect();
+  const midY = cr.top + container.clientHeight / 2;
+  const pend = [...renderQueue];
+  const visible = masCentrada(pend.filter((w) => !w.dataset.lienzo && aLaVista(w, cr)), cr, midY);
+  if (visible) return { wrapper: visible, fase: 'lienzo' };
+  const capas = masCentrada(pend.filter((w) => w.dataset.lienzo), cr, midY);
+  if (capas) return { wrapper: capas, fase: 'capas' };
+  const resto = masCentrada(pend, cr, midY);
+  return resto && { wrapper: resto, fase: 'lienzo' };
 }
 
 // De una en una: pdf.js serializa igual en su worker, y hacerlo aquí es lo que
@@ -1305,14 +1328,18 @@ async function pumpRenderQueue() {
       // acabar, y la página en la que el usuario PARA tendría que esperar a que termine.
       // Mientras tanto se ven las miniaturas; se arranca en cuanto el scroll afloja.
       while (Date.now() < tironHasta) await dormir(TIRON_MS);
-      const wrapper = nearestPending();
-      if (!wrapper) break;
-      renderQueue.delete(wrapper);
+      const sig = siguienteRender();
+      if (!sig) break;
+      const { wrapper, fase } = sig;
+      // Tras el lienzo la página sigue en la cola: le faltan las capas.
+      if (fase === 'capas') renderQueue.delete(wrapper);
       // Dejó de estar cerca (o ya la pintó otro camino) mientras esperaba turno.
-      if (!wrapper.isConnected || wrapper.dataset.rendered || !cercanas.has(wrapper)) continue;
+      if (!wrapper.isConnected || wrapper.dataset.rendered || !cercanas.has(wrapper)) { renderQueue.delete(wrapper); continue; }
       try {
-        await renderInto(wrapper, +wrapper.dataset.page || currentPage);
+        if (fase === 'capas') await ponerCapas(wrapper);
+        else await renderInto(wrapper, +wrapper.dataset.page || currentPage, { soloLienzo: true });
       } catch (e) {
+        renderQueue.delete(wrapper);
         console.warn('No se pudo pintar la página', wrapper.dataset.page, e);
       }
     }
@@ -1563,11 +1590,13 @@ function freeWrapper(wrapper) {
   const ll = wrapper.querySelector('.pdf-link-layer'); if (ll) ll.innerHTML = '';
   const hl = wrapper.querySelector('.pdf-hl-layer'); if (hl) hl.innerHTML = '';
   wrapper.dataset.rendered = '';
+  wrapper.dataset.lienzo = '';
+  wrapper._capas = null;
 }
 
 // Renderiza una página (canvas HiDPI + capa de texto) en un wrapper dado. Común a ambos
 // modos. Cancela el render en curso DEL PROPIO wrapper (evita el crash de doble render()).
-async function renderInto(wrapper, num, { anunciar = true } = {}) {
+async function renderInto(wrapper, num, { anunciar = true, soloLienzo = false } = {}) {
   if (!pdfDoc) return;
   cancelThumb();          // el render que el usuario espera va antes que una miniatura
   const page = await pdfDoc.getPage(num);
@@ -1630,10 +1659,28 @@ async function renderInto(wrapper, num, { anunciar = true } = {}) {
   } else {
     scaler.insertBefore(canvas, scaler.firstChild);
   }
+  wrapper._capas = { page, viewport, anunciar };
+  wrapper.dataset.lienzo = '1';
+  if (soloLienzo) return;   // las capas, cuando no quede ninguna visible sin canvas
+  await ponerCapas(wrapper);
+}
 
+// Capa de texto, enlaces y aviso de «pintada» (subrayados, parche de detalle): lo que va
+// encima del canvas y no se ve, así que puede esperar a que las demás visibles tengan el suyo.
+async function ponerCapas(wrapper) {
+  const c = wrapper._capas;
+  if (!c) return;
+  const { page, viewport, anunciar } = c;
+  const scaler = wrapper.querySelector('.pdf-scaler');
+  if (!scaler) return;
   await renderTextLayer(page, viewport, scaler);
   await renderLinkLayer(page, viewport, scaler);
+  // Mientras se ponían, otro render lo reemplazó o se liberó la página: las suyas valen.
+  if (wrapper._capas !== c) return;
+  wrapper._capas = null;
+  wrapper.dataset.lienzo = '';
   wrapper.dataset.rendered = '1';
+  const num = +wrapper.dataset.page;
   // Una página pintada por adelantado no está en pantalla: ni pide parche de
   // detalle (se lo pedirá al entrar) ni debe anunciarse, o app.js iría a pintar
   // los subrayados de una página que el lector no está viendo.
