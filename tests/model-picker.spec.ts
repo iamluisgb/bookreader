@@ -104,7 +104,7 @@ test('sin catálogo ni /models, el selector cae en los modelos verificados', asy
   await page.locator('#appset-model-discover').click();
 
   await expect(page.locator('.mp-source')).toContainText(/verificados|verified/);
-  await expect(page.locator('.mp-item')).toHaveCount(6);
+  await expect(page.locator('.mp-item')).toHaveCount(4);   // los verificados del preset (7bc5c9b sacó qwen3.6 y gemma4)
   expect(catalogHits()).toBe(0);   // nan no declara catalogId
   expect(modelsHits).toBe(0);      // `discover: false` evita la petición que iba a fallar
 });
@@ -125,7 +125,7 @@ test('nan: el catálogo del gateway añade los nuevos, marcados como sin probar'
   await abrirAvanzada(page, 'nan');
   await page.locator('#appset-model-discover').click();
   await expect(page.locator('.mp-source')).toContainText('sin probar');
-  await expect(page.locator('.mp-item')).toHaveCount(7);                 // 6 probados + 1 nuevo de chat
+  await expect(page.locator('.mp-item')).toHaveCount(5);                 // 4 probados + 1 nuevo de chat
   await expect(page.locator('.mp-item').last()).toContainText('minimax-h3 · nuevo, sin probar');
   await expect(page.locator('.mp-item', { hasText: 'whisper' })).toHaveCount(0);   // no es de chat
   expect(auths.every(a => a === null)).toBe(true);
