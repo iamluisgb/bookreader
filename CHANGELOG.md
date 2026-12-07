@@ -3,6 +3,34 @@
 Registro histórico de lo entregado. Lo **pendiente** vive en [`BACKLOG.md`](BACKLOG.md).
 Los IDs (`E*`, `F*`, `T*`, `B*`) se conservan para trazar con el histórico de git.
 
+## 2026-12-07 — Scroll de PDF: sin páginas en blanco en un tirón
+
+- **Medido antes** (Chromium, móvil simulado 412×860 a dpr 2,6, CPU ×4, dos PDF reales de 43 y
+  176 páginas): a 800 y 2.500 px/s el rasterizado sigue al scroll, pero a 6.000 px/s **el 75-82 %
+  de los fotogramas enseñaba alguna página en blanco** y tardaba 0,4-0,7 s en verse nítida al
+  parar. Solo había miniatura de lo ya pintado, así que una primera pasada era blanco.
+- **Descartado con medida:** pintar 2-3 páginas en paralelo (137 → 139-147 ms/página; nada) y
+  subir pdf.js 3.11 → 5.4 (abre antes, 120 → 70 ms, pero pinta igual: 176 vs 177 ms/página).
+- **`app/js/pdf-thumbs.js`** (nuevo, base `bookreader_pdf_thumbs`): miniaturas JPEG de 160 px por
+  página (~5 KB), guardadas por id canónico. Derivadas y locales: no viajan en el sync, y se
+  borran al borrar el libro o liberar su descarga (`library/store.js`).
+- **`app/js/pdf-reader.js`**: (1) generador en segundo plano (`startThumbs`) que pinta la
+  miniatura de cada página en ratos muertos —solo con el lector quieto, cediendo a cualquier
+  render de verdad, que la cancela—, empezando por las de delante; las guardadas se reponen al
+  abrir. (2) La miniatura sale en cuanto el hueco entra en el margen del observer
+  (`prepGhost`), no cuando la cola le da turno. (3) Por encima de 4 pantallas/s no se empieza a
+  pintar (`tironHasta`): lo pintado ya habría pasado de largo y retrasaba la página en la que se
+  para.
+- **Medido después**, mismo montaje a 6.000 px/s: **0 % de fotogramas en blanco** (todo
+  miniatura) y el doble de fotogramas servidos (108 → 228 y 111 → 165 en 4 s). A 800 y 2.500 px/s
+  igual que antes. El tiempo hasta nítida al parar no cambia (~0,5 s: suelen quedar dos páginas
+  a la vista y cada una cuesta lo que cuesta); pintar primero en baja resolución daría ~1,5-2× en
+  PDF de texto y nada en revistas, y queda fuera de este cambio.
+- **Test:** `tests/pdf-thumbs.spec.ts` — se generan y guardan todas sin pintarlas y se borran con
+  el libro; y un tirón con el rasterizado frenado (`getPage` a 1,5 s) no enseña ningún hueco.
+  Contra el código anterior ese test da 72 fotogramas en blanco; con el nuevo, 0 (10/10).
+  SW `bookreader-v292`.
+
 ## 2026-12-02 — El enlace compartido ya puede enseñar tarjeta al compartirse en X
 
 - **Causa:** `robots.txt` tenía `Disallow: /s/` para todos. La puerta `/s/` declara sus `og:` y

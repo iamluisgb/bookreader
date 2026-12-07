@@ -236,7 +236,15 @@ export async function deleteBook(id) {
     deleted: true, deletedAt: now, updatedAt: now,
   }, { stamp: false });
   notifyChanged();   // stamp:false no lo emite, pero borrar SÍ es un cambio a propagar
+  forgetThumbs(cur);
   return rec;
+}
+
+// Las miniaturas de página de un PDF (pdf-thumbs.js) son de este dispositivo y de ESTE
+// fichero: sin el fichero no sirven. Import perezoso: la biblioteca no las necesita.
+function forgetThumbs(rec) {
+  if (!rec || rec.format !== 'pdf') return;
+  import('../pdf-thumbs.js').then((m) => m.forget(rec.id)).catch(() => {});
 }
 
 // Libera el binario de ESTE dispositivo dejando la ficha fantasma. Es una
@@ -245,6 +253,7 @@ export async function deleteBook(id) {
 export async function removeDownload(id) {
   const cur = await getRaw(id);
   if (!cur || !hasFile(cur)) return null;
+  forgetThumbs(cur);
   return putBook({ ...cur, file: null }, { stamp: false });
 }
 

@@ -2,6 +2,7 @@ import * as Storage from './storage.js';
 import { loadPdfJs } from './vendor-loader.js';
 import * as AxisLock from './pdf-axis-lock.js';
 import * as ReadingLog from './reading-log.js';
+import * as Thumbs from './pdf-thumbs.js';
 
 let pdfjsLib = null;
 let pdfDoc = null;
@@ -41,13 +42,15 @@ let renderRunning = false;
 
 // Miniatura de lo ya pintado, para que volver atrás no sea una página en blanco.
 //
-// Se saca del canvas que se está liberando (un drawImage a 160 px de ancho, ~1 ms)
-// y se guarda como JPEG, unos 5 KB por página: se puede tener el libro entero.
-// No cubre la PRIMERA pasada —de una página que nadie ha pintado no hay nada que
-// guardar—, y ahí no hay remedio barato: los 350 ms son del decodificado.
+// Dos fuentes: el canvas que se está liberando (un drawImage a 160 px de ancho, ~1 ms) y
+// el generador de fondo (startThumbs), que en ratos muertos pinta a 160 px las páginas
+// que nadie ha visto aún. Esa segunda es la que cubre la PRIMERA pasada: en un tirón de
+// scroll el rasterizado no llega (los 50-350 ms por página son del decodificado), y sin
+// miniatura lo que se veía era blanco. Se guardan como JPEG (~5 KB por página) en
+// pdf-thumbs.js, así que el trabajo se hace una vez por libro y dispositivo.
 const ghosts = new Map();        // nº de página → dataURL de su miniatura
 const GHOST_W = 160;             // ancho de la miniatura, en px
-const GHOST_MAX = 400;           // tope de páginas recordadas (~2 MB)
+const GHOST_MAX = 2000;          // tope de páginas recordadas (~10 MB)
 
 // ---- Zoom fluido (tipo Adobe): sin re-render ------------------------------
 // DOS CAPAS. La BASE es la página entera, pintada oversampleada (canvas a ~OVERSAMPLE× su
@@ -482,6 +485,7 @@ export async function load(arrayBuffer, onProgress, bookId = null) {
   renderQueue.clear();
   olvidarListas();
   ghosts.clear();               // las miniaturas son del libro que se va
+  thumbsGen++;                  // y el generador de fondo del libro anterior se para
   currentPage = 1;
   zoom = 1;                     // cada libro empieza ajustado a ancho
   fitMode = 'page';             // ...y sin recorte, hasta leer lo guardado de ESTE libro
@@ -541,6 +545,7 @@ export async function load(arrayBuffer, onProgress, bookId = null) {
   await rerender();
 
   if (claimSeq !== mine) active = false;   // otro lector tomó la pantalla mientras cargaba
+  else startThumbs();
   return pdfDoc;
 }
 
@@ -1150,7 +1155,10 @@ async function renderScroll() {
       const wrapper = e.target;
       if (e.isIntersecting) {
         cercanas.add(wrapper);
-        if (!wrapper.dataset.rendered) enqueueRender(wrapper);
+        if (!wrapper.dataset.rendered) {
+          prepGhost(wrapper);   // la miniatura YA; el canvas, cuando le toque turno
+          enqueueRender(wrapper);
+        }
       } else {
         cercanas.delete(wrapper);
         renderQueue.delete(wrapper);        // ya no importa: que no gaste turno
@@ -1176,6 +1184,8 @@ async function renderScroll() {
 // averiguar cuál está en el centro. El observer ya lleva esa cuenta (con rootMargin 150%,
 // así que la centrada está siempre en el conjunto) y sale gratis.
 function onScroll() {
+  lastScrollAt = Date.now();      // el generador de miniaturas espera a que pare
+  medirVelocidad();
   if (scrollRaf) return;
   scrollRaf = requestAnimationFrame(() => {
     scrollRaf = 0;
@@ -1240,6 +1250,10 @@ async function pumpRenderQueue() {
   renderRunning = true;
   try {
     for (;;) {
+      // En pleno tirón no se pinta: lo que se empezara ahora ya habría pasado de largo al
+      // acabar, y la página en la que el usuario PARA tendría que esperar a que termine.
+      // Mientras tanto se ven las miniaturas; se arranca en cuanto el scroll afloja.
+      while (Date.now() < tironHasta) await dormir(TIRON_MS);
       const wrapper = nearestPending();
       if (!wrapper) break;
       renderQueue.delete(wrapper);
@@ -1268,8 +1282,7 @@ function keepGhost(wrapper) {
       const small = document.createElement('canvas');
       small.width = GHOST_W; small.height = th;
       small.getContext('2d').drawImage(canvas, 0, 0, GHOST_W, th);
-      if (ghosts.size >= GHOST_MAX) ghosts.delete(ghosts.keys().next().value);
-      ghosts.set(n, small.toDataURL('image/jpeg', 0.6));
+      rememberGhost(n, small.toDataURL('image/jpeg', GHOST_Q));
       small.width = small.height = 0;
     } catch (e) { /* canvas no exportable: sin miniatura, como antes */ }
   }
@@ -1289,6 +1302,197 @@ function showGhost(wrapper) {
   if (url) scaler.style.backgroundSize = '100% 100%';
 }
 
+const GHOST_Q = 0.6;             // calidad JPEG de la miniatura
+
+function rememberGhost(n, url) {
+  if (!n || !url) return;
+  if (ghosts.size >= GHOST_MAX && !ghosts.has(n)) ghosts.delete(ghosts.keys().next().value);
+  ghosts.set(n, url);
+  if (canonicalId) Thumbs.save(canonicalId, n, url);
+}
+
+// Miniatura de una página AÚN SIN PINTAR, en cuanto entra en el margen del observer. Antes
+// solo salía dentro de renderInto, es decir, cuando la cola le daba turno: en un tirón, las
+// que esperaban detrás de otra se veían en blanco aunque su miniatura existiera. El scaler
+// se crea con el tamaño del hueco (el de la página 1); renderInto lo corrige al pintar.
+function prepGhost(wrapper) {
+  if (!wrapper || wrapper.dataset.rendered || !ghosts.has(+wrapper.dataset.page)) return;
+  let scaler = wrapper.querySelector('.pdf-scaler');
+  if (!scaler) {
+    const fw = parseFloat(wrapper.dataset.fitw || '0'), fh = parseFloat(wrapper.dataset.fith || '0');
+    if (!fw || !fh) return;
+    scaler = document.createElement('div');
+    scaler.className = 'pdf-scaler';
+    scaler.style.width = fw + 'px';
+    scaler.style.height = fh + 'px';
+    wrapper.appendChild(scaler);
+    layoutWrapper(wrapper);
+  }
+  showGhost(wrapper);
+}
+
+// ---- Generador de miniaturas en segundo plano --------------------------------
+//
+// Pinta a GHOST_W las páginas que no tienen miniatura, empezando por las que vienen
+// detrás de la actual (el sentido de lectura) y alternando con las de antes. Solo trabaja
+// con el lector QUIETO: sin scroll reciente, sin cola de render y sin gesto de zoom; y si
+// arranca un render de verdad mientras pinta una, la cancela (renderInto → cancelThumb).
+// Cada miniatura en frío cuesta lo que decodificar la página (50-350 ms), así que se hace
+// UNA vez por libro y dispositivo: las guardadas se reponen al abrir (pdf-thumbs.js).
+const THUMB_QUIET_MS = 700;
+
+// ---- Tirón de scroll -----------------------------------------------------------
+// Por encima de TIRON_VH pantallas por segundo el rasterizado no puede seguir (una página
+// cuesta 50-350 ms) y pintar solo retrasa la página en la que se para: medido a 6.000 px/s,
+// 0,4-0,8 s hasta verla nítida. Leer o bajar con calma queda muy por debajo del umbral.
+const TIRON_VH = 4;              // pantallas por segundo
+const TIRON_MS = 90;             // cuánto dura la marca tras el último evento rápido
+let tironHasta = 0;
+let lastScrollTop = 0, lastScrollT = 0;
+
+function medirVelocidad() {
+  const c = document.getElementById('pdf-container');
+  if (!c) return;
+  const now = performance.now();
+  const dt = now - lastScrollT;
+  const dy = Math.abs(c.scrollTop - lastScrollTop);
+  lastScrollTop = c.scrollTop; lastScrollT = now;
+  // Un salto programático (goTo, índice) llega como UN evento con un dy enorme: no es un
+  // tirón, y frenar la cola ahí retrasaría justo la página a la que se salta.
+  if (!(dt > 0) || dt > 200 || Date.now() < jumpGuardUntil) return;
+  const vh = c.clientHeight || 1;
+  if ((dy / vh) / (dt / 1000) > TIRON_VH) tironHasta = Date.now() + TIRON_MS;
+}      // quietud de scroll antes de ponerse a trabajar
+let thumbsGen = 0;               // invalida el generador del libro anterior
+let thumbTask = null;            // render de miniatura en curso (cancelable)
+let lastScrollAt = 0;
+
+function cancelThumb() {
+  if (thumbTask) { try { thumbTask.cancel(); } catch (e) {} }
+}
+
+const esperarOcio = () => new Promise((r) => {
+  if (typeof requestIdleCallback === 'function') requestIdleCallback(() => r(), { timeout: 1000 });
+  else setTimeout(r, 200);
+});
+const dormir = (ms) => new Promise((r) => setTimeout(r, ms));
+
+function thumbsOcupado() {
+  return renderRunning || renderQueue.size > 0 || zoomPreviewing ||
+    Date.now() - lastScrollAt < THUMB_QUIET_MS ||
+    (typeof document !== 'undefined' && document.hidden);
+}
+
+// Siguiente página sin miniatura: la actual y las de delante primero, una de detrás por
+// cada dos de delante.
+function siguienteSinMiniatura() {
+  const cur = currentPage || 1;
+  for (let d = 0; d <= totalPages; d++) {
+    const fwd = cur + d;
+    if (fwd <= totalPages && !ghosts.has(fwd)) return fwd;
+    if (d % 2 === 0 && d > 0) {
+      const back = cur - d / 2;
+      if (back >= 1 && !ghosts.has(back)) return back;
+    }
+    if (fwd > totalPages && cur - d / 2 < 1) break;
+  }
+  for (let n = 1; n <= totalPages; n++) if (!ghosts.has(n)) return n;
+  return 0;
+}
+
+// Una página pintada en pantalla ahora mismo (canvas base con backing), si la hay.
+function canvasPintado(n) {
+  const layer = zoomLayer();
+  const w = layer && layer.querySelector(`.pdf-page[data-page="${n}"]`);
+  if (!w || !w.dataset.rendered) return null;
+  const cv = w.querySelector('canvas:not(.pdf-detail)');
+  return cv && cv.width > 1 ? cv : null;
+}
+
+function aJpeg(source, sw, sh) {
+  const th = Math.max(1, Math.round(sh * (GHOST_W / sw)));
+  const small = document.createElement('canvas');
+  small.width = GHOST_W; small.height = th;
+  const ctx = small.getContext('2d');
+  // Fondo blanco: un PDF sin caja de papel sale transparente, y el JPEG lo volvería negro.
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, GHOST_W, th);
+  ctx.drawImage(source, 0, 0, GHOST_W, th);
+  const url = small.toDataURL('image/jpeg', GHOST_Q);
+  small.width = small.height = 0;
+  return url;
+}
+
+async function miniaturaDe(n, doc) {
+  // Si ya está pintada, sale de su canvas por ~1 ms en vez de volver a decodificarla.
+  const cv = canvasPintado(n);
+  if (cv) return aJpeg(cv, cv.width, cv.height);
+  const page = await doc.getPage(n);
+  const base = page.getViewport({ scale: 1 });
+  if (!base.width) return null;
+  const vp = page.getViewport({ scale: GHOST_W / base.width });
+  const canvas = document.createElement('canvas');
+  canvas.width = GHOST_W;
+  canvas.height = Math.max(1, Math.round(vp.height));
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  const task = page.render({ canvasContext: ctx, viewport: vp });
+  thumbTask = task;
+  try {
+    await task.promise;
+  } finally {
+    if (thumbTask === task) thumbTask = null;
+  }
+  const url = canvas.toDataURL('image/jpeg', GHOST_Q);
+  canvas.width = canvas.height = 0;
+  // Suelta las imágenes decodificadas de una página que nadie está viendo: el generador
+  // recorre el libro entero y si no, se quedarían todas en memoria. Con un render
+  // pendiente cleanup() no hace nada, así que no puede romper la página en pantalla.
+  if (!canvasPintado(n)) { try { page.cleanup(); } catch (e) {} }
+  return url;
+}
+
+async function startThumbs() {
+  const gen = ++thumbsGen;
+  const doc = pdfDoc;
+  const id = canonicalId;
+  const vivo = () => gen === thumbsGen && pdfDoc === doc && active;
+  // Las guardadas, primero: son las que cubren el tirón desde el primer segundo.
+  if (id) {
+    const saved = await Thumbs.load(id);
+    if (!vivo()) return;
+    for (const [n, url] of saved) if (!ghosts.has(n) && n <= totalPages) ghosts.set(n, url);
+    for (const w of cercanas) prepGhost(w);
+  }
+  let fallos = 0;
+  while (vivo() && ghosts.size < Math.min(GHOST_MAX, totalPages)) {
+    await esperarOcio();
+    if (!vivo()) break;
+    if (thumbsOcupado()) { await dormir(250); continue; }
+    const n = siguienteSinMiniatura();
+    if (!n) break;
+    let url;
+    try {
+      url = await miniaturaDe(n, doc);
+    } catch (e) {
+      // Cancelada por un render de verdad: se reintenta luego. Otro fallo (página rota),
+      // se marca con un hueco para no atascarse en ella.
+      if (e && e.name === 'RenderingCancelledException') continue;
+      if (++fallos > 20) break;
+      ghosts.set(n, '');
+      continue;
+    }
+    if (!vivo()) break;
+    if (url) {
+      rememberGhost(n, url);
+      // Si su hueco está a la vista o cerca y aún sin pintar, que la enseñe ya.
+      for (const w of cercanas) if (+w.dataset.page === n) prepGhost(w);
+    }
+  }
+  Thumbs.flush();
+}
+
 // Libera el canvas/capas de una página fuera de vista (memoria acotada en scroll).
 function freeWrapper(wrapper) {
   if (wrapper._renderTask) { try { wrapper._renderTask.cancel(); } catch (e) {} wrapper._renderTask = null; }
@@ -1306,6 +1510,7 @@ function freeWrapper(wrapper) {
 // modos. Cancela el render en curso DEL PROPIO wrapper (evita el crash de doble render()).
 async function renderInto(wrapper, num, { anunciar = true } = {}) {
   if (!pdfDoc) return;
+  cancelThumb();          // el render que el usuario espera va antes que una miniatura
   const page = await pdfDoc.getPage(num);
   const base = page.getViewport({ scale: 1 });
   const fit = fitScale(base.width);
