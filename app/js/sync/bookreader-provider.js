@@ -156,6 +156,54 @@ export async function writeBinary(path, data, { mime = 'application/octet-stream
   return { etag: r.etag, size: blob.size };
 }
 
+// ---- Lectura por rangos (abrir un PDF mientras se descarga) ---------------------------------
+//
+// Un lector de `size` bytes de plano sobre el objeto cifrado de `path`: read(a, b) baja solo
+// los bytes cifrados que cubren [a, b) y los descifra con la vista AES-CTR de la clave
+// (sync-crypto.js · decryptSpan). Cada bloque de 4 MB empieza por su IV, que se pide una vez
+// (12 bytes) y se recuerda. SIN AUTENTICAR: el llamador verifica el fichero entero después.
+export async function openRange(path, size) {
+  const { k, pid } = await ids(path);
+  if (!k.ctr || !(size > 0)) return null;
+  const url = A.WORKER_URL + '/v1/o/' + pid;
+  const pedir = async (from, to) => {   // [from, to) del objeto cifrado
+    const go = async () => fetch(url, { headers: { Authorization: 'Bearer ' + (await A.getToken()), Range: `bytes=${from}-${to - 1}` } });
+    let r = await go();
+    if (r.status === 401) { await A.getToken(true); r = await go(); }
+    // Un 200 sería el objeto entero: no es lo que se pidió y no se va a trocear aquí.
+    if (r.status !== 206) throw Object.assign(new Error('rango ' + r.status), { code: r.status });
+    return new Uint8Array(await r.arrayBuffer());
+  };
+  const ivs = new Map();
+  const ivDe = (i) => {
+    if (!ivs.has(i)) {
+      const o = C.segmentIvOffset(i);
+      const p = pedir(o, o + C.IV_BYTES);
+      p.catch(() => ivs.delete(i));   // un fallo de red no se queda memorizado
+      ivs.set(i, p);
+    }
+    return ivs.get(i);
+  };
+  async function read(a, b) {
+    a = Math.max(0, a); b = Math.min(size, b);
+    const out = new Uint8Array(Math.max(0, b - a));
+    const tramos = [];
+    for (let i = Math.floor(a / C.SEG); i * C.SEG < b; i++) {
+      const s0 = i * C.SEG;
+      const ra = Math.max(a, s0) - s0, rb = Math.min(b, s0 + C.SEG) - s0;
+      const blk = Math.floor(ra / 16);
+      tramos.push((async () => {
+        const [iv, ct] = await Promise.all([ivDe(i), pedir(C.cipherOffset(s0 + blk * 16), C.cipherOffset(s0) + rb)]);
+        const plain = await C.decryptSpan(k, iv, blk, ct);
+        out.set(plain.subarray(ra - blk * 16), s0 + ra - a);
+      })());
+    }
+    await Promise.all(tramos);
+    return out;
+  }
+  return { size, read };
+}
+
 // Libros de más de ~96 MB: subida por partes (F4).
 async function writeMultipart(path, blob, onProgress) {
   const { k, pid } = await ids(path);

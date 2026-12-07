@@ -116,6 +116,42 @@ export async function requestDownload(id) {
   return r;
 }
 
+// Abrir un PDF MIENTRAS se descarga. Devuelve { size, read(a, b), complete } o null si no se
+// puede (no es PDF, sin tamaño, o el proveedor no sabe leer por rangos). `read` pide al
+// proveedor solo los bytes que necesita pdf.js (la primera página de un libro de 78 MB son
+// ~650 KB) y, en cuanto el fichero entero está guardado, los saca de aquí. La descarga es la
+// de siempre (requestDownload): verifica el SHA-256 contra el id antes de guardar, y
+// `complete` resuelve con el fichero o se rechaza si esa verificación falla — lo leído por
+// rangos no está autenticado hasta entonces (ver sync-crypto.js · decryptSpan).
+export async function streamingSource(id) {
+  if (!canTransfer()) return null;
+  const record = await LibStore.getBook(id);
+  if (!record || record.format !== 'pdf' || LibStore.hasFile(record)) return null;
+  const size = Number(record.size) || 0;
+  const path = record.blob && record.blob.path;
+  if (!(size > 0) || !path) return null;
+  let remote = null;
+  try { remote = await Provider.openRange(path, size); } catch (e) { remote = null; }
+  if (!remote) return null;
+
+  let local = null;
+  const complete = requestDownload(id).then(async () => {
+    const raw = await LibStore.getRaw(id);
+    if (!raw || !LibStore.hasFile(raw)) throw new Error(t('No se pudo descargar el libro.'));
+    local = raw.file;
+    return raw.file;
+  });
+  complete.catch(() => {});   // quien abre el libro decide qué hacer; aquí no queda sin manejar
+  async function read(a, b) {
+    if (local) {
+      if (local instanceof Blob) return new Uint8Array(await local.slice(a, b).arrayBuffer());
+      return new Uint8Array(local.slice(a, b));
+    }
+    return remote.read(a, b);
+  }
+  return { size, read, complete };
+}
+
 export function cancelDownload(id) {
   const i = downloadQueue.indexOf(id);
   if (i >= 0) downloadQueue.splice(i, 1);

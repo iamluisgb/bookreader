@@ -920,8 +920,9 @@ async function goToLibrary({ fromRoute = false } = {}) {
 
 // Abrir un libro ya guardado en la biblioteca (reconstruye el archivo).
 // Apertura iniciada por el usuario desde la biblioteca → entra en el historial (pushState).
-function openLibraryBook(record) {
-  return openBookRecord(record, { fromRoute: false });
+// `stream`: abrir un PDF que aún se está descargando (sync/blobs.js · streamingSource).
+function openLibraryBook(record, { stream = null } = {}) {
+  return openBookRecord(record, { fromRoute: false, stream });
 }
 
 // Abre un libro de la biblioteca. `fromRoute`: la apertura viene de resolver la URL, así
@@ -943,7 +944,7 @@ function openBookRecord(record, opts = {}) {
   return p;
 }
 
-async function openBookRecordNow(record, { fromRoute = false, loc = null } = {}) {
+async function openBookRecordNow(record, { fromRoute = false, loc = null, stream = null } = {}) {
   startBookSplash();
   try {
     Library.hide();
@@ -954,8 +955,11 @@ async function openBookRecordNow(record, { fromRoute = false, loc = null } = {})
     // locations/portada/persistencia pueden tardar (o colgarse) en libros grandes y
     // el usuario tiene que poder salir siempre. goToLibrary lo vuelve a ocultar.
     document.getElementById('library-btn').style.display = '';
-    if (!LibStore.hasFile(record)) throw new Error('ghost');
-    const buffer = record.file instanceof ArrayBuffer ? record.file.slice(0) : await record.file.arrayBuffer();
+    // Abierto por rangos (el fichero aún baja): no hay buffer, lee pdf.js lo que necesita.
+    const streaming = !!stream && record.format === 'pdf';
+    if (!streaming && !LibStore.hasFile(record)) throw new Error('ghost');
+    const buffer = streaming ? null
+      : record.file instanceof ArrayBuffer ? record.file.slice(0) : await record.file.arrayBuffer();
     // Identidad unificada: migra subrayados/marcadores del id antiguo (nombre de fichero) al
     // hash, y de ahí al canónico si el sync aliasó este libro con la copia de otro dispositivo.
     const annotId = Aliases.canonicalOf(record.id);
@@ -964,7 +968,7 @@ async function openBookRecordNow(record, { fromRoute = false, loc = null } = {})
     setBookMeta({ title: record.title, author: record.author, cover: record.cover });
     currentBook = { id: record.id, fileBaseId: record.fileBaseId || record.id, format: record.format };
     if (record.format === 'pdf') {
-      const ok = await loadPdf(buffer, record.fileBaseId || record.id, record.id, null, record.title);
+      const ok = await loadPdf(buffer, record.fileBaseId || record.id, record.id, null, record.title, streaming ? stream : null);
       // Fallo real → limpiar y volver a la biblioteca; pero SOLO si este libro sigue
       // siendo el actual (una carga abortada que resuelve tarde no debe pisar al
       // libro que el usuario abrió después ni a la biblioteca ya mostrada).
@@ -2051,7 +2055,17 @@ async function loadEpub(buffer, bookId, aiBookId, persist = null) {
   }
 }
 
-async function loadPdf(buffer, bookId, aiBookId, persist = null, displayTitle = '') {
+// Un PDF abierto por rangos cuya red falla aunque se reintente: pdf.js se quedaría esperando
+// esos bytes para siempre (la página en blanco, sin aviso). Se dice y se vuelve a la
+// biblioteca; la descarga completa, si sigue, deja el libro listo para abrirlo entero.
+window.addEventListener('reader:pdf-stream-error', async () => {
+  if (!currentBook || currentBook.format !== 'pdf' || !PdfReader.isStreaming()) return;
+  const id = currentBook.id;
+  await alertBox(t('Se perdió la conexión mientras se abría el libro. Cuando termine de descargarse podrás abrirlo.'));
+  if (currentBook && currentBook.id === id) { currentBook = null; await goToLibrary({ fromRoute: true }); }
+});
+
+async function loadPdf(buffer, bookId, aiBookId, persist = null, displayTitle = '', stream = null) {
   const seq = ++pdfLoadSeq;
   try {
     resetSearch();
@@ -2082,7 +2096,7 @@ async function loadPdf(buffer, bookId, aiBookId, persist = null, displayTitle = 
       saveProgress(pct);
     });
 
-    await PdfReader.load(buffer, null, Aliases.canonicalOf(aiBookId));
+    await PdfReader.load(stream || buffer, null, Aliases.canonicalOf(aiBookId));
     // Registro de lectura (P25). Las palabras por página aún no se conocen (el muestreo
     // va más abajo, sin await): arranca con la página tipo y se corrige al llegar.
     ReadingLog.startBook(Aliases.canonicalOf(aiBookId), { maxStep: 2 });
@@ -2091,7 +2105,22 @@ async function loadPdf(buffer, bookId, aiBookId, persist = null, displayTitle = 
     // guard de aborto: aunque el usuario salga o abra otro libro a mitad de carga,
     // este queda guardado y su segmentación cacheada bajo SU id.
     const shownPdf = await shownMeta(aiBookId, displayTitle || (persist ? persist.fileName.replace(/\.[^.]+$/, '') : '') || bookId || 'PDF', '');
-    (await panel()).setBook(PdfReader.getDocument(), aiBookId, shownPdf.title, { format: 'pdf', author: shownPdf.author });
+    // Lo que recorre el libro entero espera, si se abrió por rangos, a que acabe la descarga:
+    // segmentarlo para el agente pediría todas sus páginas a trozos, en paralelo con ella.
+    const completo = stream ? stream.complete : Promise.resolve();
+    const sigue = () => seq === pdfLoadSeq && currentBook && currentBook.id === aiBookId;
+    const alAgente = async () => (await panel()).setBook(PdfReader.getDocument(), aiBookId, shownPdf.title, { format: 'pdf', author: shownPdf.author });
+    if (stream) {
+      completo.then(() => { if (sigue()) return alAgente(); }, async () => {
+        // La descarga falló o el fichero no era el que tocaba (SHA-256): lo leído por rangos
+        // no está verificado, así que no se deja el libro abierto.
+        if (!sigue()) return;
+        await alertBox(t('No se pudo descargar el libro.'));
+        if (sigue()) { currentBook = null; await goToLibrary({ fromRoute: true }); }
+      });
+    } else {
+      await alAgente();
+    }
     if (persist) {
       await persistToLibrary(aiBookId, buffer, 'pdf', persist.fileName, bookId);
       Library.render();
@@ -2125,7 +2154,7 @@ async function loadPdf(buffer, bookId, aiBookId, persist = null, displayTitle = 
     renderHighlights();              // poblar la lista lateral con los subrayados guardados
     // P61: los que llegaron solo con su texto (MCP, copia de otra versión) se colocan ahora,
     // sin await: leen el texto de las páginas, no las pintan.
-    placePendingPdfHighlights(PdfReader.getDocument(), () => seq === pdfLoadSeq && currentBook && currentBook.id === aiBookId)
+    completo.then(() => placePendingPdfHighlights(PdfReader.getDocument(), sigue))
       .catch((e) => console.warn('P61 · colocar subrayados:', e));
     loadSharedHighlights(currentBook.id);   // P24: lo de un dossier importado, si lo hay
     renderBookmarks();               // poblar la lista de marcadores del PDF
@@ -2135,7 +2164,7 @@ async function loadPdf(buffer, bookId, aiBookId, persist = null, displayTitle = 
     updateFormatScopedUI();          // PDF4: modo recordado + controles que aplican al PDF
     // Tiempo restante del pie. Se lanza sin await: muestrea páginas y tarda unas
     // décimas; el resto de la UI no tiene por qué esperarla.
-    countPdfWords().then((w) => {
+    completo.then(() => countPdfWords(), () => 0).then((w) => {
       if (seq !== pdfLoadSeq) return;   // otro PDF ganó la carrera
       totalWords = w;
       const pages = PdfReader.getTotalPages();

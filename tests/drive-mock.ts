@@ -34,6 +34,10 @@ export type DriveState = {
   sessions: Map<string, UploadSession>;
   /** Trozo (1-indexado) que se acepta SOLO A MEDIAS, para forzar una reanudación. */
   partialAt: number;
+  /** Descargas por rango servidas (Range: bytes=a-b → 206). */
+  rangeGets: number;
+  /** Retraso de una descarga ENTERA de un binario, en ms (para ver que se abre antes). */
+  fullDelayMs: number;
 };
 
 export type DriveMock = {
@@ -57,6 +61,8 @@ export function createDriveState(): DriveState {
     revoked: false,
     sessions: new Map<string, UploadSession>(),
     partialAt: -1,
+    rangeGets: 0,
+    fullDelayMs: 0,
   };
 }
 
@@ -147,6 +153,16 @@ export async function installDriveMocks(
     if (dl && method === 'GET' && url.searchParams.get('alt') === 'media') {
       const f = [...store.values()].find((x) => x.id === dl[1]);
       if (!f) return route.fulfill({ status: 404, body: '' });
+      // Range: Drive sirve trozos de un fichero (alt=media) con 206, como HTTP.
+      const range = /^bytes=(\d+)-(\d*)$/.exec(route.request().headers()['range'] || '');
+      if (range && f.binary) {
+        const a = Number(range[1]);
+        const z = Math.min(range[2] === '' ? f.binary.length - 1 : Number(range[2]), f.binary.length - 1);
+        state.rangeGets++;
+        return route.fulfill({ status: 206, body: f.binary.subarray(a, z + 1),
+          headers: { 'Content-Range': `bytes ${a}-${z}/${f.binary.length}`, 'Content-Length': String(z - a + 1) } });
+      }
+      if (f.binary && state.fullDelayMs) await new Promise((r) => setTimeout(r, state.fullDelayMs));
       // Content-Length: lo usa fetchBinary para el progreso de la descarga.
       return f.binary
         ? route.fulfill({ body: f.binary, headers: { 'Content-Length': String(f.binary.length) } })

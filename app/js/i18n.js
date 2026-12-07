@@ -2101,6 +2101,8 @@ const EN = {
   'Emparejando este dispositivo…': 'Pairing this device…',
   'Descargando «{title}»…': 'Downloading “{title}”…',
   'No se pudo abrir el libro. Comprueba la conexión e inténtalo otra vez.': 'The book could not be opened. Check your connection and try again.',
+  'No se pudo descargar el libro.': 'The book could not be downloaded.',
+  'Se perdió la conexión mientras se abría el libro. Cuando termine de descargarse podrás abrirlo.': 'The connection was lost while opening the book. You can open it once it finishes downloading.',
   'Clave guardada. Este dispositivo sincroniza con Google Drive: para pasarlo al sync de BookReader, ve a Ajustes → Datos.': 'Key saved. This device syncs with Google Drive: to move it to BookReader Sync, go to Settings → Data.',
   'Emparejado, pero el primer sync falló: {msg}': 'Paired, but the first sync failed: {msg}',
   'Dispositivo emparejado. Tus notas y tu progreso ya están aquí.': 'Device paired. Your notes and progress are here now.',

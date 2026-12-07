@@ -159,6 +159,24 @@ export async function readBinary(path, onProgress = null) {
   return { blob: r.blob, etag: String(file.version), size: Number(file.size || 0) };
 }
 
+// Lectura por rangos (abrir un PDF mientras se descarga). En Drive el fichero va en claro, así
+// que read(a, b) es un GET con `Range`. Si Drive contestara entero (200) no se trocea aquí:
+// se lanza, y el lector cae en la descarga de siempre.
+export async function openRange(path, size) {
+  const file = await findByName(path);
+  if (!file || !(size > 0)) return null;
+  const url = `${API}/files/${file.id}?alt=media`;
+  async function read(a, b) {
+    a = Math.max(0, a); b = Math.min(size, b);
+    if (b <= a) return new Uint8Array(0);
+    const go = async () => fetch(url, { headers: { Authorization: 'Bearer ' + (await getAccessToken()), Range: `bytes=${a}-${b - 1}` } });
+    const r = await go();
+    if (r.status !== 206) throw Object.assign(new Error('Drive rango ' + r.status), { code: r.status });
+    return new Uint8Array(await r.arrayBuffer());
+  }
+  return { size, read };
+}
+
 // Sube un binario. Hasta MULTIPART_MAX va en una petición (el cuerpo se ensambla
 // como Blob, NUNCA como string: concatenar bytes en un template literal los
 // destroza). Por encima, sesión resumable en trozos de CHUNK_SIZE, cada uno con

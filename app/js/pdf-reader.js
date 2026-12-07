@@ -411,11 +411,46 @@ async function ensurePdfjsConReintento() {
   }
 }
 
+// ¿Es una fuente por rangos ({ size, read(a, b) }) en vez de un ArrayBuffer? Ver
+// sync/blobs.js · streamingSource: abrir un PDF del sync mientras se descarga.
+const esFuente = (x) => !!x && typeof x.read === 'function' && x.size > 0;
+
+// Transporte por rangos para pdf.js: pide solo los bytes que necesita (xref, la página que se
+// pinta, sus fuentes). Medido: la página 30 de un libro de 78 MB son ~650 KB en 10 peticiones.
+// Un fallo de red se reintenta; si persiste, pdf.js se quedaría esperando para siempre, así
+// que se avisa (`reader:pdf-stream-error`) para que app.js saque al usuario con un mensaje.
+const RANGO_CHUNK = 64 * 1024;
+const RANGO_REINTENTOS = 3;
+function transporteDe(lib, src) {
+  const tr = new lib.PDFDataRangeTransport(src.size, null);
+  tr.requestDataRange = (begin, end) => {
+    (async () => {
+      for (let n = 0; ; n++) {
+        try {
+          const bytes = await src.read(begin, end);
+          tr.onDataRange(begin, bytes);
+          return;
+        } catch (e) {
+          if (n + 1 >= RANGO_REINTENTOS) {
+            console.warn('PDF por rangos: no se pudo leer', begin, end, e);
+            window.dispatchEvent(new CustomEvent('reader:pdf-stream-error', { detail: { error: e } }));
+            return;
+          }
+          await new Promise((r) => setTimeout(r, 400 * 2 ** n));
+        }
+      }
+    })();
+  };
+  return tr;
+}
+
 // getDocument con un reintento. pdf.js TRANSFIERE (detacha) el ArrayBuffer que le pasas, así
 // que cada intento recibe su propia copia y `source` queda intacto para el siguiente.
 async function abrirDocumento(lib, source, onProgress) {
   const intento = () => {
-    const loadingTask = lib.getDocument({ data: source.slice(0) });
+    const loadingTask = esFuente(source)
+      ? lib.getDocument({ range: transporteDe(lib, source), length: source.size, rangeChunkSize: RANGO_CHUNK, disableAutoFetch: true, disableStream: true })
+      : lib.getDocument({ data: source.slice(0) });
     // TEC1 · Callback de progreso de carga (antes el parámetro estaba sin usar).
     if (typeof onProgress === 'function') {
       loadingTask.onProgress = ({ loaded, total }) => onProgress(total ? loaded / total : 0);
@@ -456,6 +491,15 @@ export function getTotalPages() {
   return totalPages;
 }
 
+// ¿El documento abierto aún se está descargando (abierto por rangos)? Lo que recorre el
+// libro entero (segmentar para el agente, contar palabras) espera a `whenComplete()`.
+export function isStreaming() {
+  return !!enCurso;
+}
+export function whenComplete() {
+  return enCurso || Promise.resolve();
+}
+
 // Deja de ser el lector activo (lo llama app.js al abrir un EPUB). Baja la BANDERA, no el
 // documento: el agente puede estar recorriéndolo para segmentarlo bajo su propio id, y una
 // carga aún en vuelo no debe quedarse sin documento a medias (ver el gemelo en
@@ -467,8 +511,15 @@ export function deactivate() {
   claimSeq++;
 }
 
-export async function load(arrayBuffer, onProgress, bookId = null) {
+// `input`: el ArrayBuffer del fichero, o una fuente por rangos { size, read, complete } para
+// abrir un PDF mientras se descarga (sync/blobs.js · streamingSource).
+export async function load(input, onProgress, bookId = null) {
   canonicalId = bookId || null;
+  enCurso = esFuente(input) && input.complete ? input.complete : null;
+  if (enCurso) {
+    const p = enCurso;
+    p.then(() => { if (enCurso === p) enCurso = null; }, () => {});
+  }
   const lib = await ensurePdfjsConReintento();
   if (!lib) {
     throw new Error('pdf.js not loaded');
@@ -506,7 +557,7 @@ export async function load(arrayBuffer, onProgress, bookId = null) {
   // pasamos SIEMPRE una copia para que el original del llamador quede intacto — y
   // `abrirDocumento` guarda otra para su reintento, que es lo que hace que un fallo de
   // arranque en frío no eche al usuario del libro.
-  const source = arrayBuffer.slice(0);
+  const source = esFuente(input) ? input : input.slice(0);
   pdfDoc = await abrirDocumento(lib, source, onProgress);
   totalPages = pdfDoc.numPages;
 
@@ -1364,6 +1415,10 @@ function medirVelocidad() {
   if ((dy / vh) / (dt / 1000) > TIRON_VH) tironHasta = Date.now() + TIRON_MS;
 }      // quietud de scroll antes de ponerse a trabajar
 let thumbsGen = 0;               // invalida el generador del libro anterior
+// Descarga en curso del documento abierto por rangos (promesa del fichero entero) o null. Lo
+// que recorre el libro entero —las miniaturas— espera a que acabe: por rangos, recorrerlo
+// sería bajarlo a trozos en paralelo con la descarga de verdad.
+let enCurso = null;
 let thumbTask = null;            // render de miniatura en curso (cancelable)
 let lastScrollAt = 0;
 
@@ -1458,6 +1513,10 @@ async function startThumbs() {
   const doc = pdfDoc;
   const id = canonicalId;
   const vivo = () => gen === thumbsGen && pdfDoc === doc && active;
+  if (enCurso) {
+    try { await enCurso; } catch (e) { return; }
+    if (!vivo()) return;
+  }
   // Las guardadas, primero: son las que cubren el tirón desde el primer segundo.
   if (id) {
     const saved = await Thumbs.load(id);

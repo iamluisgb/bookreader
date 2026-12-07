@@ -47,11 +47,15 @@ export async function importKeys(raw) {
   if (!(raw instanceof Uint8Array) || raw.length !== 32) throw new Error('clave de sync inválida');
   const base = await crypto.subtle.importKey('raw', raw, 'HKDF', false, ['deriveKey']);
   const hkdf = (info) => ({ name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(32), info: enc.encode(info) });
-  const [encKey, macKey] = await Promise.all([
+  const [encKey, macKey, ctrKey] = await Promise.all([
     crypto.subtle.deriveKey(hkdf('bookreader-sync/enc/v1'), base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']),
     crypto.subtle.deriveKey(hkdf('bookreader-sync/path/v1'), base, { name: 'HMAC', hash: 'SHA-256', length: 256 }, false, ['sign']),
+    // LA MISMA clave que `enc` (mismo HKDF, mismo info), vista como AES-CTR: GCM cifra en
+    // modo contador, así que con ella se descifra un trozo suelto de un bloque sin bajarlo
+    // entero (decryptSpan). Solo para leer por rangos; nunca para cifrar.
+    crypto.subtle.deriveKey(hkdf('bookreader-sync/enc/v1'), base, { name: 'AES-CTR', length: 256 }, false, ['decrypt']),
   ]);
-  return { enc: encKey, mac: macKey };
+  return { enc: encKey, mac: macKey, ctr: ctrKey };
 }
 
 // La ruta que ve el servidor: 43 caracteres opacos.
@@ -138,6 +142,43 @@ export async function decrypt(keys, pid, data, { type = 'application/octet-strea
     parts.push(new Uint8Array(pt));
   }
   return new Blob(parts, { type });
+}
+
+// ---- Lectura por rangos de un fichero de libro ---------------------------------------------
+//
+// Un bloque es `iv ‖ AES-GCM(plano) ‖ tag`, y AES-GCM con IV de 96 bits cifra el bloque j de
+// 16 bytes del plano con AES-CTR y contador `iv ‖ (2 + j)` (32 bits, big-endian). Con eso se
+// descifra cualquier tramo de un bloque bajando solo ese tramo: es lo que deja abrir un PDF
+// del sync mientras se descarga, pidiendo a pdf.js solo los bytes que necesita (medido: la
+// página 30 de un libro de 78 MB pide ~650 KB; con bloques enteros de 4 MB serían 12 MB).
+//
+// SIN AUTENTICAR: el tag cubre el bloque entero y aquí no se comprueba. Quien lo use tiene que
+// verificar el fichero completo antes de darlo por bueno — el lector lo hace: la descarga
+// entera sigue en paralelo y se comprueba contra su SHA-256 (el bookId) antes de guardarla.
+
+/** Desplazamiento, en el objeto cifrado, del byte `off` del plano. */
+export function cipherOffset(off) {
+  const i = Math.floor(off / SEG);
+  return i * SEG_ENC + IV + (off - i * SEG);
+}
+
+/** Dónde empieza el IV del bloque `i` en el objeto cifrado (los IV bytes siguientes). */
+export function segmentIvOffset(i) {
+  return i * SEG_ENC;
+}
+
+export const IV_BYTES = IV;
+
+/**
+ * Descifra `cipher`, que empieza en el bloque AES número `block` (16 bytes) del plano de un
+ * segmento cuyo IV es `iv`. Devuelve el plano correspondiente (misma longitud).
+ */
+export async function decryptSpan(keys, iv, block, cipher) {
+  if (!keys.ctr) throw new Error('sin clave de lectura por rangos');
+  const counter = new Uint8Array(16);
+  counter.set(iv.subarray(0, IV));
+  new DataView(counter.buffer).setUint32(12, (2 + block) >>> 0, false);
+  return new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-CTR', counter, length: 32 }, keys.ctr, cipher));
 }
 
 export async function decryptText(keys, pid, data) {
