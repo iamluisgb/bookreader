@@ -112,6 +112,42 @@ test('escribir y leer: los mismos bytes, el nombre cifrado y un etag; el listado
   assert.equal((await get(e, token, P2)).status, 404);
 });
 
+test('RANGO: Range bytes=a-b da 206 con Content-Range y solo esos bytes; fuera del objeto, 416', async () => {
+  const e = env();
+  const { token } = await login(e);
+  const body = new Uint8Array(1000).map((_, i) => i % 251);
+  assert.equal((await worker.fetch(req('PUT', '/v1/o/' + P1, { body, token }), e)).status, 200);
+  const rg = (h) => worker.fetch(req('GET', '/v1/o/' + P1, { token, headers: { Range: h } }), e);
+
+  const r = await rg('bytes=100-199');
+  assert.equal(r.status, 206);
+  assert.equal(r.headers.get('Content-Range'), 'bytes 100-199/1000');
+  assert.equal(r.headers.get('Content-Length'), '100');
+  assert.deepEqual(new Uint8Array(await r.arrayBuffer()), body.subarray(100, 200));
+  // El navegador solo deja leer las cabeceras expuestas por CORS.
+  assert.match(r.headers.get('Access-Control-Expose-Headers'), /Content-Range/);
+
+  const tail = await rg('bytes=990-');                         // abierto: hasta el final
+  assert.equal(tail.headers.get('Content-Range'), 'bytes 990-999/1000');
+  assert.deepEqual(new Uint8Array(await tail.arrayBuffer()), body.subarray(990));
+  const over = await rg('bytes=995-5000');                     // se recorta al tamaño
+  assert.equal(over.headers.get('Content-Range'), 'bytes 995-999/1000');
+  assert.equal((await rg('bytes=1000-1001')).status, 416);
+
+  const whole = await rg('items=0-1');                         // lo que no se entiende: entero
+  assert.equal(whole.status, 200);
+  assert.equal(whole.headers.get('Accept-Ranges'), 'bytes');
+  assert.equal((await whole.arrayBuffer()).byteLength, 1000);
+});
+
+test('RANGO: el preflight deja mandar Range', async () => {
+  const e = env();
+  const r = await worker.fetch(new Request('https://sync.test/v1/o/' + P1, {
+    method: 'OPTIONS', headers: { Origin: ORIGIN, 'Access-Control-Request-Method': 'GET', 'Access-Control-Request-Headers': 'authorization, range' },
+  }), e);
+  assert.match(r.headers.get('Access-Control-Allow-Headers'), /Range/);
+});
+
 test('lo de un usuario no lo ve otro', async () => {
   const e = env();
   const a = await login(e, 'BKRD-USER-AAAA');

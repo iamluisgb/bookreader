@@ -76,8 +76,8 @@ export function corsHeaders(request, env) {
   const allowed = String(env.ALLOWED_ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean);
   const h = {
     'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
-    'Access-Control-Allow-Headers': 'Authorization, Content-Type, If-Match, If-None-Match, X-Name, X-Kind, X-Keep-Versions, X-Total-Size',
-    'Access-Control-Expose-Headers': 'ETag, X-Name, X-Size',
+    'Access-Control-Allow-Headers': 'Authorization, Content-Type, If-Match, If-None-Match, X-Name, X-Kind, X-Keep-Versions, X-Total-Size, Range',
+    'Access-Control-Expose-Headers': 'ETag, X-Name, X-Size, Content-Range, Accept-Ranges',
     'Access-Control-Max-Age': '86400',
     Vary: 'Origin',
   };
@@ -519,15 +519,44 @@ async function mpAbort(path, handle, env, cors, who) {
   return json({ ok: true }, 200, cors);
 }
 
-async function getObject(path, env, cors, who) {
+async function getObject(path, env, cors, who, range = null) {
   // D1 primero: lo que no existe se contesta sin gastar una lectura de R2.
   const row = await env.DB.prepare('SELECT key, etag, name, size, updated_at FROM objects WHERE user = ? AND path = ?').bind(who.user, path).first();
   if (!row) return json({ error: 'not_found' }, 404, cors);
-  return serveKey(env, row.key, cors, { ETag: row.etag, 'X-Name': row.name, 'X-Size': String(row.size) });
+  return serveKey(env, row.key, cors, { ETag: row.etag, 'X-Name': row.name, 'X-Size': String(row.size) }, range);
 }
 
-async function serveKey(env, key, cors, extra = {}) {
+// `Range: bytes=a-b` (uno solo, que es lo que pide el lector de PDF al abrir un libro mientras
+// se descarga: ver app/js/sync/bookreader-provider.js · openRange). Lo que no se entiende se
+// ignora y se sirve entero, como dice HTTP; un rango fuera del objeto es 416.
+const RANGE_RE = /^bytes=(\d+)-(\d*)$/;
+
+async function serveKey(env, key, cors, extra = {}, range = null) {
   if (!(await spend(env, 'b'))) { await refused(env); return json({ error: 'capacity' }, 503, cors); }
+  const m = range ? RANGE_RE.exec(range.trim()) : null;
+  if (m) {
+    const head = await env.SYNC.head(key);
+    if (!head) return json({ error: 'not_found' }, 404, cors);
+    const start = Number(m[1]);
+    const end = Math.min(m[2] === '' ? head.size - 1 : Number(m[2]), head.size - 1);
+    if (!(start <= end) || start >= head.size) {
+      return new Response(null, { status: 416, headers: { 'Content-Range': `bytes */${head.size}`, ...cors } });
+    }
+    const obj = await env.SYNC.get(key, { range: { offset: start, length: end - start + 1 } });
+    if (!obj) return json({ error: 'not_found' }, 404, cors);
+    return new Response(obj.body, {
+      status: 206,
+      headers: {
+        'Content-Type': 'application/octet-stream',
+        'Content-Length': String(end - start + 1),
+        'Content-Range': `bytes ${start}-${end}/${head.size}`,
+        'Accept-Ranges': 'bytes',
+        'Cache-Control': 'no-store',
+        ...extra,
+        ...cors,
+      },
+    });
+  }
   const obj = await env.SYNC.get(key);
   if (!obj) return json({ error: 'not_found' }, 404, cors);
   return new Response(obj.body, {
@@ -535,6 +564,7 @@ async function serveKey(env, key, cors, extra = {}) {
     headers: {
       'Content-Type': 'application/octet-stream',
       'Content-Length': String(obj.size),
+      'Accept-Ranges': 'bytes',
       'Cache-Control': 'no-store',
       ...extra,
       ...cors,
@@ -805,7 +835,7 @@ export default {
       if (m && PATH_RE.test(m[2])) {
         const [, kind, path, sub] = m;
         if (kind === 'o' && !sub) {
-          if (method === 'GET') return await getObject(path, env, cors, who);
+          if (method === 'GET') return await getObject(path, env, cors, who, request.headers.get('Range'));
           if (method === 'PUT') return await putObject(path, request, env, cors, who);
           if (method === 'DELETE') return await deleteObject(path, env, cors, who);
         }

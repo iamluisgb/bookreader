@@ -24,7 +24,7 @@ export function nuevaDB() {
 export function fakeR2() {
   const m = new Map();
   const uploads = new Map();
-  const ops = { put: 0, get: 0, list: 0, parts: 0 };
+  const ops = { put: 0, get: 0, list: 0, parts: 0, head: 0 };
   const r2 = {
     _m: m, _ops: ops, _uploads: uploads, onPut: null,
     async put(key, body) {
@@ -33,6 +33,11 @@ export function fakeR2() {
       if (r2.onPut) { const f = r2.onPut; r2.onPut = null; await f(key); }
       m.set(key, bytes);
       return { key, size: bytes.length };
+    },
+    async head(key) {
+      ops.head++;
+      const b = m.get(key);
+      return b ? { key, size: b.length } : null;
     },
     async get(key, opts = {}) {
       ops.get++;
