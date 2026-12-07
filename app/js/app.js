@@ -2528,6 +2528,13 @@ function initProgressScrub() {
   let snapPx = 6;
   const markAt = (f) => Minimap.nearest(f, snapPx);
 
+  let bubbleF = null;
+  window.addEventListener('reader:pdf-thumb', (e) => {
+    if (!bubble?.classList.contains('visible') || bubbleF === null) return;
+    const info = preview(bubbleF);
+    if (info?.page === e.detail?.page) showBubble(bubbleF, { movePct: dragging });
+  });
+
   const showBubble = (f, { movePct = true } = {}) => {
     if (!bubble) return;
     const mark = markAt(f);
@@ -2540,6 +2547,17 @@ function initProgressScrub() {
       ? t('Pág. {n} / {total}', { n: info.page, total: info.total })
       : `${pct}%`;
     bubble.innerHTML = '';
+    bubbleF = f;
+    // PDF: la miniatura de la página a la que se saltaría (pdf-thumbs). Si aún no existe se
+    // pide y llega con `reader:pdf-thumb`, que vuelve a pintar la burbuja.
+    bubble.classList.toggle('progress-bubble--thumb', !!info?.thumb);
+    if (info?.thumb) {
+      const img = document.createElement('img');
+      img.className = 'progress-bubble-thumb';
+      img.src = info.thumb;
+      img.alt = '';
+      bubble.appendChild(img);
+    }
     const strong = document.createElement('strong');
     strong.textContent = head;
     bubble.appendChild(strong);

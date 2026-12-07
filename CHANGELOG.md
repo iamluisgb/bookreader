@@ -18,6 +18,22 @@ Los IDs (`E*`, `F*`, `T*`, `B*`) se conservan para trazar con el histórico de g
 - Tests: `workers/sync/test/sync.test.mjs` (licencia de otra app) y `tests/license.spec.ts`
   (key de Areté rechazada al activar y al validar).
 
+## 2026-12-07 — PDF: miniatura de la página en la barra de progreso
+
+- **Burbuja de la barra** (`initProgressScrub` en `app.js`): al arrastrar o señalar, en un
+  PDF enseña la miniatura de la página a la que se saltaría, encima del número y el capítulo.
+  Sale de las miniaturas de `pdf-thumbs.js`; si esa página aún no la tiene, `pdf-reader.js` la
+  pide en el acto (`pedirMiniatura`, solo la última señalada) y llega con `reader:pdf-thumb`.
+- **De noche** la miniatura va invertida como el canvas. Arreglado de paso: la miniatura
+  fantasma del scroll (fondo del `.pdf-scaler` sin canvas) se quedaba blanca en modo noche, y
+  un tirón era un fogonazo de páginas blancas.
+- **No se generan miniaturas con la biblioteca abierta, sin abrir el libro:** exigiría cargar
+  el PDF entero en pdf.js desde la biblioteca (78 MB el más grande medido) y rasterizar cientos
+  de páginas sin que nadie lo pida. El generador ya arranca al abrir el libro, empieza por la
+  página actual y guarda lo hecho, así que solo se gana el primer minuto de la primera lectura.
+- **Tests:** `tests/progress-scrub.spec.ts` (miniatura pedida al vuelo) y
+  `tests/pdf-thumbs.spec.ts` (fantasma invertido de noche; la pintada, una sola vez).
+
 ## 2026-12-07 — PDF: nítido antes al parar el scroll
 
 - **Medido** (móvil 412×860, dpr 2,6, CPU ×4, tres PDF reales, 8 paradas por libro): el canvas

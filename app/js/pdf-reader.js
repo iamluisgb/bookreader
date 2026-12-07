@@ -2063,7 +2063,38 @@ export function getSeekPreview(f) {
       else break;
     }
   }
-  return { page, total: totalPages, chapter };
+  const thumb = ghosts.get(page) || '';
+  if (!ghosts.has(page)) pedirMiniatura(page);
+  return { page, total: totalPages, chapter, thumb };
+}
+
+// Miniatura que hace falta YA (la burbuja de la barra de progreso señala una página que el
+// generador aún no ha hecho). Solo la última pedida: arrastrando se piden decenas y lo que
+// importa es dónde está el dedo ahora. Al tenerla avisa con `reader:pdf-thumb`.
+let miniPedida = 0;
+let miniEnCurso = false;
+function pedirMiniatura(n) {
+  miniPedida = n;
+  if (miniEnCurso || !pdfDoc) return;
+  miniEnCurso = true;
+  const doc = pdfDoc;
+  (async () => {
+    try {
+      while (miniPedida && pdfDoc === doc) {
+        const k = miniPedida;
+        miniPedida = 0;
+        if (ghosts.has(k)) continue;
+        let url = null;
+        try { url = await miniaturaDe(k, doc); } catch (e) { continue; }
+        if (pdfDoc !== doc || !url) continue;
+        rememberGhost(k, url);
+        window.dispatchEvent(new CustomEvent('reader:pdf-thumb', { detail: { page: k } }));
+      }
+    } finally {
+      miniEnCurso = false;
+      miniPedida = 0;
+    }
+  })();
 }
 
 async function destToPage(dest) {
