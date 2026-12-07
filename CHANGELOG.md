@@ -18,6 +18,20 @@ Los IDs (`E*`, `F*`, `T*`, `B*`) se conservan para trazar con el histórico de g
 - Tests: `workers/sync/test/sync.test.mjs` (licencia de otra app) y `tests/license.spec.ts`
   (key de Areté rechazada al activar y al validar).
 
+## 2026-12-07 — PDF en el móvil: la mitad de memoria de canvas
+
+- **Medido** (móvil 412×860, dpr 2,6, cuatro PDF reales): cada página llevaba un canvas de
+  10-11 MB (1450×2053) por el sobremuestreo 1,5×, y en scroll había 6-14 vivos: 63-73 MB.
+  Paginado, 3 (la visible y las dos guardadas para pasar página al instante).
+- **`pdf-reader.js` (`sobremuestreo()`):** en pantallas de dpr ≥ 2, el canvas base va a la
+  densidad de la pantalla a zoom 1 (ya es nítido) y sigue al zoom hasta 1,5× cuando se lee
+  ampliado; por encima, el parche de detalle de siempre. Con dpr < 2 sigue a 1,5×. «Ajustar
+  al texto» no cuenta como zoom: el recorte va dentro del ajuste.
+- **Después:** 28-32 MB en scroll (−55 %), y como hay menos píxeles que rasterizar, lo visible
+  queda listo al parar un 30 % antes (950 → 690, 750 → 505 y 665 → 460 ms de mediana).
+  Coste: al pellizcar desde zoom 1 se ve más blando hasta que llega el parche (220 ms).
+- **Test:** `tests/pdf.spec.ts` «PDF en pantalla densa».
+
 ## 2026-12-07 — PDF: miniatura de la página en la barra de progreso
 
 - **Burbuja de la barra** (`initProgressScrub` en `app.js`): al arrastrar o señalar, en un
