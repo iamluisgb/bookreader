@@ -3,6 +3,28 @@
 Registro histórico de lo entregado. Lo **pendiente** vive en [`BACKLOG.md`](BACKLOG.md).
 Los IDs (`E*`, `F*`, `T*`, `B*`) se conservan para trazar con el histórico de git.
 
+## 2026-12-07 — PDF del sync: se abre sin esperar a la descarga
+
+- **Antes**, abrir en el móvil un PDF subido desde otro dispositivo bajaba el fichero entero y
+  luego lo abría: con un origen lento, 23 s para 13 MB. Medido con rangos, la página 30 de PDFs
+  de 0,9-78 MB necesita 0,3-1,3 MB en 6-20 peticiones.
+- **Ahora** el lector abre leyendo por rangos (`PDFDataRangeTransport`, trozos de 64 KB, 3
+  reintentos) mientras la descarga de siempre sigue debajo; en cuanto el fichero está en local,
+  lee de él. EPUB sigue igual: epub.js necesita el zip entero.
+- **Google Drive** (`drive-provider.js`): `Range` sobre `alt=media`, el fichero va en claro.
+- **Sync de BookReader** (`bookreader-provider.js`, `sync-crypto.js`): el blob va cifrado en
+  bloques AES-GCM de 4 MB. GCM con IV de 96 bits es CTR con contador `IV‖(2+j)`, así que un
+  tramo se descifra con AES-CTR (misma clave HKDF) sin bajar el bloque entero. Eso no autentica:
+  la autenticación llega con la descarga completa (GCM + SHA-256 contra el bookId), y si falla
+  el lector se cierra con «No se pudo descargar el libro.» y no se guarda nada. El agente, los
+  subrayados pendientes y el recuento de palabras esperan a esa descarga verificada.
+- **Worker de sync**: `GET` de ficheros acepta `Range: bytes=a-b` (206/416, `Content-Range`
+  expuesto por CORS). **Worker libros**: reenvía `Range` a la fuente y devuelve su 206; la
+  biblioteca libre sigue bajando entero porque el bookId es el hash del fichero.
+- **Medido** (`tests/pdf-stream-sync.spec.ts`, PDF de 8 MB con la descarga entera frenada a 6 s):
+  abierto en ~0,9 s con 10-12 peticiones por rango, por los dos proveedores. Un byte manipulado
+  en el blob cifrado cierra el libro y no lo guarda.
+
 ## 2026-12-07 — Scroll de PDF: sin páginas en blanco en un tirón
 
 - **Medido antes** (Chromium, móvil simulado 412×860 a dpr 2,6, CPU ×4, dos PDF reales de 43 y

@@ -1590,6 +1590,15 @@ async function startDownload(id, { open = false } = {}) {
       if (!ok) return;
     }
   }
+  // Un PDF se abre YA, leyendo por rangos lo que pide la página (la primera de un libro de
+  // 78 MB son ~650 KB), mientras la descarga de siempre sigue debajo; antes había que esperar
+  // al fichero entero (23 s para 13 MB desde un origen lento). Si el proveedor no sabe leer
+  // por rangos, o es un EPUB (epub.js necesita el zip entero), la descarga y luego abrir.
+  if (open && !already) {
+    const src = await Blobs.streamingSource(id).catch(() => null);
+    const book = src && (await Store.getBook(id));
+    if (book) { onOpenBook(book, { stream: src }); return; }
+  }
   await Blobs.requestDownload(id);
   const fresh = await Store.getBook(id);
   if (open && fresh && Store.hasFile(fresh)) onOpenBook(fresh);

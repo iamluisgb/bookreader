@@ -11,6 +11,7 @@
 //   remove(path)                      -> void
 //   exists(path)                      -> { path, etag, size } | null
 //   readBinary(path, onProgress)      -> { blob, etag, size } | null
+//   openRange(path, size)             -> { size, read(a, b) } | null   (opcional)
 //   writeBinary(path, data, { mime, onProgress }) -> { etag, size }
 //   listRevisions(path)               -> { fileId, revisions: [{ id, modifiedTime, size }] } | null
 //   readRevision(fileId, revisionId)  -> string
@@ -114,6 +115,8 @@ export function write(path, content, opts) { return active().write(path, content
 export function remove(path) { return active().remove(path); }
 export function exists(path) { return active().exists(path); }
 export function readBinary(path, onProgress) { return active().readBinary(path, onProgress); }
+// Lector por rangos { size, read(a, b) } o null si el proveedor no sabe (abrir un PDF mientras baja).
+export function openRange(path, size) { const p = active(); return p.openRange ? p.openRange(path, size) : Promise.resolve(null); }
 export function writeBinary(path, data, opts) { return active().writeBinary(path, data, opts); }
 export function listRevisions(path) { return active().listRevisions(path); }
 export function readRevision(fileId, revisionId) { return active().readRevision(fileId, revisionId); }
