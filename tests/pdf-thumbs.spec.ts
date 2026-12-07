@@ -191,3 +191,43 @@ test.describe('al parar, primero los lienzos', () => {
     expect(r.lienzo.every((x: string) => x === '')).toBe(true);
   });
 });
+
+// De noche el lector invierte el canvas; la miniatura que hay debajo mientras no lo tiene se
+// invertía... no: se quedaba blanca, y un tirón de noche era un fogonazo de páginas blancas.
+test('de noche, la miniatura de una página sin pintar también va invertida (y la pintada una sola vez)', async ({ page }) => {
+  await abrir(page);
+  await page.evaluate(async () => {
+    const P: any = await import('/js/pdf-reader.js');
+    await P.setReadingMode('scroll');
+    P.setZoom(3);
+    await P.goTo(1);
+  });
+  await expect.poll(() => guardadas(page), { timeout: 30000 }).toBe(PAGES);
+  const f = (sel: string) =>
+    page.evaluate((sel) => {
+      const el = document.querySelector(sel);
+      return el ? getComputedStyle(el).filter : 'falta';
+    }, sel);
+  await page.waitForSelector('#pdf-container .pdf-page[data-rendered="1"] canvas', { state: 'attached' });
+  await page.evaluate(() => document.documentElement.setAttribute('data-pdf-paper', 'night'));
+  const pintadaScaler = await f('#pdf-container .pdf-page[data-rendered="1"] .pdf-scaler');
+  const pintadaCanvas = await f('#pdf-container .pdf-page[data-rendered="1"] canvas');
+  // Rasterizado frenado y salto al final: las de allí se ven con su miniatura, sin canvas.
+  await page.evaluate(async () => {
+    const P: any = await import('/js/pdf-reader.js');
+    const doc = P.getDocument();
+    const orig = doc.getPage.bind(doc);
+    doc.getPage = (n: number) => new Promise((r) => setTimeout(() => r(orig(n)), 3000));
+    const c = document.getElementById('pdf-container')!;
+    c.scrollTop = c.scrollHeight;
+  });
+  await page.waitForTimeout(400);
+  const r = {
+    sinScaler: await f('#pdf-container .pdf-page:not([data-rendered="1"]):not([data-lienzo="1"]) .pdf-scaler[style*="background-image"]'),
+    pintadaScaler,
+    pintadaCanvas,
+  };
+  expect(r.sinScaler).toContain('invert');
+  expect(r.pintadaScaler).toBe('none');
+  expect(r.pintadaCanvas).toContain('invert');
+});

@@ -1116,6 +1116,14 @@ body:not(.scroll-mode) .epub-container .epub-view {
 [data-pdf-paper="night"] .pdf-scaler canvas {
   filter: invert(1) hue-rotate(180deg) contrast(0.88);
 }
+/* La miniatura que se ve mientras la página no tiene canvas (fondo del .pdf-scaler) y la de la
+   burbuja de la barra de progreso: también de noche, o un tirón enseña páginas blancas. El
+   filtro va al scaler solo SIN canvas pintado: con él, el del canvas lo invertiría dos veces. */
+[data-pdf-paper="night"] .pdf-page:not([data-rendered="1"]):not([data-lienzo="1"]) .pdf-scaler,
+[data-pdf-paper="night"] .progress-bubble-thumb {
+  filter: invert(1) hue-rotate(180deg) contrast(0.88);
+}
+[data-pdf-paper="night"] .progress-bubble-thumb { border-color: transparent; }
 /* Con el papel ya en negro, `multiply` haría desaparecer los subrayados (color × negro =
    negro). En noche el blend se invierte a `screen`: el color ilumina el papel oscuro y la
    tinta, ahora blanca, sigue legible por encima. */

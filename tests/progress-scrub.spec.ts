@@ -167,3 +167,29 @@ test.describe('Índice con número de página', () => {
     expect(await page.locator('#progress-page').textContent()).toContain(announced!);
   });
 });
+
+// PDF: la burbuja enseña la miniatura de la página a la que se saltaría. Si el generador aún
+// no la ha hecho, se pide en el acto y llega mientras el dedo sigue ahí.
+test('PDF: la burbuja trae la miniatura de la página, también la que aún no existía', async ({ page }) => {
+  test.setTimeout(120000);
+  await openBook(page, PDF);
+  // Se apunta lejos de donde empieza el generador (la página actual y las de delante), y se
+  // anota si la miniatura llegó por el aviso de «pedida al vuelo».
+  await page.evaluate(() => {
+    (window as any).__pedidas = [];
+    window.addEventListener('reader:pdf-thumb', (e: any) => (window as any).__pedidas.push(e.detail.page));
+  });
+  const box = (await page.locator('#progress-container').boundingBox())!;
+  const y = box.y + box.height / 2;
+  await page.mouse.move(box.x + box.width * 0.02, y);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.83, y, { steps: 8 });
+  const img = page.locator('#progress-bubble img.progress-bubble-thumb');
+  await expect(img).toBeVisible({ timeout: 15000 });
+  const r = await img.evaluate((el: HTMLImageElement) => ({ src: el.src.slice(0, 23), w: el.naturalWidth, h: el.naturalHeight }));
+  expect(r.src).toBe('data:image/jpeg;base64,');
+  expect(r.w).toBe(160);
+  expect(r.h).toBeGreaterThan(100);
+  expect(await page.evaluate(() => (window as any).__pedidas.length)).toBeGreaterThan(0);
+  await page.mouse.up();
+});

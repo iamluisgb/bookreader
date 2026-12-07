@@ -2974,6 +2974,12 @@ button.ai-nb-chap:hover { color: var(--text); background: var(--fill-strong); }
   padding: var(--s-1) 0 0; margin-top: var(--s-1);
   border-top: 2px solid var(--mm-color, var(--accent));
 }
+/* Burbuja con la miniatura de la página (PDF): la página encima del número. */
+.progress-bubble .progress-bubble-thumb {
+  display: block; width: 96px; height: auto; align-self: center;
+  margin-bottom: var(--s-1); border-radius: var(--r-xs);
+  border: 1px solid var(--border); background: white;
+}
 .progress-bubble .progress-bubble-note { color: var(--text-soft); font-style: italic; white-space: nowrap; }
 
 /* ============ PALETA DE COMANDOS (ui/command-palette.js) ============
