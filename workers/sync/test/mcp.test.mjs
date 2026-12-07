@@ -113,8 +113,8 @@ test('empezar de cero borra los tokens de agentes (llevan la clave vieja)', asyn
 test('la licencia se revalida: caducada, se lee durante la gracia y después 403', async () => {
   const s = await seeded();
   const { token } = await (await createToken(s)).json();
-  const polar = { ...s.e, ALLOW_MOCK_LICENSES: '', POLAR_ORG_ID: 'org_1' };
-  const revoked = async () => new Response(JSON.stringify({ status: 'revoked' }), { status: 200 });
+  const polar = { ...s.e, ALLOW_MOCK_LICENSES: '', POLAR_ORG_ID: 'org_1', SYNC_BENEFIT_IDS: 'b' };
+  const revoked = async () => new Response(JSON.stringify({ status: 'revoked', benefit_id: 'b' }), { status: 200 });
   const day = 24 * 60 * 60 * 1000;
   const later = Date.now() + 2 * day;
   const ok = await authenticateAgent(polar, token, later, revoked);

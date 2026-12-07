@@ -3,6 +3,21 @@
 Registro histórico de lo entregado. Lo **pendiente** vive en [`BACKLOG.md`](BACKLOG.md).
 Los IDs (`E*`, `F*`, `T*`, `B*`) se conservan para trazar con el histórico de git.
 
+## 2026-12-07 — Cada app de Raiatech con su licencia
+
+- **Decisión de Luis**: BookReader Plus y Areté Plus son licencias independientes. Como las dos
+  venderán desde la misma organización de Polar, una key de una app no puede abrir la otra.
+- **Worker de sync** (`checkLicense`): exige `SYNC_BENEFIT_IDS`. Con `POLAR_ORG_ID` pero sin la
+  lista, ninguna key de Polar entra (503 `not_configured`); antes, con la lista vacía, valía
+  cualquier key de la organización. Las `TEST_LICENSES` siguen igual.
+- **App** (`license.js`): `CONFIG.benefitId` nuevo. Al activar y al validar se compara con el
+  `benefit_id` que devuelve Polar; una key de otra app no activa Plus («Esta licencia es de otra
+  app de Raiatech…») y, si cambia al validar, se marca revocada sin borrar nada.
+- Hoy no cambia nada en producción (sin Polar): al lanzar, rellenar `organizationId` y `benefitId`
+  en `license.js` y `POLAR_ORG_ID`/`SYNC_BENEFIT_IDS` en `workers/sync/wrangler.jsonc`.
+- Tests: `workers/sync/test/sync.test.mjs` (licencia de otra app) y `tests/license.spec.ts`
+  (key de Areté rechazada al activar y al validar).
+
 ## 2026-12-07 — PDF del sync: se abre sin esperar a la descarga
 
 - **Antes**, abrir en el móvil un PDF subido desde otro dispositivo bajaba el fichero entero y

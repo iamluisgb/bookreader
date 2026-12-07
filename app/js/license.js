@@ -22,12 +22,15 @@
 // mismo contrato (mismos errores, mismos estados). Keys especiales para probar la UI:
 //   BKRD-…-REVOKED → se comporta como key revocada (reembolso)
 //   BKRD-…-LIMIT   → activate devuelve "límite de activaciones alcanzado"
-// Pasar a producción = rellenar organizationId/checkoutUrl/portalUrl. Nada más.
+// Pasar a producción = rellenar organizationId/benefitId/checkoutUrl/portalUrl. Nada más.
 import { t } from './i18n.js';
 import * as Storage from './storage.js';
 
 export const CONFIG = {
   organizationId: '',      // org id de Polar (público). Vacío = modo simulado.
+  // El benefit de BookReader Plus. Cada app de Raiatech tiene su licencia y comparten
+  // organización: sin esta comprobación, una key de Areté Plus activaría Plus aquí.
+  benefitId: '',
   sandbox: false,          // true → sandbox-api.polar.sh (pruebas con la API real)
   checkoutUrl: '',         // Checkout Link del dashboard (discount pre-aplicado)
   portalUrl: 'https://polar.sh',   // portal de cliente (recuperar key, desactivar dispositivos)
@@ -112,6 +115,9 @@ async function classify4xx(res) {
   return licError('invalid', t('La licencia no es válida o fue revocada.'));
 }
 
+// ¿La key es de BookReader Plus? Sin benefitId configurado no se puede saber: no.
+const isOwnBenefit = (id) => !!CONFIG.benefitId && id === CONFIG.benefitId;
+
 // ---- Activate / Validate -------------------------------------------------------
 
 export async function activate(rawKey) {
@@ -136,6 +142,9 @@ export async function activate(rawKey) {
   }
   if (res.ok) {
     const data = await res.json();
+    if (!isOwnBenefit(data.license_key?.benefit_id)) {
+      throw licError('invalid', t('Esta licencia es de otra app de Raiatech, no de BookReader Plus.'));
+    }
     setState({ key, activationId: data.id, validatedAt: Date.now(), revoked: false });
     return;
   }
@@ -171,7 +180,8 @@ export async function validateOnStartup() {
     return;   // sin red: la última validación buena vale (hasta 30 días)
   }
   if (res.ok) {
-    setState({ ...s, validatedAt: Date.now() });
+    const data = await res.json().catch(() => ({}));
+    setState(isOwnBenefit(data.benefit_id) ? { ...s, validatedAt: Date.now() } : { ...s, revoked: true });
   } else if (res.status >= 400 && res.status < 500) setState({ ...s, revoked: true });
   // 5xx: transitorio del servidor, tratar como sin red.
 }

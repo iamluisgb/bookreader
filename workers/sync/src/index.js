@@ -137,7 +137,11 @@ export async function checkLicense(env, key, fetchImpl = fetch) {
     if (/-NOSUB$/i.test(key)) return 'not_subscribed';
     return 'granted';
   }
-  if (!env.POLAR_ORG_ID) {
+  // Cada app de Raiatech tiene su licencia (Areté Plus va aparte, en la misma organización de
+  // Polar): sin la lista de benefits de BookReader no se sabe de qué app es una key, así que con
+  // Polar a medio configurar no se acepta ninguna.
+  const benefits = String(env.SYNC_BENEFIT_IDS || '').split(',').map((s) => s.trim()).filter(Boolean);
+  if (!env.POLAR_ORG_ID || !benefits.length) {
     const e = new Error('not_configured');
     e.status = 503;
     throw e;
@@ -155,8 +159,7 @@ export async function checkLicense(env, key, fetchImpl = fetch) {
     throw e;
   }
   const lk = await res.json();
-  const benefits = String(env.SYNC_BENEFIT_IDS || '').split(',').map((s) => s.trim()).filter(Boolean);
-  if (benefits.length && !benefits.includes(lk.benefit_id)) return 'not_subscribed';
+  if (!benefits.includes(lk.benefit_id)) return 'not_subscribed';
   if (lk.status !== 'granted') return 'lapsed';
   if (lk.expires_at && Date.parse(lk.expires_at) < Date.now()) return 'lapsed';
   return 'granted';
