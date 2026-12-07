@@ -858,6 +858,7 @@ const EN = {
 
   // license.js
   'Esta licencia ya está activa en el máximo de dispositivos.': 'This license is already active on the maximum number of devices.',
+  'Esta licencia es de otra app de Raiatech, no de BookReader Plus.': 'This license belongs to another Raiatech app, not BookReader Plus.',
   'La licencia no es válida o fue revocada.': 'The license is not valid or was revoked.',
   'Introduce tu clave de licencia.': 'Enter your license key.',
   'Sin conexión. Inténtalo cuando tengas red.': 'No connection. Try again when you are online.',

@@ -80,6 +80,9 @@ test('token: se valida contra Polar en el servidor (estado, benefit y caducidad)
   await assert.rejects(checkLicense(e, 'K', polar({}, 500)), /polar_500/);
   // Las keys de prueba NO valen en producción (sin ALLOW_MOCK_LICENSES).
   assert.equal(await checkLicense(e, 'BKRD-TEST-0001', polar({}, 404)), 'invalid');
+  // Cada app con su licencia: con Polar pero sin el benefit de BookReader, ninguna key entra
+  // (una de Areté Plus, de la misma organización, no puede colarse).
+  await assert.rejects(checkLicense({ POLAR_ORG_ID: 'org_1' }, 'K', polar({ status: 'granted', benefit_id: 'ben_arete' })), /not_configured/);
 });
 
 test('sin token, o con uno inventado o caducado: 401', async () => {
@@ -385,7 +388,7 @@ test('POR PARTES: sin ficheros en el plan o en solo lectura, no se empieza', asy
 // ---- Suscripción caducada --------------------------------------------------------------
 
 test('CADUCA LA SUSCRIPCIÓN: solo lectura durante GRACE_DAYS, después 403 y la purga lo borra', async () => {
-  const e = env({ ALLOW_MOCK_LICENSES: '', POLAR_ORG_ID: 'org_1' });
+  const e = env({ ALLOW_MOCK_LICENSES: '', POLAR_ORG_ID: 'org_1', SYNC_BENEFIT_IDS: 'b' });
   let estado = 'granted';
   globalThis.fetch = async () => new Response(JSON.stringify({ status: estado, benefit_id: 'b' }));
   const { token } = await login(e, 'KEY-REAL');

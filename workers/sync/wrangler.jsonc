@@ -15,8 +15,9 @@
   "vars": {
     // Mismos orígenes que `share` y el gateway (igualdad exacta de string).
     "ALLOWED_ORIGINS": "http://localhost:8000,http://localhost:8888,https://bookreader.raiatech.com,https://bookreader-2h5.pages.dev",
-    // Licencias: org de Polar (público) y, si hay varios productos, los benefits que dan sync
-    // (separados por comas). Vacíos = el Worker no emite tokens (503 not_configured).
+    // Licencias: org de Polar (público) y el benefit de BookReader Plus (obligatorio). Cada app de
+    // Raiatech tiene SU licencia (decisión de Luis, 7-dic-2026): nunca poner aquí el de Areté.
+    // Cualquiera de los dos vacío = solo TEST_LICENSES (503 not_configured para el resto).
     "POLAR_ORG_ID": "",
     "SYNC_BENEFIT_IDS": "",
     // ── ADR-056, la decisión A/B ──────────────────────────────────────────────────────────

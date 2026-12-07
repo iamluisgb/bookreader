@@ -55,10 +55,11 @@ test('real API path: activate posts key+org+label and stores the activation id',
   const r = await page.evaluate(async () => {
     const L = await import('/js/license.js');
     L.CONFIG.organizationId = 'org-123';   // sale del modo simulado
+    L.CONFIG.benefitId = 'ben-br';
     let captured: any = null;
     window.fetch = async (url: any, init: any) => {
       captured = { url: String(url), body: JSON.parse(init.body) };
-      return new Response(JSON.stringify({ id: 'act-789' }), { status: 200 });
+      return new Response(JSON.stringify({ id: 'act-789', license_key: { benefit_id: 'ben-br' } }), { status: 200 });
     };
     await L.activate('  BKRD-REAL-0001  ');
     const s = L.getState();
@@ -109,8 +110,11 @@ test('validateOnStartup: network failure keeps Plus, 4xx drops it without losing
   const r = await page.evaluate(async () => {
     const L = await import('/js/license.js');
     L.CONFIG.organizationId = 'org-123';
-    window.fetch = async () => new Response(JSON.stringify({ id: 'act-1' }), { status: 200 });
+    L.CONFIG.benefitId = 'ben-br';
+    window.fetch = async () => new Response(JSON.stringify({ id: 'act-1', benefit_id: 'ben-br', license_key: { benefit_id: 'ben-br' } }), { status: 200 });
     await L.activate('BKRD-REAL-0003');
+    await L.validateOnStartup();   // validación buena: sigue siendo Plus
+    const afterGood = L.isPlus();
 
     // Sin red: el estado no cambia (la ventana offline decide).
     window.fetch = async () => { throw new TypeError('offline'); };
@@ -123,13 +127,39 @@ test('validateOnStartup: network failure keeps Plus, 4xx drops it without losing
     window.fetch = async () => new Response(JSON.stringify({ detail: 'not found' }), { status: 404 });
     await L.validateOnStartup();
     const s = L.getState();
-    return { afterOffline, afterRevoke: L.isPlus(), revoked: s.revoked, keyKept: s.key, evt };
+    return { afterGood, afterOffline, afterRevoke: L.isPlus(), revoked: s.revoked, keyKept: s.key, evt };
   });
+  expect(r.afterGood).toBe(true);
   expect(r.afterOffline).toBe(true);
   expect(r.afterRevoke).toBe(false);
   expect(r.revoked).toBe(true);
   expect(r.keyKept).toBe('BKRD-REAL-0003');
   expect(r.evt).toEqual({ plus: false });
+});
+
+test('each Raiatech app has its own license: an Areté Plus key does not unlock BookReader', async ({ page }) => {
+  const r = await page.evaluate(async () => {
+    const L = await import('/js/license.js');
+    L.CONFIG.organizationId = 'org-123';
+    L.CONFIG.benefitId = 'ben-br';
+    const reply = (benefit: string) => async () =>
+      new Response(JSON.stringify({ id: 'act-x', benefit_id: benefit, license_key: { benefit_id: benefit } }), { status: 200 });
+    window.fetch = reply('ben-arete');
+    let otherApp = '';
+    try { await L.activate('POLAR-ARETE-KEY'); } catch (e: any) { otherApp = e.code; }
+    const plusAfterOther = L.isPlus();
+    window.fetch = reply('ben-br');
+    await L.activate('POLAR-BR-KEY');
+    const plusOwn = L.isPlus();
+    // Si al validar la key resulta ser de otra app (benefit cambiado), deja de ser Plus.
+    window.fetch = reply('ben-arete');
+    await L.validateOnStartup();
+    return { otherApp, plusAfterOther, plusOwn, afterValidateOther: L.isPlus() };
+  });
+  expect(r.otherApp).toBe('invalid');
+  expect(r.plusAfterOther).toBe(false);
+  expect(r.plusOwn).toBe(true);
+  expect(r.afterValidateOther).toBe(false);
 });
 
 test('backup round-trip restores the license without a new activation', async ({ page }) => {
