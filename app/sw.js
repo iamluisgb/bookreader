@@ -1,4 +1,4 @@
-const CACHE_NAME = 'bookreader-v291';
+const CACHE_NAME = 'bookreader-v292';
 // Ficheros compartidos con la app (share target) a la espera de que la app los recoja.
 const INBOX = 'bookreader-inbox';
 const ASSETS = [
@@ -100,6 +100,7 @@ const ASSETS = [
   './js/touch-select.js',
   './js/image-zoom.js',
   './js/pdf-reader.js',
+  './js/pdf-thumbs.js',
   './js/pdf-anchor.js',
   './js/epub-anchor.js',
   './js/ai/llm.js',
