@@ -134,3 +134,32 @@ test('el catálogo empaquetado trae los ids de las dos fuentes nuevas', () => {
     assert.ok(['epub', 'pdf'].includes(e.format), `formato inesperado: ${e.format}`);
   }
 });
+
+test('RANGO: reenvía bytes=a-b y devuelve el 206 de la fuente', async () => {
+  const vistos = [];
+  globalThis.fetch = async (url, init) => {
+    vistos.push(init.headers.Range);
+    if (url.hostname === 'github.com') return new Response(null, { status: 302, headers: { Location: 'https://release-assets.githubusercontent.com/x' } });
+    return new Response(EPUB.slice(0, 4), { status: 206, headers: { 'Content-Range': `bytes 0-3/${EPUB.length}` } });
+  };
+  const r = await pedir('/libro/progit-en', { headers: { Origin: 'https://bookreader.raiatech.com', Range: 'bytes=0-3' } });
+  assert.equal(r.status, 206);
+  assert.equal(r.headers.get('Content-Range'), `bytes 0-3/${EPUB.length}`);
+  assert.equal(r.headers.get('Accept-Ranges'), 'bytes');
+  assert.match(r.headers.get('Access-Control-Expose-Headers'), /Content-Range/);
+  assert.deepEqual(vistos, ['bytes=0-3', 'bytes=0-3']);
+  assert.deepEqual(new Uint8Array(await r.arrayBuffer()), EPUB.slice(0, 4));
+});
+
+test('RANGO: lo que no es bytes=a-b no se reenvía, y una fuente que lo ignora da 200', async () => {
+  let visto = 'sin llamar';
+  globalThis.fetch = async (url, init) => { visto = init.headers.Range; return new Response(EPUB); };
+  const r = await pedir('/pg/' + [...PG_IDS][0], { headers: { Origin: 'https://bookreader.raiatech.com', Range: 'bytes=0-1, 5-6' } });
+  assert.equal(r.status, 200);
+  assert.equal(visto, undefined);
+});
+
+test('RANGO: el preflight deja mandar Range', async () => {
+  const r = await pedir('/libro/progit-en', { method: 'OPTIONS' });
+  assert.equal(r.headers.get('Access-Control-Allow-Headers'), 'Range');
+});
