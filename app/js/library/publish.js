@@ -25,6 +25,7 @@ import * as Storage from '../storage.js';
 import { withoutSubtitle } from './book-meta.js';
 import { t } from '../i18n.js';
 import { escapeHtml } from '../ui/escape.js';
+import { icon } from '../ui/icons.js';
 import { alertBox, confirmBox } from '../ui/dialog.js';
 import { loadJsZip, loadPdfJs } from '../vendor-loader.js';
 
@@ -451,7 +452,7 @@ function sectionHtml(st) {
             <option value="oreilly" ${b.style === 'oreilly' ? 'selected' : ''}>${escapeHtml(t('Lomo: O’Reilly'))}</option>
           </select>
           <span class="pub-move">
-            <button type="button" class="dlg-btn${b.note || b.link ? ' has-note' : ''}" data-k="note" aria-expanded="${notesOpen.has(b.id)}" aria-label="${escapeHtml(t('Nota y enlace de {title}', { title: r.title || '' }))}" title="${escapeHtml(t('Nota y enlace'))}">✎</button>
+            <button type="button" class="dlg-btn${b.note || b.link ? ' has-note' : ''}" data-k="note" aria-expanded="${notesOpen.has(b.id)}" aria-label="${escapeHtml(t('Nota y enlace de {title}', { title: r.title || '' }))}" title="${escapeHtml(t('Nota y enlace'))}">${icon('pencil', { size: 'sm' })}</button>
             <button type="button" class="dlg-btn" data-k="up" ${j === 0 ? 'disabled' : ''} aria-label="${escapeHtml(t('Subir'))}">↑</button>
             <button type="button" class="dlg-btn" data-k="down" ${j === s.books.length - 1 ? 'disabled' : ''} aria-label="${escapeHtml(t('Bajar'))}">↓</button>
           </span>

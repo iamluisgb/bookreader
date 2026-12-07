@@ -660,7 +660,7 @@ button.lib-rail-twisty:hover { background: var(--surface-2); color: var(--text);
 /* Seguir leyendo / Empieza por: la tarjeta «Continuar leyendo» de la portada, en pequeño. */
 .lib-shelf-next {
   display: flex; align-items: center; gap: var(--s-3); width: min(100%, 440px);
-  padding: 10px 12px 10px 10px; border: none; border-radius: var(--r-lg, 14px); cursor: pointer;
+  padding: 10px 12px 10px 10px; border: none; border-radius: var(--r-lg); cursor: pointer;
   background: var(--fill); color: var(--text); font: inherit; text-align: left;
   transition: background var(--transition-fast);
 }
@@ -1218,7 +1218,7 @@ button.lib-rail-twisty:hover { background: var(--surface-2); color: var(--text);
 .pub-row + .pub-row { border-top: 1px solid var(--border-soft); }
 .pub-row.is-off .pub-cover, .pub-row.is-off .pub-meta { opacity: .45; }
 .pub-row input { accent-color: var(--accent); }
-.pub-cover { width: 34px; height: 48px; border-radius: 3px; background: var(--fill) center / cover no-repeat; box-shadow: inset 0 0 0 1px var(--border-soft); }
+.pub-cover { width: 34px; height: 48px; border-radius: var(--r-xs); background: var(--fill) center / cover no-repeat; box-shadow: inset 0 0 0 1px var(--border-soft); }
 .pub-meta { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .pub-meta b { font-size: var(--fs-md); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pub-meta small { font-size: var(--fs-xs); color: var(--text-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -1227,7 +1227,7 @@ button.lib-rail-twisty:hover { background: var(--surface-2); color: var(--text);
 .pub-move { display: inline-flex; gap: 2px; }
 .pub-move .dlg-btn { min-width: 30px; padding: 4px 6px; }
 .pub-card .dlg-actions { flex-wrap: wrap; }
-@media (max-width: 560px) {
+@media (max-width: 600px) {
   .pub-row { grid-template-columns: auto 34px 1fr auto; }
   .pub-row .pub-style { grid-column: 3 / 5; grid-row: 2; justify-self: start; }
 }
@@ -1279,6 +1279,7 @@ button.lib-rail-twisty:hover { background: var(--surface-2); color: var(--text);
    (--pick-h, que publica la rejilla de color) para ver el resultado antes de guardar. */
 .dlg-choice .lib-rail-thumb { width: 30px; height: 30px; }
 .dlg-choice .mark-swatch {
+  --sw-h: 0;   /* el JS lo pone en style="--sw-h:…" */
   width: 22px; height: 22px; border-radius: 50%;
   background: hsl(var(--sw-h) 62% 50%);
 }
@@ -1899,8 +1900,8 @@ body.reading.chrome-quiet:not(.fs):not(.ai-open) .agent-rail:not(:hover, :focus-
   /* La tira de estanterías se desliza: un fundido al final lo dice (antes cortaba «Aju…»
      sin ninguna pista de que había más). */
   .lib-rail {
-    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent);
-    mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent);
+    -webkit-mask-image: linear-gradient(to right, black calc(100% - 36px), transparent);
+    mask-image: linear-gradient(to right, black calc(100% - 36px), transparent);
     padding-right: 36px; scroll-padding-right: 36px;
   }
   .lib-rail-row, .lib-rail-settings { background: var(--fill); }
