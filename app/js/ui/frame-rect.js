@@ -17,7 +17,11 @@
 export function frameTransform(iframe) {
   const f = iframe || document.querySelector('#epub-container iframe');
   if (!f) return { x: 0, y: 0, sx: 1, sy: 1 };
-  const r = f.getBoundingClientRect();
+  // El método NATIVO, no el del elemento: epub-reader.js (medirSinEscala) sustituye el
+  // getBoundingClientRect del iframe por uno que DESHACE la escala, para que epub.js no se
+  // equivoque de página. Aquí se quiere justo lo contrario —dónde se ve en pantalla—, y con
+  // el sustituto el factor salía 1 y la capa de selección volvía a descuadrarse.
+  const r = Element.prototype.getBoundingClientRect.call(f);
   const w = f.clientWidth || r.width || 1;
   const h = f.clientHeight || r.height || 1;
   return { x: r.left, y: r.top, sx: r.width / w || 1, sy: r.height / h || 1 };

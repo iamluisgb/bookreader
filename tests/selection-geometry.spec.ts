@@ -43,7 +43,8 @@ async function abrirConBarras(page: Page) {
 async function escala(page: Page) {
   return page.evaluate(() => {
     const f = document.querySelector('#epub-container iframe') as HTMLIFrameElement;
-    const r = f.getBoundingClientRect();
+    // Nativo: el del iframe lo sustituye epub-reader.js (medirSinEscala) y deshace la escala.
+    const r = Element.prototype.getBoundingClientRect.call(f);
     return { x: r.left, y: r.top, sx: r.width / f.clientWidth, sy: r.height / f.clientHeight };
   });
 }
