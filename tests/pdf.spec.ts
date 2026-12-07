@@ -326,6 +326,28 @@ test.describe('PDF HiDPI', () => {
   });
 });
 
+// Pantalla densa: a zoom 1 el canvas va a la densidad de la pantalla, no a 1,5× más (medido en
+// un móvil dpr 2,6: la mitad de memoria y un 30 % antes nítido al parar). Ampliado, el base
+// sigue al zoom hasta 1,5×.
+test.describe('PDF en pantalla densa', () => {
+  test.use({ deviceScaleFactor: 2.6, viewport: { width: 412, height: 860 } });
+  test('a zoom 1 el canvas va a la densidad de la pantalla; ampliado, al zoom', async ({ page }) => {
+    await openPdf(page);
+    const ratio = () =>
+      page.evaluate(() => {
+        const c = document.querySelector('#pdf-container .pdf-page[data-rendered="1"] canvas') as HTMLCanvasElement;
+        return c.width / parseFloat(c.style.width);
+      });
+    expect(await ratio()).toBeCloseTo(2.6, 1);
+    await page.evaluate(async () => {
+      const P: any = await import('/js/pdf-reader.js');
+      P.setZoom(1.4);
+      await P.goTo(P.getTotalPages()); // lejos: no estaba pintada de antemano
+    });
+    await expect.poll(ratio, { timeout: 10000 }).toBeCloseTo(2.6 * 1.4, 1);
+  });
+});
+
 // Zoom/ajuste (móvil): la página debe caber a lo ancho (antes se pintaba a scale
 // fijo 1.5 y se salía de pantalla) y el pinch/zoom debe agrandarla para ver detalle.
 test.describe('PDF fit-to-width + zoom', () => {

@@ -106,6 +106,16 @@ function spreadPair(n) {
   return [left, left + 1 <= totalPages ? left + 1 : null];
 }
 const OVERSAMPLE = 1.5;         // el canvas base se pinta 1.5× → preview nítido sin re-render
+// En pantallas densas (dpr ≥ 2) el canvas a la densidad de la pantalla ya es nítido a zoom 1,
+// y el 1,5× solo servía para que un pellizco se viera bien antes de que llegue el parche de
+// detalle. Medido en un móvil dpr 2,6 con cuatro PDF reales: a 1× la memoria de canvas en
+// scroll baja de 63-73 MB a 28-32 MB, y lo visible queda listo al parar un 30 % antes
+// (950 → 690 ms, 750 → 505 ms, 665 → 460 ms). Leyendo ampliado, el base sigue al zoom hasta
+// 1,5×, como antes; más allá, el parche de detalle de siempre.
+function sobremuestreo() {
+  if ((window.devicePixelRatio || 1) < 2) return OVERSAMPLE;
+  return Math.min(OVERSAMPLE, Math.max(1, zoom));
+}
 const MAX_BACKING_PX = 3000;    // tope del lado mayor del canvas base (memoria)
 const ZOOM_MIN = 1, ZOOM_MAX = 6;
 
@@ -1603,10 +1613,10 @@ async function renderInto(wrapper, num, { anunciar = true, soloLienzo = false } 
   const base = page.getViewport({ scale: 1 });
   const fit = fitScale(base.width);
   const viewport = page.getViewport({ scale: fit });          // tamaño FIT (a zoom 1)
-  // El canvas se pinta OVERSAMPLEADO (fit·OVERSAMPLE·dpr), con tope del lado mayor, para
+  // El canvas se pinta OVERSAMPLEADO (fit·sobremuestreo()·dpr), con tope del lado mayor, para
   // que al ampliar por CSS siga nítido sin re-render. Se MUESTRA a tamaño fit.
   const dpr = window.devicePixelRatio || 1;
-  let renderScale = fit * OVERSAMPLE * dpr;
+  let renderScale = fit * sobremuestreo() * dpr;
   const longest = Math.max(base.width, base.height) * renderScale;
   if (longest > MAX_BACKING_PX) renderScale *= MAX_BACKING_PX / longest;
   const renderViewport = page.getViewport({ scale: renderScale });
