@@ -52,8 +52,16 @@ test('el modo de lectura se recuerda por libro', async ({ page }) => {
   await page.click('.reading-mode-btn[data-mode="spread"]');
   await page.waitForTimeout(400);
 
+  // Tras recargar, la ruta (#book=…) reabre el libro, pero el modo es POR LIBRO: hasta que
+  // el libro termina de cargar, getReadingMode() da el de por defecto. Antes se miraba a los
+  // 1,5 s fijos y en una máquina cargada el libro aún no estaba (falso rojo): se espera a él.
   await page.reload();
   await page.waitForTimeout(1500);
+  if (!(await page.evaluate(() => document.body.classList.contains('reading')))) {
+    await page.locator('.lib-card').first().click();
+  }
+  await page.waitForSelector('#epub-container iframe', { timeout: 20000 });
+  await page.waitForTimeout(800);
   const mode = await page.evaluate(async () => {
     const R: any = await import('/js/epub-reader.js');
     return R.getReadingMode();

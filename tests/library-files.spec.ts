@@ -361,7 +361,7 @@ test.describe('Quitar la descarga de un solo dispositivo', () => {
 
   // La papeleta es la puerta por la que se entra a hacer hueco, así que el
   // diálogo de eliminar pregunta el ALCANCE cuando el archivo se puede recuperar.
-  test('«Eliminar» ofrece el alcance: por defecto solo este dispositivo', async ({ browser }) => {
+  test('«Eliminar» ofrece las dos salidas y «solo este dispositivo» deja el libro en los demás', async ({ browser }) => {
     const drive = createDriveState();
     const pc = await browser.newContext();
     const movil = await browser.newContext();
@@ -379,8 +379,10 @@ test.describe('Quitar la descarga de un solo dispositivo', () => {
       await pcPage.reload();
       await pcPage.locator('.lib-card .lib-kebab').first().click({ force: true });
       await pcPage.locator('.lib-menu').getByText('Eliminar').click();
-      await expect(pcPage.locator('.dlg-card select[data-field="scope"]')).toHaveValue('device');
-      await pcPage.locator('.dlg-ok').click();   // Continuar
+      // Dos botones directos (choiceBox): cada salida es un clic, sin desplegable.
+      await expect(pcPage.locator('.dlg-option[data-choice-value="device"]')).toBeVisible();
+      await expect(pcPage.locator('.dlg-option[data-choice-value="all"]')).toBeVisible();
+      await pcPage.locator('.dlg-option[data-choice-value="device"]').click();
       await pcPage.locator('.dlg-ok').click();   // Quitar
 
       // En el PC queda la ficha fantasma; en el móvil, el libro intacto.
@@ -413,9 +415,8 @@ test.describe('Quitar la descarga de un solo dispositivo', () => {
       await pcPage.reload();
       await pcPage.locator('.lib-card .lib-kebab').first().click({ force: true });
       await pcPage.locator('.lib-menu').getByText('Eliminar').click();
-      await pcPage.locator('.dlg-card select[data-field="scope"]').selectOption('all');
-      await pcPage.locator('.dlg-ok').click();   // Continuar
-      await pcPage.locator('.dlg-ok').click();   // Eliminar (destructivo)
+      await pcPage.locator('.dlg-option[data-choice-value="all"]').click();
+      await pcPage.locator('.dlg-ok').click();   // Eliminar (destructivo: sigue pidiendo confirmación)
 
       await expect.poll(async () => (await libraryOf(pcPage)).length, { timeout: 15000 }).toBe(0);
       await sync(pcPage);
