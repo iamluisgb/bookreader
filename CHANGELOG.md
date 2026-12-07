@@ -18,6 +18,23 @@ Los IDs (`E*`, `F*`, `T*`, `B*`) se conservan para trazar con el histórico de g
 - Tests: `workers/sync/test/sync.test.mjs` (licencia de otra app) y `tests/license.spec.ts`
   (key de Areté rechazada al activar y al validar).
 
+## 2026-12-07 — PDF: nítido antes al parar el scroll
+
+- **Medido** (móvil 412×860, dpr 2,6, CPU ×4, tres PDF reales, 8 paradas por libro): el canvas
+  de una página cuesta 45-75 ms, pero detrás iban la capa de texto (55-100 ms) y enlaces y
+  subrayados (~70 ms), y la segunda página visible esperaba todo eso de la primera.
+- **`pdf-reader.js`**: al parar, primero el canvas de TODAS las páginas a la vista (fase
+  «lienzo», `dataset.lienzo`) y después sus capas (`ponerCapas`). `reader:pdf-page-rendered`
+  y `dataset.rendered` siguen llegando con la capa de texto puesta.
+- **Descartado con medida:** un borrador a 1× antes del bueno. Lo caro es la lista de
+  operadores de pdf.js, igual a cualquier escala: el borrador costaba 50-60 ms contra 63-75 del
+  bueno, y en PDF con imágenes más que el bueno.
+- **Después**, mediana hasta ver nítidas las visibles: 1.090 → 805 ms y 700 → 545 ms en los dos
+  PDF pesados; igual (~515 ms) en el ligero, donde el texto seleccionable llega ~160 ms más tarde.
+- **Tests:** `tests/pdf-thumbs.spec.ts` (los lienzos visibles antes que la primera capa de
+  texto). `pdf-deeplink-scroll` y `pdf-text-anchor` esperan a que la ficha del libro esté
+  guardada: la leían en cuanto veían el canvas y, con el canvas antes, la carrera salía más.
+
 ## 2026-12-07 — PDF del sync: se abre sin esperar a la descarga
 
 - **Antes**, abrir en el móvil un PDF subido desde otro dispositivo bajaba el fichero entero y

@@ -15,11 +15,13 @@ async function openPdf(page: any) {
   await page.click('.lib-empty .lib-upload');
   await (await fc).setFiles(PDF);
   await page.waitForSelector('#pdf-container .pdf-page canvas', { timeout: 20000 });
-  const bookId = await page.evaluate(async () => {
+  // La ficha se guarda después de pintar (lleva la portada): se espera a que esté.
+  let bookId = '';
+  await expect.poll(async () => (bookId = await page.evaluate(async () => {
     const Store: any = await import('/js/library/store.js');
     const books = await Store.getAllBooks();
-    return books[0].id;
-  });
+    return books[0]?.id || '';
+  })), { timeout: 20000 }).not.toBe('');
   return bookId;
 }
 

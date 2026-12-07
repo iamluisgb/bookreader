@@ -36,6 +36,10 @@ test('P61: al abrir el PDF se colocan los subrayados de texto; lo que no casa qu
     return Object.keys(localStorage).find(k => k.startsWith('bookreader_highlights_'));
   });
   expect(key, 'el libro abierto tiene su clave de subrayados').toBeTruthy();
+  // La ficha del libro se guarda después de pintar (lleva la portada): sin ella, al recargar
+  // no hay libro que reabrir.
+  await expect.poll(() => page.evaluate(async () => (await (await import('/js/library/store.js')).getAllBooks()).length),
+    { timeout: 20000 }).toBe(1);
 
   // Recargar y volver a abrir el mismo fichero (mismo hash → mismo libro): la apertura coloca.
   await reopen(page);
