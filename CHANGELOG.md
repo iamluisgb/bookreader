@@ -3,6 +3,25 @@
 Registro histórico de lo entregado. Lo **pendiente** vive en [`BACKLOG.md`](BACKLOG.md).
 Los IDs (`E*`, `F*`, `T*`, `B*`) se conservan para trazar con el histórico de git.
 
+## 2026-12-08 — pdf.js 3.11 → 5.7
+
+- **`app/vendor/pdfjs-5.7.284/`** (build «legacy»: la moderna exige navegadores de 2023 en
+  adelante): `pdf.min.mjs`, el worker y los wasm de JPEG 2000, JBIG2 e ICC. Fuera la 3.11.174
+  (de 2023, sin mantenimiento). El SW la borra de la caché permanente (`VENDOR_JUBILADO`).
+- **`vendor-loader.js`**: desde la 4, pdf.js solo se publica como módulo ES; se carga con
+  `import()` y se deja en `window.pdfjsLib`. `pdfDocOptions()` da el `wasmUrl` a todos los
+  `getDocument` (lector, troceado, portada al publicar); sin él pdf.js cae a decodificadores JS.
+- **Capa de texto**: `renderTextLayer` ya no existe; ahora `new TextLayer().render()`. Su CSS
+  (tamaño de letra y escala por variables) va copiado en `main.css`, con `z-index: 0` en la
+  capa: sin él, los trozos de texto tapaban los enlaces del PDF.
+- **Medido**: abrir hasta la primera página nítida (móvil dpr 2,6, CPU ×4, tres PDF, 3 rondas)
+  queda igual que con la 3.11, dentro del ruido (0,4-1 s las dos). No es una mejora de
+  velocidad: es ponerse al día. La CVE-2024-4367 de la 3.11 no era explotable aquí: la CSP sin
+  `unsafe-eval` ya impedía el `eval` de fuentes.
+- **Soporte**: el worker es de módulo (Safari 15+). WebKit pasa lo mismo que con la 3.11 (sus 7
+  fallos son del arnés: `page.pdf()` solo existe en Chromium y su IndexedDB no guarda blobs).
+- **Tests:** `pdf-worker-first-use.spec.ts` comprueba la versión y que los wasm se sirven.
+
 ## 2026-12-07 — Cada app de Raiatech con su licencia
 
 - **Decisión de Luis**: BookReader Plus y Areté Plus son licencias independientes. Como las dos

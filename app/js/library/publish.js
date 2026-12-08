@@ -27,7 +27,7 @@ import { t } from '../i18n.js';
 import { escapeHtml } from '../ui/escape.js';
 import { icon } from '../ui/icons.js';
 import { alertBox, confirmBox } from '../ui/dialog.js';
-import { loadJsZip, loadPdfJs } from '../vendor-loader.js';
+import { loadJsZip, loadPdfJs, pdfDocOptions } from '../vendor-loader.js';
 
 const FLAG = 'perfil_preview';
 export const CONFIG_KEY = 'public_profile';
@@ -216,7 +216,7 @@ async function epubCover(buf) {
 
 async function pdfCover(buf) {
   const pdfjs = await loadPdfJs();
-  const doc = await pdfjs.getDocument({ data: new Uint8Array(buf) }).promise;
+  const doc = await pdfjs.getDocument({ ...pdfDocOptions(), data: new Uint8Array(buf) }).promise;
   try {
     const page = await doc.getPage(1);
     const base = page.getViewport({ scale: 1 });

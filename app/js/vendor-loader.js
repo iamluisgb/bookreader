@@ -6,9 +6,9 @@
 // una se pide en el momento en que hace falta, con el mismo patrón que ya usaba
 // `ai/anki-export.js` para sql.js.
 //
-// Siguen siendo <script> clásicos servidos desde vendor/ (mismo origen): no son
-// módulos ES y se exponen como globales, así que no valdría un `import()`. La CSP
-// `script-src 'self'` permite inyectarlos porque el src es de mismo origen.
+// Casi todas siguen siendo <script> clásicos servidos desde vendor/ (mismo origen) que se
+// exponen como globales. pdf.js no: desde la 4 solo se publica como módulo ES y se carga
+// con `import()`. La CSP `script-src 'self'` permite las dos cosas (mismo origen).
 
 const cargando = new Map();
 
@@ -43,22 +43,33 @@ export async function loadEpubJs() {
   return window.ePub;
 }
 
+// pdf.js 5 (build «legacy»: la moderna exige navegadores de 2023 en adelante). Todo lo suyo
+// vive en una carpeta con la versión en el nombre (vendor/ va con caché inmutable).
+const PDFJS_DIR = 'vendor/pdfjs-5.7.284/';
+let pdfjsCargando = null;
+
 // El worker se fija AQUÍ, para todo el que use pdf.js (lector, trocear en segundo plano,
-// figuras). Sin workerSrc, pdf.js deduce pdf-3.11.174.worker.min.js —no existe— y, al
-// fallar, apaga los workers y memoriza el fallo: ningún PDF abre ya hasta recargar.
+// figuras). Sin workerSrc, pdf.js deduce uno que no existe y, al fallar, apaga los workers y
+// memoriza el fallo: ningún PDF abre ya hasta recargar. Se deja también en window.pdfjsLib,
+// que es donde lo buscaba el código escrito para la 3.11 (y los tests).
 export async function loadPdfJs() {
-  if (!getPdfGlobal()) await loadScript('vendor/pdf-3.11.174.min.js');
-  const lib = getPdfGlobal();
-  // Worker local (mismo origen): funciona offline y bajo CSP worker-src 'self'.
-  if (lib && !lib.GlobalWorkerOptions.workerSrc) {
-    lib.GlobalWorkerOptions.workerSrc = 'vendor/pdf.worker-3.11.174.min.js';
-  }
-  return lib;
+  if (window.pdfjsLib) return window.pdfjsLib;
+  pdfjsCargando ||= import(`../${PDFJS_DIR}pdf.min.mjs`).then((lib) => {
+    // Worker local (mismo origen, módulo): funciona offline y bajo CSP worker-src 'self'.
+    if (!lib.GlobalWorkerOptions.workerSrc) {
+      lib.GlobalWorkerOptions.workerSrc = new URL(`${PDFJS_DIR}pdf.worker.min.mjs`, document.baseURI).href;
+    }
+    window.pdfjsLib = lib;
+    return lib;
+  }).catch((e) => { pdfjsCargando = null; throw e; });
+  return pdfjsCargando;
 }
 
-// El bundle vendorizado se expone con tres nombres distintos según cómo se empaquetó.
-function getPdfGlobal() {
-  return window.pdfjsLib || window['pdfjs-dist/build/pdf'] || null;
+// Opciones comunes de getDocument. `wasmUrl`: los decodificadores de JPEG 2000 y JBIG2 (y la
+// gestión de color ICC) van en wasm desde la 5; sin la ruta, pdf.js cae a su versión JS, más
+// lenta. Se sirven de vendor/, así que funcionan sin red.
+export function pdfDocOptions() {
+  return { wasmUrl: new URL(`${PDFJS_DIR}wasm/`, document.baseURI).href };
 }
 
 // Arranca la descarga de la lib del formato en cuanto se sabe QUÉ libro se abre, sin

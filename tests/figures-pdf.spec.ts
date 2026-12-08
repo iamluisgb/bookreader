@@ -311,7 +311,6 @@ test('integraciÃ³n real: encuentra la figura del PDF con pdf.js y descarta la pÃ
   const out = await page.evaluate(async (data: string) => {
     const VL: any = await import('/js/vendor-loader.js');
     const lib = await VL.loadPdfJs();
-    lib.GlobalWorkerOptions.workerSrc = 'vendor/pdf.worker-3.11.174.min.js';   // igual que pdf-reader.js
     const F: any = await import('/js/ai/figures-pdf.js');
     const bin = Uint8Array.from(atob(data), c => c.charCodeAt(0));
     const doc = await lib.getDocument({ data: bin }).promise;

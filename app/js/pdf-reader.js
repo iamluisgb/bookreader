@@ -1,5 +1,5 @@
 import * as Storage from './storage.js';
-import { loadPdfJs } from './vendor-loader.js';
+import { loadPdfJs, pdfDocOptions } from './vendor-loader.js';
 import * as AxisLock from './pdf-axis-lock.js';
 import * as ReadingLog from './reading-log.js';
 import * as Thumbs from './pdf-thumbs.js';
@@ -391,8 +391,8 @@ export function resetZoom() { setZoom(1); }
 // durante el renderizado, que por definición sucede después de load().
 function getPdfjs() {
   if (pdfjsLib) return pdfjsLib;
-  // El bundle (vendorizado) lo expone como window.pdfjsLib o window["pdfjs-dist/build/pdf"]
-  pdfjsLib = window.pdfjsLib || window['pdfjs-dist/build/pdf'] || window['pdfjsLib'];
+  // vendor-loader lo deja en window.pdfjsLib al cargarlo.
+  pdfjsLib = window.pdfjsLib || null;
   return pdfjsLib;
 }
 
@@ -459,8 +459,8 @@ function transporteDe(lib, src) {
 async function abrirDocumento(lib, source, onProgress) {
   const intento = () => {
     const loadingTask = esFuente(source)
-      ? lib.getDocument({ range: transporteDe(lib, source), length: source.size, rangeChunkSize: RANGO_CHUNK, disableAutoFetch: true, disableStream: true })
-      : lib.getDocument({ data: source.slice(0) });
+      ? lib.getDocument({ ...pdfDocOptions(), range: transporteDe(lib, source), length: source.size, rangeChunkSize: RANGO_CHUNK, disableAutoFetch: true, disableStream: true })
+      : lib.getDocument({ ...pdfDocOptions(), data: source.slice(0) });
     // TEC1 · Callback de progreso de carga (antes el parámetro estaba sin usar).
     if (typeof onProgress === 'function') {
       loadingTask.onProgress = ({ loaded, total }) => onProgress(total ? loaded / total : 0);
@@ -1713,7 +1713,7 @@ function setCurrentPage(num) {
 // so the user can select and copy text (and, later, create highlights).
 async function renderTextLayer(page, viewport, wrapper) {
   const lib = getPdfjs();
-  if (!lib || typeof lib.renderTextLayer !== 'function') return;
+  if (!lib || typeof lib.TextLayer !== 'function') return;
 
   let layer = wrapper.querySelector('.textLayer');
   if (!layer) {
@@ -1722,18 +1722,14 @@ async function renderTextLayer(page, viewport, wrapper) {
     wrapper.appendChild(layer);
   }
   layer.innerHTML = '';
-  layer.style.width = viewport.width + 'px';
-  layer.style.height = viewport.height + 'px';
+  // pdf.js 5 mide la capa y la letra de cada trozo con esta variable (calc() en su CSS, que
+  // está copiado en main.css): es la escala del viewport, el ajuste fit.
+  layer.style.setProperty('--total-scale-factor', String(viewport.scale));
 
   try {
     const textContent = await page.getTextContent();
-    const task = lib.renderTextLayer({
-      textContentSource: textContent,
-      container: layer,
-      viewport,
-      textDivs: [],
-    });
-    await task.promise;
+    const tl = new lib.TextLayer({ textContentSource: textContent, container: layer, viewport });
+    await tl.render();
   } catch (e) {
     console.warn('Could not render PDF text layer:', e);
   }
