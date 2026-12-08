@@ -3,6 +3,25 @@
 Registro histórico de lo entregado. Lo **pendiente** vive en [`BACKLOG.md`](BACKLOG.md).
 Los IDs (`E*`, `F*`, `T*`, `B*`) se conservan para trazar con el histórico de git.
 
+## 2026-12-08 — PDF nuevo en scroll; portada para los libros que llegan sin ella
+
+- **Modo al abrir un PDF** (`pdf-reader.js`): uno que se abre por primera vez (sin modo ni
+  página guardados) entra en **scroll** y lo recuerda. Uno ya leído sin modo guardado sigue
+  paginado, como se leía, y el que elige el lector se respeta. Antes, sin modo guardado, se
+  heredaba el del último PDF abierto.
+- **Portadas** (`library/cover-backfill.js`, nuevo): un libro subido por el MCP, o importado en
+  otro equipo que aún no lo abrió, se quedaba con iniciales en todos los dispositivos, porque la
+  portada solo se pintaba al abrirlo. Ahora, con la biblioteca a la vista y en un rato libre, se
+  saca del fichero (local o del sync) **por rangos, sin descargarlo**: la página 1 del PDF con
+  pdf.js, y del EPUB el índice del zip, el OPF y la imagen que declara (`DecompressionStream`).
+  Se guarda en la ficha y el sync la sube a covers.json para los demás. Lo que no da portada
+  se reintenta al día siguiente; la marca es local (`cover_tries` en SKIP_KEYS del sync).
+- **Tests:** `tests/cover-backfill.spec.ts` (PDF y EPUB de 14 MB sin portada: la sacan en
+  segundos con la descarga entera frenada a 60 s, y llega al otro dispositivo) y
+  `pdf.spec.ts` (PDF nuevo en scroll). `pdf-spread`, `pdf.spec` «pantalla densa» y
+  `pdf-touch-select` fijan el modo o el párrafo que prueban: el de la selección táctil quedaba
+  en scroll dentro de la banda de 64 px donde arrastrar desplaza la página.
+
 ## 2026-12-08 — pdf.js 3.11 → 5.7
 
 - **`app/vendor/pdfjs-5.7.284/`** (build «legacy»: la moderna exige navegadores de 2023 en

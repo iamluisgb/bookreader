@@ -27,10 +27,12 @@ async function lineas(page: Page) {
   return page.evaluate(() => {
     const spans = [...document.querySelectorAll('#pdf-container .textLayer span')] as HTMLElement[];
     // Visible EN PANTALLA: con zoom alto el primer párrafo de la página puede haber quedado
-    // por encima del borde, y un toque ahí no cae sobre el texto.
+    // por encima del borde, y un toque ahí no cae sobre el texto. Y lejos de los bordes: en los
+    // 64 px de arriba y abajo arrastrar desplaza la página (auto-desplazamiento de la selección),
+    // y en scroll el primer párrafo queda justo ahí.
     const visible = (s: HTMLElement) => {
       const r = s.getBoundingClientRect();
-      return r.top > 10 && r.bottom < window.innerHeight - 120;
+      return r.top > 90 && r.bottom < window.innerHeight - 120;
     };
     const i = spans.findIndex((s, k) => k > 4 && s.textContent!.startsWith('Lorem') && visible(s));
     if (i < 0) throw new Error('no se encontró el párrafo de referencia visible');

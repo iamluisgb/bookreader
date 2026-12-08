@@ -333,6 +333,8 @@ test.describe('PDF en pantalla densa', () => {
   test.use({ deviceScaleFactor: 2.6, viewport: { width: 412, height: 860 } });
   test('a zoom 1 el canvas va a la densidad de la pantalla; ampliado, al zoom', async ({ page }) => {
     await openPdf(page);
+    await page.evaluate(async () => (await import('/js/pdf-reader.js')).setReadingMode('paginated'));
+    await page.waitForSelector('#pdf-container .pdf-page[data-rendered="1"] canvas');
     const ratio = () =>
       page.evaluate(() => {
         const c = document.querySelector('#pdf-container .pdf-page[data-rendered="1"] canvas') as HTMLCanvasElement;
@@ -954,4 +956,26 @@ test.describe('PDF papel (tinte + noche)', () => {
     expect(await paper('sepia')).toBe('cream');   // antes: app en sepia, folio blanco deslumbrando
     expect(await paper('dark')).toBe('night');
   });
+});
+
+// Un PDF que se abre por primera vez entra en scroll y lo recuerda; si el lector lo cambia, se
+// queda en lo que eligió. Un PDF ya leído sin modo guardado sigue como se leía: paginado.
+test('un PDF nuevo se abre en scroll; el modo elegido se respeta al volver', async ({ page }) => {
+  await openPdf(page);
+  const modo = () => page.evaluate(async () => (await import('/js/pdf-reader.js')).getReadingMode());
+  expect(await modo()).toBe('scroll');
+  await expect(page.locator('#pdf-container')).toHaveClass(/pdf-scroll/);
+
+  await page.evaluate(async () => (await import('/js/pdf-reader.js')).setReadingMode('paginated'));
+  await page.reload();
+  await page.waitForSelector('#pdf-container canvas', { timeout: 15000 });
+  expect(await modo()).toBe('paginated');
+
+  // Ya leído (tiene página guardada) pero sin modo: el de antes, paginado.
+  await page.evaluate(() => {
+    for (const k of Object.keys(localStorage)) if (k.includes('pdfMode_')) localStorage.removeItem(k);
+  });
+  await page.reload();
+  await page.waitForSelector('#pdf-container canvas', { timeout: 15000 });
+  expect(await modo()).toBe('paginated');
 });
