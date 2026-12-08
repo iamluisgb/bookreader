@@ -37,6 +37,7 @@ const hojas = (page) => page.evaluate(() =>
 
 test('el pliego enseña dos páginas, con la portada sola', async ({ page }) => {
   await abrirPdf(page);
+  await modo(page, 'paginated');   // un PDF nuevo entra en scroll
   expect(await hojas(page)).toEqual([1]);
 
   await modo(page, 'spread');

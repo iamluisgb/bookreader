@@ -399,6 +399,31 @@ export async function render() {
   if (focus) paintShelfHero(focus);   // ídem: vencidas y dominio de la estantería
   paintRailDue();     // ídem: el punto de «hay repaso hoy» en cada fila del rail
   paintMastery();     // ídem: dominio por libro, se pinta cuando llega la consulta
+  programarPortadas(); // libros sin portada: se sacan del fichero en un rato libre
+}
+
+// Portadas que faltan (library/cover-backfill.js). En un rato libre y sin bloquear: se carga el
+// módulo solo si hay alguna que buscar, y cada portada que llega repinta la biblioteca (agrupado).
+let portadasTimer = 0;
+let repintarPortadas = 0;
+function programarPortadas() {
+  if (portadasTimer || !allBooks.some((b) => !b.cover)) return;
+  const idle = window.requestIdleCallback || ((f) => setTimeout(f, 1500));
+  portadasTimer = setTimeout(() => idle(async () => {
+    try {
+      const CB = await import('./cover-backfill.js');
+      await CB.backfillCovers({
+        onCover: () => {
+          clearTimeout(repintarPortadas);
+          repintarPortadas = setTimeout(() => { if (isOpen()) render(); }, 400);
+        },
+      });
+    } catch (e) {
+      console.warn('portadas:', e);
+    } finally {
+      portadasTimer = 0;
+    }
+  }, { timeout: 5000 }), 800);
 }
 
 // ---- Cabecera de estantería (P58 F2) ------------------------------------------------

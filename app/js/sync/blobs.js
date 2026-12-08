@@ -152,6 +152,19 @@ export async function streamingSource(id) {
   return { size, read, complete };
 }
 
+// El fichero remoto de un libro, leído por rangos y SIN guardarlo: para sacar la portada de un
+// libro que aquí no está (library/cover-backfill.js). null sin sync de ficheros o sin rangos.
+export async function remoteRange(record) {
+  if (!record || !canTransfer()) return null;
+  const size = Number(record.size) || 0;
+  const path = record.blob && record.blob.path;
+  if (!(size > 0) || !path) return null;
+  try {
+    const r = await Provider.openRange(path, size);
+    return r ? { size, read: r.read } : null;
+  } catch (e) { return null; }
+}
+
 export function cancelDownload(id) {
   const i = downloadQueue.indexOf(id);
   if (i >= 0) downloadQueue.splice(i, 1);

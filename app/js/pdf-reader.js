@@ -585,11 +585,17 @@ export async function load(input, onProgress, bookId = null) {
     }
   } catch(e) {}
 
-  // Modo de lectura recordado por libro (paginado por defecto).
+  // Modo de lectura recordado por libro. Un PDF que se abre por PRIMERA vez (sin modo ni página
+  // guardados) entra en scroll y se queda así; uno ya leído sin modo guardado sigue paginado,
+  // que es como lo leía. Antes, sin modo guardado, se heredaba el del último PDF abierto.
   try {
     const k = bookKey();
     const m = k ? Storage.get('pdfMode_' + k) : null;
     if (m === 'scroll' || m === 'paginated' || m === 'spread') readingMode = m;
+    else if (k && Storage.get('pdfLastPage_' + k) == null) {
+      readingMode = 'scroll';
+      Storage.set('pdfMode_' + k, 'scroll');
+    } else readingMode = 'paginated';
   } catch (e) {}
 
   // Ajuste de ancho recordado por libro (al papel por defecto). El recorte se resuelve
