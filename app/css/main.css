@@ -1169,16 +1169,29 @@ body:not(.scroll-mode) .epub-container .epub-view {
 }
 @keyframes pdfCiteHlIn { from { opacity: 0; } to { opacity: 0.35; } }
 
-/* pdf.js selectable text layer overlaid on the canvas */
+/* Capa de texto seleccionable de pdf.js sobre el canvas. Desde la 4, pdf.js no pone el tamaño
+   de letra ni la escala horizontal de cada trozo en línea: los deja en variables
+   (--font-height, --scale-x, --rotate) y los resuelve este CSS, copiado de su
+   web/pdf_viewer.css (5.7.284). --total-scale-factor la fija pdf-reader.js (renderTextLayer);
+   --min-font-size, la propia TextLayer (compensa la letra mínima del navegador). */
 .textLayer {
   position: absolute;
   inset: 0;
-  overflow: hidden;
+  overflow: clip;
   line-height: 1;
   text-align: initial;
   opacity: 1;
+  text-size-adjust: none;
+  -webkit-text-size-adjust: none;
   forced-color-adjust: none;
   transform-origin: 0 0;
+  /* Contexto de apilamiento propio: el z-index 1 de cada trozo se queda dentro y no tapa
+     los enlaces (.pdf-link-layer, que va después). */
+  z-index: 0;
+  --total-scale-factor: 1;   /* la de verdad la pone pdf-reader.js en línea */
+  --min-font-size: 1;
+  --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size));
+  --min-font-size-inv: calc(1 / var(--min-font-size));
 }
 
 .textLayer span,
@@ -1189,6 +1202,28 @@ body:not(.scroll-mode) .epub-container .epub-view {
   cursor: text;
   transform-origin: 0% 0%;
 }
+
+.textLayer > :not(.markedContent),
+.textLayer .markedContent span:not(.markedContent) {
+  z-index: 1;
+  --font-height: 0;
+  font-size: calc(var(--text-scale-factor) * var(--font-height));
+  --scale-x: 1;
+  --rotate: 0deg;
+  transform: rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv));
+}
+.textLayer .markedContent { display: contents; }
+.textLayer span[role="img"] { user-select: none; cursor: default; }
+/* Bajo el texto, para que arrastrar una selección por un hueco no salte al final de la página. */
+.textLayer .endOfContent {
+  display: block;
+  position: absolute;
+  inset: 100% 0 0;
+  z-index: 0;
+  cursor: default;
+  user-select: none;
+}
+.textLayer.selecting .endOfContent { top: 0; }
 
 .textLayer ::selection {
   background: rgba(79, 140, 255, 0.35);

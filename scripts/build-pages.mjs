@@ -77,7 +77,7 @@ const EXCLUIDOS = [
 // `cache-control: public, max-age=0, must-revalidate`, incluidas las libs versionadas
 // por nombre: la primera visita y cualquier ruta sin service worker revalidaban ~90
 // recursos. `vendor/` va a un año inmutable porque el nombre lleva la versión
-// (pdf-3.11.174.min.js) y una versión nueva es una URL nueva. Las fuentes y los iconos
+// (pdfjs-5.7.284/) y una versión nueva es una URL nueva. Las fuentes y los iconos
 // NO llevan versión en el nombre, así que se quedan en una semana: recorta el tráfico
 // repetido sin dejar a nadie clavado con un icono viejo si se cambia.
 // Headers de seguridad para todo el sitio (TEC10, hallazgo 2). El CSP de la app va

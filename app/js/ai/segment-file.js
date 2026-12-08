@@ -8,7 +8,7 @@ import * as Store from '../library/store.js';
 import { t } from '../i18n.js';
 import { segmentBook } from './segment.js';
 import { segmentPdf } from './segment-pdf.js';
-import { loadEpubJs, loadPdfJs } from '../vendor-loader.js';
+import { loadEpubJs, loadPdfJs, pdfDocOptions } from '../vendor-loader.js';
 
 const inFlight = new Map();   // bookId → Promise<boolean> (dos que piden el mismo libro esperan al mismo)
 
@@ -29,7 +29,7 @@ export async function ensureSegmented(bookId, onStatus, { file = null } = {}) {
       let seg;
       if (record.format === 'pdf') {
         const pdfjs = await loadPdfJs();
-        const doc = await pdfjs.getDocument({ data: new Uint8Array(buf) }).promise;
+        const doc = await pdfjs.getDocument({ ...pdfDocOptions(), data: new Uint8Array(buf) }).promise;
         try { seg = await segmentPdf(doc, onStatus); } finally { doc.destroy(); }
       } else {
         const ePub = await loadEpubJs();

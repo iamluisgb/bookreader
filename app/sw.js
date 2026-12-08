@@ -1,4 +1,4 @@
-const CACHE_NAME = 'bookreader-v295';
+const CACHE_NAME = 'bookreader-v296';
 // Ficheros compartidos con la app (share target) a la espera de que la app los recoja.
 const INBOX = 'bookreader-inbox';
 const ASSETS = [
@@ -191,8 +191,8 @@ const ASSETS = [
   './js/library/shelves.js',
   './vendor/jszip-3.10.1.min.js',
   './vendor/epub-0.3.93.min.js',
-  './vendor/pdf-3.11.174.min.js',
-  './vendor/pdf.worker-3.11.174.min.js',
+  './vendor/pdfjs-5.7.284/pdf.min.mjs',
+  './vendor/pdfjs-5.7.284/pdf.worker.min.mjs',
   './vendor/sql-wasm-1.13.0.min.js',
   './vendor/sql-wasm-1.13.0.wasm',
   // Temml solo se carga cuando aparece una fórmula, pero se precachea para que ese momento
@@ -302,9 +302,19 @@ async function precache(cache, urls, { soloSiFalta = false } = {}) {
   if (fallidos.length) console.warn('[sw] no se pudieron precachear:', fallidos);
 }
 
+// Libs que ya no usa ninguna versión: la caché permanente no se poda sola (su contenido no
+// caduca), así que lo que se jubila se borra a mano al activar.
+const VENDOR_JUBILADO = [
+  './vendor/pdf-3.11.174.min.js',
+  './vendor/pdf.worker-3.11.174.min.js',
+];
+
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then(keys =>
+    caches.open(STATIC_CACHE)
+      .then(c => Promise.all(VENDOR_JUBILADO.map(u => c.delete(new URL(u, self.registration.scope).href))))
+      .catch(() => {})
+      .then(() => caches.keys()).then(keys =>
       // Se purgan las generaciones VIEJAS de la caché de código. La permanente
       // (STATIC_CACHE) sobrevive: su contenido no puede quedar obsoleto sin cambiar
       // de URL, y rehacerla era el grueso del coste de cada despliegue.
