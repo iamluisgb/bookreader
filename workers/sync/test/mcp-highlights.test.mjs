@@ -260,3 +260,30 @@ test('copy_annotations: un subrayado que ya estaba sin nota recibe la del libro 
   const first = (await s.readBook()).book.local['highlights_' + PDF_ID][0];
   assert.equal(first.note, 'Profundizar más en esto');
 });
+
+test('delete_highlights: tombstone por uid, dry_run no escribe, uid desconocido falla sin tocar nada', async () => {
+  const s = await seeded();
+  const rw = await s.token(['write']);
+  await tool(s.e, rw, 'add_highlights', { bookId: PDF_ID, highlights: [PASSAGE, { page: 8, text: 'Every link type should answer a clear domain question' }] });
+  const [a, b] = (await s.readBook()).book.local['highlights_' + PDF_ID];
+
+  const before = await s.readBook();
+  const dry = await tool(s.e, rw, 'delete_highlights', { bookId: PDF_ID, uids: [a.uid], dry_run: true });
+  assert.equal(dry.json.applied, false);
+  assert.equal((await s.readBook()).etag, before.etag);
+
+  const bad = await tool(s.e, rw, 'delete_highlights', { bookId: PDF_ID, uids: [a.uid, 'no-existe'] });
+  assert.ok(bad.isError);
+  assert.ok(!(await s.readBook()).book.local['highlights_' + PDF_ID][0].deleted, 'todo o nada');
+
+  const ok = await tool(s.e, rw, 'delete_highlights', { bookId: PDF_ID, uids: [a.uid] });
+  assert.deepEqual(ok.json.deleted.map((d) => d.uid), [a.uid]);
+  const after = (await s.readBook()).book.local['highlights_' + PDF_ID];
+  assert.equal(after.length, 2, 'se queda como tombstone para que el sync propague el borrado');
+  assert.equal(after[0].deleted, true);
+  assert.ok(after[0].updatedAt >= after[0].deletedAt);
+  assert.ok(!after[1].deleted);
+  const got = await tool(s.e, rw, 'get_highlights', { bookId: PDF_ID });
+  assert.deepEqual(got.json.highlights.map((h) => h.uid), [b.uid]);
+  assert.ok((await tool(s.e, rw, 'delete_highlights', { bookId: PDF_ID, uids: [a.uid] })).isError, 'ya borrado');
+});

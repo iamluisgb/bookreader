@@ -1031,4 +1031,37 @@ const COPY_ANNOTATIONS = {
   },
 };
 
-export const WRITE_TOOLS = [ADD_CARDS, UPDATE_CARDS, DELETE_CARDS, CREATE_DECK, ADD_EXERCISE, DELETE_EXERCISE, REVIEW_CARDS, ADD_HIGHLIGHTS, COPY_ANNOTATIONS];
+// Borrar subrayados por `uid` (sale en get_highlights). Tombstone como highlights.js · removeById:
+// el merge del sync lo propaga en vez de resucitarlo en la unión.
+const MAX_DELETE_HIGHLIGHTS = 200;
+const DELETE_HIGHLIGHTS = {
+  name: 'delete_highlights',
+  title: 'Borrar subrayados',
+  description:
+    'Borra subrayados de un libro por su `uid` (sale en get_highlights), con su nota al margen. El ' +
+    'borrado llega a todos los dispositivos. Útil para quitar duplicados. Hasta ' + MAX_DELETE_HIGHLIGHTS +
+    ' por llamada; con `dry_run`, solo lo enseña.',
+  capability: 'canWrite',
+  inputSchema: {
+    type: 'object',
+    properties: { ...BOOK_PROPS, uids: { type: 'array', items: { type: 'string' } }, ...DRY_RUN },
+    required: ['uids'],
+    additionalProperties: false,
+  },
+  run: (source, args) => onBook(source, args, (book, now, bookId) => {
+    const uids = [...new Set(list(args, 'uids'))];
+    if (!uids.length) throw new ToolError('Pasa al menos un uid en «uids».');
+    if (uids.length > MAX_DELETE_HIGHLIGHTS) throw new ToolError('Como mucho ' + MAX_DELETE_HIGHLIGHTS + ' por llamada.');
+    const all = (book.local && Array.isArray(book.local['highlights_' + bookId])) ? book.local['highlights_' + bookId] : [];
+    const deleted = [];
+    for (const uid of uids) {
+      const h = all.find((x) => x && x.uid === uid && !x.deleted);
+      if (!h) throw new ToolError('No hay ningún subrayado vivo con uid «' + uid + '» en este libro.');
+      deleted.push({ uid, text: h.text || '', page: h.page ?? null, color: h.color || '' });
+      Object.assign(h, { deleted: true, deletedAt: now, updatedAt: now, editedBy: agentOf(source) });
+    }
+    return { changed: true, result: { deleted } };
+  }),
+};
+
+export const WRITE_TOOLS = [ADD_CARDS, UPDATE_CARDS, DELETE_CARDS, CREATE_DECK, ADD_EXERCISE, DELETE_EXERCISE, REVIEW_CARDS, ADD_HIGHLIGHTS, DELETE_HIGHLIGHTS, COPY_ANNOTATIONS];
