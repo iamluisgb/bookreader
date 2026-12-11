@@ -70,6 +70,10 @@ export const SCOPES = ['read', 'write', 'text', 'library', 'upload', 'delete'];
 const CHANGES_KEPT_DAYS = 30;
 const UNDO_MAX_BYTES = 512 * 1024;
 const WRITE_RETRIES = 3;
+// readMany: D1 admite 100 parámetros por consulta (uno es el usuario); y R2 en paralelo, con
+// tope (Workers abre como mucho 6 conexiones simultáneas: las demás esperan turno sin fallar).
+const READ_MANY_CHUNK = 90;
+const READ_MANY_CONCURRENCY = 6;
 // Más llamadas a tools que esto por token y minuto (MCP_CALLS en wrangler.jsonc) se contestan
 // con un error que el agente lee, sin tocar R2. El 20-oct un agente llamó una vez por segundo
 // durante hora y media; cada llamada se pasaba de los 10 ms de CPU, Cloudflare la cortaba sin
@@ -343,6 +347,42 @@ export function r2Provider(env, user, raw, { canWrite = false, agent = null, tra
       if (!obj) return null;
       note(path, obj.size);
       return { content: await C.decryptText(k, pid, await new Response(obj.body).blob()) };
+    },
+    // Muchos ficheros de una vez (list_books, list_decks, next_cards recorren la biblioteca):
+    // las filas de D1 en consultas de hasta READ_MANY_CHUNK rutas, UNA reserva de cuota para
+    // todo el lote y las lecturas de R2 en paralelo (READ_MANY_CONCURRENCY). Libro a libro y en
+    // serie eran tres idas y vueltas por libro (D1, la reserva en D1 y R2): 12-13 s con 90
+    // libros. Devuelve Map<path, { content } | null>.
+    async readMany(paths) {
+      const k = await keys();
+      const pids = await Promise.all(paths.map((p) => C.pathId(k, p)));
+      const rows = new Map();
+      for (let i = 0; i < pids.length; i += READ_MANY_CHUNK) {
+        const part = pids.slice(i, i + READ_MANY_CHUNK);
+        const { results = [] } = await env.DB.prepare(
+          `SELECT path, key FROM objects WHERE user = ? AND path IN (${part.map(() => '?').join(',')})`,
+        ).bind(user, ...part).all();
+        for (const r of results) rows.set(r.path, r.key);
+      }
+      const out = new Map(paths.map((p) => [p, null]));
+      const todo = paths.map((p, i) => ({ path: p, pid: pids[i], key: rows.get(pids[i]) })).filter((t) => t.key);
+      if (!todo.length) return out;
+      if (!(await spend(env, 'b', Date.now(), todo.length))) {
+        await refused(env);
+        throw Object.assign(new Error('capacity'), { capacity: true });
+      }
+      let next = 0;
+      const worker = async () => {
+        while (next < todo.length) {
+          const t = todo[next++];
+          const obj = await env.SYNC.get(t.key);
+          if (!obj) continue;
+          note(t.path, obj.size);
+          out.set(t.path, { content: await C.decryptText(k, t.pid, await new Response(obj.body).blob()) });
+        }
+      };
+      await Promise.all(Array.from({ length: Math.min(READ_MANY_CONCURRENCY, todo.length) }, worker));
+      return out;
     },
     // Bloques sueltos de un fichero sellado por bloques (el almacén de pasajes, IA10): una
     // lectura por rango de R2 por bloque, y solo se descifran esos. `specs`: [{ i, count,
