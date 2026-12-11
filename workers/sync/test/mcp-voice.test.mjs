@@ -92,8 +92,8 @@ async function seeded() {
 }
 
 let n = 0;
-async function rpc(e, token, method, params) {
-  const res = await call(e, 'POST', '/mcp', { token, body: { jsonrpc: '2.0', id: ++n, method, ...(params !== undefined ? { params } : {}) } });
+async function rpc(e, token, method, params, headers = {}) {
+  const res = await call(e, 'POST', '/mcp', { token, headers, body: { jsonrpc: '2.0', id: ++n, method, ...(params !== undefined ? { params } : {}) } });
   return res.json();
 }
 async function tool(e, token, name, args) {
@@ -302,4 +302,27 @@ test('prompts/list y prompts/get: el mismo texto que la skill, con el libro si s
   const skill = (await rpc(s.e, t, 'resources/read', { uri: SKILL })).result.contents[0].text;
   assert.ok(skill.endsWith((await rpc(s.e, t, 'prompts/get', { name: 'estudio-por-voz' })).result.messages[0].content.text));
   assert.equal((await rpc(s.e, t, 'prompts/get', { name: 'nada' })).error.code, -32602);
+});
+
+test('skills/list, skills/get y resources/read llevan resultType, ttlMs y cacheScope aunque no haya versión en _meta', async () => {
+  const s = await seeded();
+  const t = await s.token(undefined);
+  const check = (r, label) => {
+    assert.equal(r.resultType, 'complete', label);
+    assert.ok(Number.isInteger(r.ttlMs) && r.ttlMs > 0, label);
+    assert.ok(['public', 'private'].includes(r.cacheScope), label);
+  };
+  for (const headers of [{}, { 'MCP-Protocol-Version': '2026-07-28' }, { 'MCP-Protocol-Version': '2025-06-18' }]) {
+    const label = JSON.stringify(headers);
+    check((await rpc(s.e, t, 'skills/list', {}, headers)).result, 'skills/list ' + label);
+    check((await rpc(s.e, t, 'skills/get', { uri: SKILL }, headers)).result, 'skills/get ' + label);
+    check((await rpc(s.e, t, 'resources/read', { uri: SKILL }, headers)).result, 'resources/read ' + label);
+  }
+  // Solo con la cabecera 2026-07-28 (sin _meta): el resto de métodos también pasan a la forma nueva.
+  const tl = (await rpc(s.e, t, 'tools/list', {}, { 'MCP-Protocol-Version': '2026-07-28' })).result;
+  assert.equal(tl.resultType, 'complete');
+  assert.equal(tl.cacheScope, 'private');
+  // Con la cabecera de un cliente de antes, tools/list sigue igual que siempre.
+  const old = (await rpc(s.e, t, 'tools/list', {}, { 'MCP-Protocol-Version': '2025-06-18' })).result;
+  assert.ok(!('resultType' in old) && !('ttlMs' in old));
 });
