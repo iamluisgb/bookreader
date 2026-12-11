@@ -31,4 +31,5 @@ por [Tu primer día](../tutoriales/first-day.md).
 ## Agentes
 
 - [Conecta un agente a tu biblioteca](connect-an-agent.md)
+- [Estudia por voz con un agente](study-by-voice.md)
 

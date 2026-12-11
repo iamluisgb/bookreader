@@ -31,4 +31,5 @@ begin with [Your first day](../tutoriales/first-day.md).
 ## Agents
 
 - [Connect an AI agent to your library](connect-an-agent.md)
+- [Study by voice with an agent](study-by-voice.md)
 
