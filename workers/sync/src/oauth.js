@@ -194,8 +194,15 @@ function okResource(r, origin) {
   return [resourceOf(origin), resourceOf(origin) + '/', origin, origin + '/'].includes(r);
 }
 
-// Los permisos pedidos, con los nombres de este servidor; lo que no conoce se ignora.
-const parseScope = (s) => normScopes(String(s || '').split(/\s+/).filter(Boolean));
+// Los permisos pedidos, con los nombres de este servidor; lo que no conoce se ignora. Sin
+// `scope` (o solo con nombres ajenos, como `openid`) queda VACÍO, y entonces el consentimiento
+// propone todo lo que deja el tope. Antes pasaba por normScopes, que siempre añade `read`: la
+// petición quedaba en «solo leer» y un cliente que no manda scope (claude.ai por CIMD) nunca
+// podía apuntar notas de repaso.
+const parseScope = (s) => {
+  const asked = String(s || '').split(/\s+/).filter((x) => SCOPES.includes(x));
+  return asked.length ? normScopes(asked) : [];
+};
 
 export async function authorize(request, env, now = Date.now(), fetchImpl = fetch) {
   const url = new URL(request.url);

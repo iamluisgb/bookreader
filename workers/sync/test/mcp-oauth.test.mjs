@@ -150,6 +150,18 @@ test('flujo completo: DCR → authorize → la app aprueba → token con PKCE �
   assert.ok((await rpc(s.e, s.pat, 'tools/list')).result.tools.length > 0);
 });
 
+test('sin scope en la petición (claude.ai por CIMD no lo manda) se propone todo el tope, no solo leer', async () => {
+  const s = await seeded(['write', 'text']);
+  const clientId = await dcr(s.e);
+  for (const scope of [undefined, 'openid offline_access']) {
+    const { loc } = await startAuth(s.e, clientId, { scope });
+    const reqId = new URL(loc).hash.split('=')[1];
+    const info = await (await call(s.e, 'GET', '/v1/oauth/requests/' + reqId, { token: s.session, headers: { Origin: ORIGIN } })).json();
+    assert.deepEqual(info.requested, [], String(scope));
+    assert.deepEqual(info.proposed, ['read', 'write', 'text'], String(scope));
+  }
+});
+
 test('los permisos OAuth nunca superan los de los tokens personales', async () => {
   const s = await seeded(['text']);
   const clientId = await dcr(s.e);
