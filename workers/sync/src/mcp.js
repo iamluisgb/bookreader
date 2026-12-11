@@ -380,18 +380,25 @@ function rpcError(id, code, message, data) {
 //     `_meta["io.modelcontextprotocol/protocolVersion"]`. `server/discover` da las capacidades,
 //     todo resultado lleva `resultType` y los cacheables `ttlMs`/`cacheScope`.
 // El servidor no guarda estado entre peticiones en ninguna de las dos: cada POST se basta solo.
-async function handleMessage(msg, source) {
+// Los métodos de la extensión de skills llevan siempre `resultType`, `ttlMs` y `cacheScope` (la
+// extensión los marca como MUST), también para un cliente que no mande la versión en `_meta`.
+const SKILL_METHODS = new Set(['skills/list', 'skills/get', 'resources/read']);
+
+async function handleMessage(msg, source, headerVersion = null) {
   if (!msg || msg.jsonrpc !== '2.0' || typeof msg.method !== 'string') return rpcError(msg?.id, -32600, 'Invalid Request');
   const isNotification = msg.id === undefined || msg.id === null;
   if (isNotification) return null;   // notifications/initialized y compañía: nada que responder
   const p = msg.params || {};
-  const asked = p._meta && typeof p._meta === 'object' ? p._meta[META_VERSION] : undefined;
+  // La versión va en `_meta`; sobre HTTP también en la cabecera MCP-Protocol-Version. Una
+  // cabecera con una versión legacy (la que manda un cliente tras `initialize`) no cambia nada.
+  const metaVersion = p._meta && typeof p._meta === 'object' ? p._meta[META_VERSION] : undefined;
+  const asked = metaVersion !== undefined ? metaVersion : MODERN_PROTOCOLS.includes(headerVersion) ? headerVersion : undefined;
   if (asked !== undefined && !MODERN_PROTOCOLS.includes(asked)) {
     return rpcError(msg.id, -32022, 'Unsupported protocol version', { supported: [...MODERN_PROTOCOLS, ...PROTOCOLS], requested: asked });
   }
   const modern = asked !== undefined;
   const out = await dispatch(msg, p, source);
-  if (!out || !out.result || !modern) return out;
+  if (!out || !out.result || !(modern || SKILL_METHODS.has(msg.method))) return out;
   const cache = CACHE[msg.method];
   return { ...out, result: { resultType: 'complete', ...out.result, ...(cache ? { cacheScope: cache[0], ttlMs: cache[1] } : {}) } };
 }
@@ -498,7 +505,7 @@ export async function mcpRoute(request, env, { resourceMetadata = null } = {}) {
   const tools = (batch ? body : [body]).filter((m) => m?.method === 'tools/call').map((m) => String(m.params?.name || '?'));
   if (tools.length) console.log(JSON.stringify({ mcp: 'call', token: who.tokenId, tools }));
   try {
-    const out = (await Promise.all((batch ? body : [body]).map((m) => handleMessage(m, source)))).filter(Boolean);
+    const out = (await Promise.all((batch ? body : [body]).map((m) => handleMessage(m, source, request.headers.get('MCP-Protocol-Version'))))).filter(Boolean);
     if (!out.length) return new Response(null, { status: 202 });
     return json(batch ? out : out[0], 200);
   } catch (e) {
