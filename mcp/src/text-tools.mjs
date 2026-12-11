@@ -274,4 +274,78 @@ const SEARCH_BOOK = {
   },
 };
 
-export const TEXT_TOOLS = [GET_TOC, READ_CHAPTER, SEARCH_BOOK];
+// El pasaje de un ancla y sus vecinos, para explicar un fallo con el libro delante sin leer el
+// capítulo entero. Se crece hacia los dos lados (primero el siguiente, luego el anterior) hasta
+// llegar a `words`, sin salirse del capítulo del ancla.
+const PASSAGE_WORDS = 300;
+const PASSAGE_WORDS_MIN = 50;
+const PASSAGE_WORDS_MAX = 1500;
+const ANCHOR = /^a?(\d+)$/;
+
+const GET_PASSAGE = {
+  name: 'get_passage',
+  title: 'Pasaje por su ancla',
+  description:
+    'El pasaje de un ancla `aN` (el `src` de una tarjeta o el id de `search_book`) con sus vecinos ' +
+    'del mismo capítulo, unas ' + PASSAGE_WORDS + ' palabras en total: lo justo para explicar un ' +
+    'fallo con las palabras del libro sin leer el capítulo con `read_chapter`. `src` acepta también ' +
+    'la forma `[[aN]]`.',
+  capability: 'canReadText',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      ...BOOK_PROPS,
+      src: { type: 'string', description: 'Ancla del pasaje: «a1458» (o «[[a1458]]»).' },
+      words: { type: 'integer', minimum: PASSAGE_WORDS_MIN, maximum: PASSAGE_WORDS_MAX, description: 'Palabras aproximadas a devolver (' + PASSAGE_WORDS + ' por defecto).' },
+    },
+    required: ['src'],
+    additionalProperties: false,
+  },
+  async run(source, args) {
+    if (typeof args.src !== 'string' || !args.src.trim()) throw new ToolError('Falta «src»: el ancla del pasaje, como «a1458».');
+    const m = ANCHOR.exec(args.src.trim().replace(/^\[\[|\]\]$/g, ''));
+    if (!m) throw new ToolError('«src» es un ancla como «a1458» (sale en el `src` de las tarjetas y en `search_book`).');
+    const id = 'a' + Number(m[1]);
+    const budget = Number.isInteger(args.words) ? Math.min(PASSAGE_WORDS_MAX, Math.max(PASSAGE_WORDS_MIN, args.words)) : PASSAGE_WORDS;
+    const { bookId, toc } = await tocOf(source, args);
+    // Las anclas son correlativas en todo el libro: el capítulo del ancla es el último que
+    // empieza en ella o antes.
+    const n = Number(m[1]);
+    let ci = -1;
+    toc.chapters.forEach((c, i) => { if (Number(String(c.from || '').slice(1)) <= n) ci = i; });
+    if (ci >= 0) {
+      const ch = toc.chapters[ci];
+      const next = toc.chapters[ci + 1];
+      const lines = chapterLines(await part(source, bookId, ch.part), ch.from, next && next.part === ch.part ? next.from : null);
+      const passages = [];
+      let heads = [];
+      for (const l of lines) {
+        if (l.startsWith('## ')) { heads.push(l); continue; }
+        const lm = LINE.exec(l);
+        if (lm) { passages.push({ id: lm[1], text: lm[2], line: [...heads, l].join('\n'), w: words(lm[2]) }); heads = []; }
+      }
+      const k = passages.findIndex((x) => x.id === id);
+      if (k >= 0) {
+        let lo = k;
+        let hi = k;
+        let total = passages[k].w;
+        for (;;) {
+          const canNext = hi + 1 < passages.length && total + passages[hi + 1].w <= budget;
+          if (canNext) { hi++; total += passages[hi].w; }
+          const canPrev = lo > 0 && total + passages[lo - 1].w <= budget;
+          if (canPrev) { lo--; total += passages[lo].w; }
+          if (!canNext && !canPrev) break;
+        }
+        return {
+          source: source.kind, bookId, src: id, chapter: ci, chapterTitle: ch.title || null,
+          passage: passages[k].text,
+          from: passages[lo].id, to: passages[hi].id, words: total,
+          text: passages.slice(lo, hi + 1).map((x) => x.line).join('\n'),
+        };
+      }
+    }
+    throw new ToolError('No hay ningún pasaje «' + id + '» en ese libro. Las anclas salen en el `src` de las tarjetas, en `search_book` y en `read_chapter`.');
+  },
+};
+
+export const TEXT_TOOLS = [GET_TOC, READ_CHAPTER, SEARCH_BOOK, GET_PASSAGE];

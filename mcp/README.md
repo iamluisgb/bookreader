@@ -101,8 +101,8 @@ node cli.mjs --dir ~/bookreader-layout reading_stats '{"range":"7d"}'
 | `search_highlights` | `query`, `bookId?`/`book?`, `limit?` | Busca en el texto de los subrayados y en sus notas, sin distinguir mayúsculas ni acentos. Todos los términos deben aparecer (AND). |
 | `reading_stats` | `range?`, `bookId?`/`book?`, `groupBy?` | **Solo F2.** Minutos, palabras y unidades de lectura real, con desglose por día/semana/mes y por libro. |
 | `list_decks` | `bookId?`/`book?` | **Solo F2.** Mazos de flashcards con contadores de repaso: tarjetas, vencidas hoy, nuevas y suspendidas. Sin el texto de las tarjetas. |
-| `get_deck` | `bookId` o `book`, `deckUid?` (o `deckId?`/`scope?`), `limit?` | **Solo F2.** Las tarjetas de un mazo: frente, dorso, capítulo, suspensión y estado SRS (`due`, `reps`, `stability`, `difficulty`), las opciones de las `mcq` y los ejercicios del mazo (`exercises`: matrices con su «la última vez»). Mejor por `deckUid`: el `deckId` numérico cambia de un dispositivo a otro. |
-| `get_attempts` | `bookId` o `book`, `deckUid?`, `mode?`, `days?`, `limit?` | **Solo F2.** Intentos de repaso y de ejercicios de un libro (P42) con un resumen: acierto total y **a la primera** por modo, celdas de matriz acertadas y matrices generadas frente a hechas. Lo escrito por el lector, solo con permiso de texto. |
+| `get_deck` | `bookId` o `book`, `deckUid?` (o `deckId?`/`scope?`), `limit?`, `dueOnly?`, `tzOffset?` | **Solo F2.** Las tarjetas de un mazo: frente, dorso, capítulo, suspensión y estado SRS (`due` en días desde epoch y `dueDate` como fecha, `reps`, `stability`, `difficulty`). Con `dueOnly: true`, solo las que tocan hoy para el lector (su `tzOffset`): vencidas primero, la más atrasada antes, y después las nuevas, con un bloque `study` (`today`, `due`, `new`); las opciones de las `mcq` y los ejercicios del mazo (`exercises`: matrices con su «la última vez»). Mejor por `deckUid`: el `deckId` numérico cambia de un dispositivo a otro. |
+| `get_attempts` | `bookId` o `book`, `deckUid?`, `mode?`, `days?`, `limit?` | **Solo F2.** Intentos de repaso y de ejercicios de un libro (P42) con un resumen: acierto total y **a la primera** por modo (`reveal`, `written`, `spoken`, `choice`, `widget`), celdas de matriz acertadas y matrices generadas frente a hechas. Lo escrito por el lector, solo con permiso de texto. |
 | `list_artifacts` | `bookId?`/`book?`, `kind?` | **Solo F2.** Qué salió del Studio (summary, mindmap, infographic, figures), con una `preview` de como mucho 200 caracteres: nunca el contenido entero. |
 | `get_artifact` | `bookId` o `book`, `key` | **Solo F2.** El `result` completo de un artefacto, serializado, con tope de 20000 caracteres (`truncated: true` y `totalChars` si se recorta). |
 
@@ -115,6 +115,7 @@ node cli.mjs --dir ~/bookreader-layout reading_stats '{"range":"7d"}'
 | `get_toc` | texto | Capítulos de un libro con su tamaño en palabras. |
 | `read_chapter` | texto | Un capítulo por páginas (~6000 palabras; `offset`/`nextOffset`), con las anclas `[[aN]]` de la app. |
 | `search_book` | texto | Los pasajes que mejor responden a una búsqueda (BM25), con ancla y capítulo. |
+| `get_passage` | texto | El pasaje de un ancla `aN` (el `src` de una tarjeta) con sus vecinos del mismo capítulo, ~300 palabras (`words` de 50 a 1500): para explicar un fallo sin leer el capítulo entero. |
 | `search_library` | texto | Busca en TODOS los libros a la vez (índice que construye la app, IA10): los libros que mejor tratan el tema con sus pasajes, varias formulaciones (`queries`), filtro por estantería y `notSearched`. |
 | `add_cards` | escritura | Tarjetas nuevas (basic, cloze o mcq) en un mazo, validadas como en la app; la cita de una mcq y el `src` se comprueban contra el texto del capítulo. |
 | `update_cards` | escritura | Cambia anverso, reverso, tipo, capítulo, pasaje (`src`) o suspensión. **El repaso se conserva.** |
@@ -122,7 +123,7 @@ node cli.mjs --dir ~/bookreader-layout reading_stats '{"range":"7d"}'
 | `create_deck` | escritura | Un mazo nuevo para un libro o capítulo, con sus primeras tarjetas si se quiere. |
 | `add_exercise` | escritura | Una matriz para rellenar (P43) en un mazo, validada como en la app; las citas de cada celda se comprueban contra el texto del capítulo. |
 | `delete_exercise` | escritura | Borra una matriz de un mazo (tombstone); las tarjetas que salieron de ella se quedan. |
-| `review_cards` | escritura | Apunta repasos que hizo el lector fuera de la app (nota again/hard/good/easy) como el modo Estudiar: FSRS con sus parámetros, `srsAt` y registro de intentos. Idempotente con `reviewId`; `tzOffset` decide qué día es «hoy». La racha no se toca. |
+| `review_cards` | escritura | Apunta repasos que hizo el lector fuera de la app (nota again/hard/good/easy) como el modo Estudiar: FSRS con sus parámetros, `srsAt` y registro de intentos. Idempotente con `reviewId`; `tzOffset` decide qué día es «hoy». La racha no se toca. Por repaso, opcionales `mode` (`reveal` por defecto, `spoken` si respondió en alto a un agente, `written` si lo escribió) y, con los dos últimos, `answer` (lo que dijo), `verdict` (good · partial · wrong) y `comment` (el juicio en una frase). |
 | `add_highlights` | escritura | Subraya pasajes a partir del `text` literal; el lector lo busca al abrir el libro y lo coloca, o lo deja «sin colocar» con el motivo (no está / aparece en varios sitios). **PDF:** con `page` (se busca ahí, ±2 y, si no, en todo el libro) y `rects` opcionales. **EPUB:** sin `page`; el lector le pone el CFI que habría dado seleccionarlo; `chapter` opcional. `color` y `note` opcionales. Rechaza duplicados y libros que no existen. |
 | `delete_highlights` | escritura | Borra subrayados por su `uid` (de `get_highlights`), con su nota al margen; deja tombstone para que el borrado llegue a todos los dispositivos. Todo o nada: un uid que no existe no borra ninguno. Para quitar duplicados. |
 | `copy_annotations` | escritura | Pasa subrayados y notas de libreta de un libro a otra versión suya, PDF o EPUB (otro fichero es otro `bookId`): subrayados como anclas de texto que coloca el lector; notas con su conversación y las citas `[[aN]]` re-ancladas al pasaje del libro nuevo con el mismo texto (las que no casan se quitan y se cuentan). Si falta el texto de un libro en el sync, las notas con citas esperan en vez de copiarse con anclas viejas. Idempotente. |
@@ -403,3 +404,22 @@ Drive, un test de paridad entre las dos fuentes y las comprobaciones de que los 
 `get_highlights` y `get_notes` aceptan `book` (título o parte, sin tildes ni mayúsculas) en vez de
 `bookId`: `node mcp/cli.mjs --backup backup.json get_highlights '{"book":"pedro paramo"}'`. Si casa
 con varios libros, el error trae los candidatos con su id.
+
+## Skills y prompts (solo el MCP remoto)
+
+El MCP del sync sirve guías de uso además de tools. Hoy, una: **`estudio-por-voz`** (el agente
+pregunta las tarjetas que tocan, juzga lo que el lector responde en alto, explica los fallos con
+`get_passage` y apunta la nota con `review_cards` `mode: spoken`). Se sirve de tres formas, para
+que la encuentre cualquier cliente:
+
+- **Skill** (extensión `io.modelcontextprotocol/skills`, revisión 2026-07-28): capacidad
+  declarada en `server/discover` y en `initialize`; `skills/list` y `skills/get` dan el
+  manifiesto (`digest` sha256 y `size` de los bytes servidos) y el fichero se lee con
+  `resources/read` en `skill://bookreader/estudio-por-voz/SKILL.md`.
+- **Prompt MCP**: `prompts/list` / `prompts/get` (`estudio-por-voz`, argumento opcional `libro`).
+- **Recurso**: el mismo SKILL.md sale en `resources/list` para los clientes que no conocen la extensión.
+
+Las `instructions` del servidor lo mencionan. El servidor atiende las dos épocas del protocolo:
+`initialize` (hasta 2025-11-25, sin cambios para Claude Code, Hermes o claude.ai) y peticiones con
+la versión en `_meta` (2026-07-28: `resultType` en todo, `ttlMs`/`cacheScope` en lo cacheable,
+`-32022` con una versión que no conoce). La guía vive en `mcp/src/skills.mjs`.

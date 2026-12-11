@@ -30,6 +30,7 @@ import { toolsFor, callTool } from '../../../mcp/src/tools.mjs';
 import { SourceError } from '../../../mcp/src/errors.mjs';
 import { spend, refused, sha256Hex, randomId, config, checkLicense, userIdOf, writeBytes } from './index.js';
 import { uploadsFor } from './upload.js';
+import { listSkills, getSkill, readSkillResource, skillResources, listPrompts, getPrompt } from '../../../mcp/src/skills.mjs';
 
 const DAY = 24 * 60 * 60 * 1000;
 export const MCP_TOKEN_PREFIX = 'br-mcp-';
@@ -39,7 +40,31 @@ const MAX_DAYS = 365;
 const NAME_MAX = 60;
 const LICENSE_RECHECK_MS = DAY;
 const LAST_USED_EVERY_MS = 60 * 60 * 1000;   // `last_used_at` se escribe como mucho una vez por hora
-const PROTOCOLS = ['2025-06-18', '2025-03-26', '2024-11-05'];
+// Dos épocas del protocolo (ver handleMessage). LEGACY: con `initialize`; el primero es el que se
+// contesta si el cliente pide uno que no está. MODERN: sin handshake, cada petición lleva su
+// versión en `_meta` (revisión 2026-07-28).
+const PROTOCOLS = ['2025-06-18', '2025-11-25', '2025-03-26', '2024-11-05'];
+const MODERN_PROTOCOLS = ['2026-07-28'];
+const META_VERSION = 'io.modelcontextprotocol/protocolVersion';
+const SKILLS_EXT = 'io.modelcontextprotocol/skills';
+const CAPABILITIES = {
+  tools: { listChanged: false },
+  prompts: { listChanged: false },
+  resources: {},
+  extensions: { [SKILLS_EXT]: {} },
+};
+// Resultados que se pueden cachear (2026-07-28 · CacheableResult, y skills/* de la extensión).
+// La lista de tools depende de los permisos del token: privada. Las skills, iguales para todos.
+const CACHE = {
+  'server/discover': ['private', 300000],
+  'tools/list': ['private', 300000],
+  'prompts/list': ['public', 300000],
+  'resources/list': ['public', 300000],
+  'resources/templates/list': ['public', 300000],
+  'resources/read': ['public', 300000],
+  'skills/list': ['public', 300000],
+  'skills/get': ['public', 300000],
+};
 // Permisos de un token. 'read' va siempre; los otros, solo si el usuario los marca al crearlo.
 export const SCOPES = ['read', 'write', 'text', 'library', 'upload', 'delete'];
 const CHANGES_KEPT_DAYS = 30;
@@ -62,6 +87,9 @@ const INSTRUCTIONS = [
   'Empieza por `list_books` para conocer los bookIds; `get_highlights` y `get_notes` aceptan',
   'también `book` con parte del título. Para preguntar a toda la biblioteca («¿qué tenemos sobre',
   'X?»), `search_library` (si el token puede leer el texto de los libros).',
+  'Para estudiar un mazo por voz (el agente pregunta, el lector responde en alto y se apunta la nota)',
+  'hay una guía lista: el prompt `estudio-por-voz` (prompts/get) o la skill',
+  '`skill://bookreader/estudio-por-voz/SKILL.md` (skills/list, resources/read).',
 ].join(' ');
 
 const json = (obj, status, headers = {}) => new Response(JSON.stringify(obj), {
@@ -340,35 +368,83 @@ export function r2Provider(env, user, raw, { canWrite = false, agent = null, tra
   };
 }
 
-function rpcError(id, code, message) {
-  return { jsonrpc: '2.0', id: id ?? null, error: { code, message } };
+function rpcError(id, code, message, data) {
+  return { jsonrpc: '2.0', id: id ?? null, error: { code, message, ...(data !== undefined ? { data } : {}) } };
 }
 
+// Dos épocas a la vez, como permite la revisión 2026-07-28 («dual-era»):
+//   - LEGACY (Claude Code, Hermes, claude.ai… hasta 2025-11-25): `initialize` y después
+//     peticiones sin versión. Se contesta como siempre; las capacidades nuevas (prompts,
+//     resources, la extensión de skills) van en el `initialize` y un cliente viejo las ignora.
+//   - MODERN (2026-07-28): sin handshake; cada petición lleva su versión en
+//     `_meta["io.modelcontextprotocol/protocolVersion"]`. `server/discover` da las capacidades,
+//     todo resultado lleva `resultType` y los cacheables `ttlMs`/`cacheScope`.
+// El servidor no guarda estado entre peticiones en ninguna de las dos: cada POST se basta solo.
 async function handleMessage(msg, source) {
   if (!msg || msg.jsonrpc !== '2.0' || typeof msg.method !== 'string') return rpcError(msg?.id, -32600, 'Invalid Request');
   const isNotification = msg.id === undefined || msg.id === null;
   if (isNotification) return null;   // notifications/initialized y compañía: nada que responder
   const p = msg.params || {};
+  const asked = p._meta && typeof p._meta === 'object' ? p._meta[META_VERSION] : undefined;
+  if (asked !== undefined && !MODERN_PROTOCOLS.includes(asked)) {
+    return rpcError(msg.id, -32022, 'Unsupported protocol version', { supported: [...MODERN_PROTOCOLS, ...PROTOCOLS], requested: asked });
+  }
+  const modern = asked !== undefined;
+  const out = await dispatch(msg, p, source);
+  if (!out || !out.result || !modern) return out;
+  const cache = CACHE[msg.method];
+  return { ...out, result: { resultType: 'complete', ...out.result, ...(cache ? { cacheScope: cache[0], ttlMs: cache[1] } : {}) } };
+}
+
+async function dispatch(msg, p, source) {
+  const ok = (result) => ({ jsonrpc: '2.0', id: msg.id, result });
   switch (msg.method) {
     case 'initialize':
-      return {
-        jsonrpc: '2.0', id: msg.id,
-        result: {
-          protocolVersion: PROTOCOLS.includes(p.protocolVersion) ? p.protocolVersion : PROTOCOLS[0],
-          capabilities: { tools: { listChanged: false } },
-          serverInfo: SERVER_INFO,
-          instructions: INSTRUCTIONS,
-        },
-      };
+      return ok({
+        protocolVersion: PROTOCOLS.includes(p.protocolVersion) ? p.protocolVersion : PROTOCOLS[0],
+        capabilities: CAPABILITIES,
+        serverInfo: SERVER_INFO,
+        instructions: INSTRUCTIONS,
+      });
+    case 'server/discover':
+      return ok({
+        supportedVersions: [...MODERN_PROTOCOLS, ...PROTOCOLS],
+        capabilities: CAPABILITIES,
+        instructions: INSTRUCTIONS,
+        _meta: { 'io.modelcontextprotocol/serverInfo': SERVER_INFO },
+      });
     case 'ping':
-      return { jsonrpc: '2.0', id: msg.id, result: {} };
+      return ok({});
     case 'tools/list':
-      return { jsonrpc: '2.0', id: msg.id, result: { tools: toolsFor(source) } };
+      return ok({ tools: toolsFor(source) });
     case 'tools/call':
       if (source.overLimit && await source.overLimit()) {
-        return { jsonrpc: '2.0', id: msg.id, result: { content: [{ type: 'text', text: TOO_MANY_CALLS }], isError: true } };
+        return ok({ content: [{ type: 'text', text: TOO_MANY_CALLS }], isError: true });
       }
-      return { jsonrpc: '2.0', id: msg.id, result: await callTool(source, p.name, p.arguments) };
+      return ok(await callTool(source, p.name, p.arguments));
+    case 'prompts/list':
+      return ok({ prompts: listPrompts() });
+    case 'prompts/get': {
+      const prompt = getPrompt(p.name, p.arguments);
+      if (!prompt) return rpcError(msg.id, -32602, 'No hay ningún prompt «' + p.name + '». Hay: ' + listPrompts().map((x) => x.name).join(', ') + '.');
+      return ok(prompt);
+    }
+    case 'resources/list':
+      return ok({ resources: await skillResources() });
+    case 'resources/templates/list':
+      return ok({ resourceTemplates: [] });
+    case 'resources/read': {
+      const c = typeof p.uri === 'string' ? await readSkillResource(p.uri) : null;
+      if (!c) return rpcError(msg.id, -32602, 'No se sirve ningún recurso en ' + (p.uri || '(sin uri)'), { uri: p.uri ?? null });
+      return ok({ contents: [c] });
+    }
+    case 'skills/list':
+      return ok({ skills: await listSkills() });
+    case 'skills/get': {
+      const skill = typeof p.uri === 'string' ? await getSkill(p.uri) : null;
+      if (!skill) return rpcError(msg.id, -32602, 'No skill is served at ' + (p.uri || '(sin uri)'));
+      return ok({ skill });
+    }
     default:
       return rpcError(msg.id, -32601, 'Method not found: ' + msg.method);
   }

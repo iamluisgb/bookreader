@@ -74,6 +74,14 @@ function dayOf(ts) {
   return Math.floor((d.getTime() - d.getTimezoneOffset() * 60000) / 86400000);
 }
 
+/**
+ * «Hoy» para el lector, en días desde epoch: la medianoche que cuenta es la suya, no la del
+ * proceso (el Worker vive en UTC). `tzOffset` con el signo de Date#getTimezoneOffset.
+ */
+export function readerToday(now, tzOffset) {
+  return Math.floor((now - tzOffset * 60000) / 86400000);
+}
+
 /** Tarjetas vivas de un mazo: un tombstone del sync no cuenta ni se lista. */
 function liveCards(cards) {
   return (Array.isArray(cards) ? cards : []).filter((c) => c && !c.deleted);
@@ -132,6 +140,7 @@ function cardRow(c) {
     srs: c.srs
       ? {
           due: c.srs.due ?? null,
+          dueDate: Number.isFinite(c.srs.due) ? new Date(c.srs.due * 86400000).toISOString().slice(0, 10) : null,
           reps: c.srs.reps ?? 0,
           stability: c.srs.stability ?? null,
           difficulty: c.srs.difficulty ?? null,
@@ -427,7 +436,9 @@ const GET_DECK = {
     'Las tarjetas de UN mazo: frente, dorso, capítulo de origen, si está suspendida y su ' +
     'estado de repaso (`due`, `reps`, `stability`, `difficulty`; una tarjeta sin `srs` es ' +
     'nueva). El mazo se identifica por `deckUid` (sale en `list_decks`) o por `scope` (el ' +
-    'ámbito del libro para el que se generó). Con `limit` se pagina un mazo grande.',
+    'ámbito del libro para el que se generó). Con `limit` se pagina un mazo grande. Para ESTUDIAR, ' +
+    '`dueOnly: true`: solo las que tocan hoy para el lector (con su `tzOffset`), primero las vencidas ' +
+    '(la más atrasada antes) y después las nuevas; `due` son días desde epoch y `dueDate` el mismo día como fecha.',
   capability: 'hasAgentData',
   inputSchema: {
     type: 'object',
@@ -443,6 +454,8 @@ const GET_DECK = {
         maximum: DECK_LIMIT_MAX,
         description: 'Máximo de tarjetas a devolver (100 por defecto, 500 como tope).',
       },
+      dueOnly: { type: 'boolean', description: 'Solo las que tocan hoy: vencidas primero y luego las nuevas. Sin suspendidas.' },
+      tzOffset: { type: 'integer', minimum: -840, maximum: 720, description: 'Con dueOnly: minutos, como Date#getTimezoneOffset del lector (España en invierno: -60). Decide qué día es «hoy». 0 por defecto.' },
     },
     additionalProperties: false,
   },
@@ -474,7 +487,20 @@ const GET_DECK = {
           (disponibles ? ' Mazos disponibles: ' + disponibles + '.' : ' El libro no tiene mazos.'),
       );
     }
-    const cards = liveCards(deck.cards);
+    if (args.dueOnly !== undefined && typeof args.dueOnly !== 'boolean') throw new ToolError('«dueOnly» es true o false.');
+    const tz = optionalInt(args, 'tzOffset', { min: -840, max: 720, def: 0 });
+    const live = liveCards(deck.cards);
+    let cards = live;
+    let study = null;
+    if (args.dueOnly) {
+      const today = readerToday(Date.now(), tz);
+      const due = live.filter((c) => !c.suspended && c.srs && c.srs.reps > 0 && c.srs.due <= today)
+        .sort((x, y) => (x.srs.due - y.srs.due));
+      // Nuevas = sin repasar (sin srs o con reps 0), en el orden del mazo.
+      const fresh = live.filter((c) => !c.suspended && (!c.srs || !c.srs.reps));
+      cards = [...due, ...fresh];
+      study = { today, todayDate: new Date(today * 86400000).toISOString().slice(0, 10), tzOffset: tz, due: due.length, new: fresh.length };
+    }
     const page = cards.slice(0, limit).map(cardRow);
     return {
       source: source.kind,
@@ -486,6 +512,7 @@ const GET_DECK = {
       scope: deck.scope || null,
       cardType: deck.cardType || null,
       total: cards.length,
+      ...(study ? { deckCards: live.length, study } : {}),
       limit,
       returned: page.length,
       truncated: cards.length > page.length,
@@ -526,6 +553,9 @@ function attemptOk(a) {
   if (a.mode === 'choice' || a.mode === 'widget') return a.exact === true;
   if (a.mode === 'written') return a.verdict === 'good';
   if (a.mode === 'reveal') return a.grade in GRADE_OK ? GRADE_OK[a.grade] : null;
+  // Estudio por voz: juzga el agente. Con veredicto manda el veredicto, como en `written`; sin
+  // él, la nota que puso el agente.
+  if (a.mode === 'spoken') return a.verdict ? a.verdict === 'good' : a.grade in GRADE_OK ? GRADE_OK[a.grade] : null;
   return null;
 }
 
@@ -538,7 +568,7 @@ const GET_ATTEMPTS = {
   description:
     'Lo que el lector ha practicado de UN libro (registro de intentos): cada repaso de tarjeta y ' +
     'cada ejercicio, con su modo (`reveal` = solo girar y autoevaluarse, `written` = escribió la ' +
-    'respuesta, `choice` = pregunta con opciones, `widget` = ejercicio como la matriz), si salió ' +
+    'respuesta, `spoken` = la dijo en voz alta a un agente que la juzgó, `choice` = pregunta con opciones, `widget` = ejercicio como la matriz), si salió ' +
     'bien y la latencia. Trae un `summary` ya calculado: por modo, el acierto total y el acierto ' +
     'A LA PRIMERA (el primer intento de cada tarjeta), y las matrices generadas frente a las ' +
     'hechas. Es lo que dice si un tipo de pregunta enseña: si el acierto a la primera ronda el ' +
@@ -550,7 +580,7 @@ const GET_ATTEMPTS = {
       bookId: { type: 'string', description: 'Id del libro, tal como sale en `list_books`.' },
       book: { type: 'string', description: 'O el título del libro (o parte de él), si no sabes su id.' },
       deckUid: { type: 'string', description: 'Solo los intentos de las tarjetas de este mazo (y sus ejercicios).' },
-      mode: { type: 'string', enum: ['reveal', 'written', 'choice', 'widget'], description: 'Solo un modo.' },
+      mode: { type: 'string', enum: ['reveal', 'written', 'spoken', 'choice', 'widget'], description: 'Solo un modo.' },
       days: { type: 'integer', minimum: 1, maximum: 3650, description: 'Solo los de los últimos N días.' },
       limit: { type: 'integer', minimum: 0, maximum: ATTEMPT_LIMIT_MAX, description: 'Intentos a listar, los más recientes primero (100 por defecto; 0 = solo el resumen).' },
     },
@@ -596,6 +626,7 @@ const GET_ATTEMPTS = {
       m.correctRate = rate(m.correct, m.judged);
       m.firstTry.rate = rate(m.firstTry.correct, m.firstTry.cards);
     }
+    if (byMode.spoken) byMode.spoken.note = 'por voz: el lector respondió en alto y el agente juzgó (veredicto good, o la nota si no hay veredicto)';
     if (byMode.reveal) byMode.reveal.note = 'autoevaluado: la nota (hard, good o easy cuentan como acierto) la pone el propio lector';
     const cells = all.filter((a) => a.mode === 'widget' && a.widget).reduce((s, a) => ({ correct: s.correct + (a.widget.correct || 0), total: s.total + (a.widget.total || 0) }), { correct: 0, total: 0 });
     const done = new Set(all.filter((a) => a.mode === 'widget').map((a) => a.cardHash));
@@ -615,6 +646,7 @@ const GET_ATTEMPTS = {
       ...(a.widget ? { widget: { type: a.widget.type, correct: a.widget.correct, total: a.widget.total } } : {}),
       // Lo que escribió el lector es texto suyo: solo con el permiso de leer texto.
       ...(source.canReadText && a.answer != null ? { answer: a.answer } : {}),
+      ...(source.canReadText && a.comment != null ? { comment: a.comment } : {}),
     }));
     return {
       source: source.kind,

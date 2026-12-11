@@ -3,6 +3,37 @@
 Registro histórico de lo entregado. Lo **pendiente** vive en [`BACKLOG.md`](BACKLOG.md).
 Los IDs (`E*`, `F*`, `T*`, `B*`) se conservan para trazar con el histórico de git.
 
+## 2026-12-11 — Estudio por voz desde el MCP; skills y prompts servidos por el MCP
+
+Para estudiar los mazos con un agente de voz (Hermes, ChatGPT voz…) conectado al MCP: el agente
+pregunta la tarjeta, el lector contesta con sus palabras, el agente juzga, explica lo fallado con
+el pasaje del libro y apunta la nota.
+
+- **`review_cards` con modo y veredicto** (`mcp/src/write-tools.mjs`): por repaso, `mode`
+  (`reveal` por defecto, `spoken`, `written`) y, con los dos últimos, `answer`, `verdict`
+  (good · partial · wrong, el vocabulario del corrector de la app) y `comment` (campo nuevo del
+  intento, solo si llega). Sin campos nuevos el intento es idéntico al de antes (test que fija sus
+  claves). La respuesta trae `mode` y `dueDate`. `get_attempts` resume `spoken` aparte (acierto por
+  veredicto o, sin él, por la nota) y filtra por él.
+- **La app con un modo nuevo en el registro** (`app/js/ai/study-stats.js`): `spoken` cuenta como
+  practicado (no como «solo girar») y en la retención; fuera de la calibración, porque ahí la nota
+  también la pone el agente. El sync de intentos es unión por uid y no mira el modo.
+- **`get_deck` con `dueOnly`** (+ `tzOffset`): solo lo que toca hoy para el lector, vencidas
+  primero (la más atrasada antes) y luego las nuevas, con `study {today, due, new}`; `dueDate`
+  (fecha) junto a `due` (días desde epoch) en todas las tarjetas.
+- **`get_passage`** (`mcp/src/text-tools.mjs`, permiso texto): el pasaje de un ancla `aN` y sus
+  vecinos del mismo capítulo, ~300 palabras (`words` 50-1500).
+- **Skills por MCP** (extensión `io.modelcontextprotocol/skills`, SEP-2640, revisión 2026-07-28;
+  `mcp/src/skills.mjs` y `workers/sync/src/mcp.js`): `server/discover`, `skills/list`,
+  `skills/get`, `resources/list|read|templates/list` sobre `skill://bookreader/…` con manifiesto
+  (sha256 y tamaño de los bytes servidos). El servidor atiende las dos épocas: `initialize`
+  (≤ 2025-11-25, misma forma de respuesta y ahora también 2025-11-25) y peticiones con la versión
+  en `_meta` (`resultType`, `ttlMs`/`cacheScope`, `-32022` con una versión desconocida). Sirve la
+  skill **`estudio-por-voz`**, también como **prompt MCP** (`prompts/list|get`), y las
+  `instructions` la mencionan.
+- **Tests:** `workers/sync/test/mcp-voice.test.mjs` (11), `tests/analysis-study.spec.ts`
+  (intentos de voz en estadísticas y en la pantalla de Análisis).
+
 ## 2026-12-08 — PDF nuevo en scroll; portada para los libros que llegan sin ella
 
 - **Modo al abrir un PDF** (`pdf-reader.js`): uno que se abre por primera vez (sin modo ni
