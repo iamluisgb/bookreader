@@ -3,6 +3,52 @@
 Registro histórico de lo entregado. Lo **pendiente** vive en [`BACKLOG.md`](BACKLOG.md).
 Los IDs (`E*`, `F*`, `T*`, `B*`) se conservan para trazar con el histórico de git.
 
+## 2026-12-11 — Estudio por voz, fallos de la prueba real: OAuth de claude.ai, lentitud y tandas
+
+Luis probó el estudio por voz con su agente: repasar hablando funcionaba; fallaban tres cosas.
+
+- **OAuth: «cliente OAuth desconocido» antes del consentimiento.** Reproducido en producción con el
+  documento CIMD real de claude.ai (`https://claude.ai/oauth/mcp-oauth-client-metadata`). Causa:
+  `cimdClient` pedía el documento con `fetch(…, {redirect: 'error'})`, que en Workers **lanza**
+  («"error" won't be implemented»); el `catch` lo volvía `null` y TODO cliente CIMD salía
+  desconocido. Los tests usaban el `fetch` de Node, que sí lo admite. Ahora `redirect: 'manual'` y
+  un 3xx se rechaza; el fetch simulado del test lanza como workerd. El error de `/authorize` dice el
+  `client_id`, el motivo (registro dinámico desconocido, documento que no baja, redirige, no es
+  JSON, `client_id` que no casa, sin `redirect_uris`) y cómo recuperarse (quitar y volver a añadir el
+  conector, o token personal), y queda en el log. Los clientes de DCR no los borra el cron: no era
+  la otra hipótesis. **Segundo fallo encontrado en la misma prueba:** sin `scope` en la petición
+  (claude.ai no lo manda) el consentimiento proponía solo `read` (`normScopes` siempre añade
+  `read`), así que el agente no habría podido apuntar notas; ahora propone el tope entero.
+  Commits `a123914` y `58f0117`; rendimiento y `next_cards`, `cbce4f7`.
+- **Lentitud de `list_books`/`list_decks`** (12-13 s medidos con ~90 libros): cada libro eran tres
+  idas y vueltas EN SERIE (fila en D1, reserva de cuota en D1 y R2). Ahora la fuente precarga lo que
+  va a recorrer y el Worker lee con `readMany`: filas en una consulta, una reserva para el lote y R2
+  en paralelo (6). Respuestas en JSON compacto y `list_decks` sin libros vacíos por defecto
+  (`includeEmpty`), con `tzOffset` y total de vencidas. `list_books` conserva sus campos (lo leen
+  `br-audit`, `br-upload` y las skills).
+- **`next_cards`** (nueva): las N siguientes que tocan hoy —vencidas, la más atrasada antes, y luego
+  nuevas— de un mazo, un libro o todo, con lo justo para preguntar y un cursor por clave de orden
+  (lo puntuado sale solo; lo saltado no se repite). La skill/prompt `estudio-por-voz` la usa.
+- **Medido en producción (token de Luis, solo lectura; 3-5 llamadas):**
+
+  | Tool | Antes | Después |
+  | --- | --- | --- |
+  | `list_books` | 11,9–13,0 s · 61,6 KB | 1,2–1,9 s · 44,7 KB |
+  | `list_decks` | 11,9–14,0 s · 44,7 KB | 1,2–1,4 s · 16,8 KB |
+  | `next_cards` (n=10) | — | 1,2–1,3 s · 6,6 KB |
+  | `get_deck` dueOnly (referencia) | 0,5 s | 0,5 s |
+
+- **Probado en producción con la cuenta de humo** (`BOOKREADER_SYNC_SMOKE_LICENSE`, layout propio
+  de dos ficheros, borrado al acabar): CIMD de claude.ai y DCR → consentimiento (propone
+  `read write`) → `/token` → `initialize`, `tools/list` (27, con `next_cards`), `list_decks`,
+  `next_cards` con cursor, `review_cards` `spoken` y `next_cards` sin la puntuada → `/revoke` y 401.
+  `client_id` perdido y CIMD roto → 400 con el texto nuevo.
+- **Tests:** `mcp-oauth.test.mjs` (+2), `mcp-study.test.mjs` (5 nuevos: orden, filtros, cursor tras
+  `review_cards`, `list_decks`, y que recorrer 42 libros cuesta ≤12 sentencias D1 en vez de 90),
+  `test:sync` 149/149, `test:mcp` 131/131, E2E del MCP y del consentimiento 20/20.
+- **Desplegado:** Worker `54affaf1-b4ee-4438-824c-de409cca4d25`; ayuda (es/en) con `next_cards` y
+  «si sale cliente OAuth desconocido».
+
 ## 2026-12-11 — OAuth en el MCP remoto: ChatGPT, claude.ai y otros clientes con navegador
 
 ChatGPT solo conecta servidores MCP propios por OAuth (o sin autenticación): no admite un token en

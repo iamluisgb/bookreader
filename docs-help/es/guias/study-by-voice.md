@@ -45,8 +45,9 @@ ChatGPT y claude.ai no cargan la skill, pero el servidor les dice que existe. Ba
 
 ## Qué hace el agente en una sesión
 
-1. **Elige qué repasar.** Te pregunta libro o capítulo, o propone el mazo con más tarjetas vencidas.
-   Pide solo las que tocan hoy, según tu zona horaria: primero las vencidas, después las nuevas.
+1. **Elige qué repasar.** Te pregunta libro, mazo o todo. Pide las que tocan hoy por tandas de
+   diez, según tu zona horaria: primero las vencidas, después las nuevas. Cuando acaba una tanda,
+   pide la siguiente sin volver a empezar.
 2. **Pregunta.** Convierte cada tarjeta en una pregunta natural (nunca lee la sintaxis de las
    tarjetas de huecos) y espera, sin pistas salvo que las pidas.
 3. **Juzga el fondo, no la redacción.** Si está bien, lo dice en una frase y añade el matiz que
@@ -86,15 +87,17 @@ ChatGPT y claude.ai no cargan la skill, pero el servidor les dice que existe. Ba
 
 | Paso | Herramienta | Argumentos clave |
 | --- | --- | --- |
-| Mazos con vencidas | `list_decks` | — |
-| Lo que toca hoy | `get_deck` | `deckUid`, `dueOnly: true`, `tzOffset` (minutos, como `Date#getTimezoneOffset`: −60 en invierno y −120 en verano en la España peninsular), `limit` |
+| La siguiente tanda | `next_cards` | `tzOffset` (minutos, como `Date#getTimezoneOffset`: −60 en invierno y −120 en verano en la España peninsular), `n` (10 por defecto), y opcionales `bookId` o `deckUid`; para seguir, `cursor` = el `nextCursor` anterior |
+| Mazos con vencidas (si quieres proponer uno) | `list_decks` | `tzOffset` |
 | Explicar un fallo | `get_passage` | `bookId`, `src` de la tarjeta (`a1402` o `[[a1402]]`), `words` (50–1500, por defecto 300) |
-| Apuntar la nota | `review_cards` | `deckUid`, `tzOffset`, `reviews: [{uid, rating, reviewId, latencyMs, mode: "spoken", answer, verdict, comment}]`; prueba antes con `dry_run: true` |
+| Apuntar la nota | `review_cards` | `bookId` y `deckUid` de la tarjeta, `tzOffset`, `reviews: [{uid, rating, reviewId, latencyMs, mode: "spoken", answer, verdict, comment}]`; prueba antes con `dry_run: true` |
 | Una tarjeta nueva | `add_cards` | con su `src` |
 
 `rating` es again, hard, good o easy y es lo que mueve el calendario. `verdict` es good, partial o
 wrong y queda en el historial. `reviewId` es un identificador único por repaso: repetir la llamada
-no apunta el repaso dos veces. Apunta solo el primer intento de cada tarjeta.
+no apunta el repaso dos veces. Apunta solo el primer intento de cada tarjeta. `next_cards` ya no
+devuelve lo que puntuaste, y una tarjeta que saltaste no vuelve en esa pasada. Para estudiar no hace
+falta `list_books`.
 
 ## Siguiente paso
 

@@ -279,7 +279,7 @@ test('skills/list, skills/get y resources/read: el manifiesto casa con los bytes
   assert.equal(sk.resources[0].size, bytes.length);
   assert.equal(sk.resources[0].digest, 'sha256:' + createHash('sha256').update(bytes).digest('hex'));
   assert.match(read.contents[0].text, /^---\nname: estudio-por-voz\ndescription: "/);
-  for (const w of ['dueOnly', 'get_passage', 'mode: "spoken"', 'review_cards', 'verdict']) assert.ok(read.contents[0].text.includes(w), w);
+  for (const w of ['next_cards', 'nextCursor', 'get_passage', 'mode: "spoken"', 'review_cards', 'verdict']) assert.ok(read.contents[0].text.includes(w), w);
   const got = (await rpc(s.e, t, 'skills/get', { _meta: META(), uri: SKILL })).result;
   assert.deepEqual(got.skill, sk);
   assert.equal((await rpc(s.e, t, 'skills/get', { _meta: META(), uri: 'skill://bookreader/otra/SKILL.md' })).error.code, -32602);

@@ -95,13 +95,14 @@ node cli.mjs --dir ~/bookreader-layout reading_stats '{"range":"7d"}'
 
 | Tool | Argumentos | Qué devuelve |
 | --- | --- | --- |
-| `list_books` | — | Libros con contadores (subrayados, marcadores, notas, conversaciones), última actividad y última posición. |
+| `list_books` | — | Libros con contadores (subrayados, marcadores, notas, conversaciones), última actividad y última posición. Con el sync de BookReader, también autor, estado, estanterías, formato, tamaño y `fileInSync`. ~1,3 s y ~40 KB con 90 libros: para estudiar no hace falta (ver `next_cards`). |
 | `get_highlights` | `bookId` o `book`, `limit?`, `offset?` | Subrayados del libro con texto, nota, capítulo/página, color y CFI. |
 | `get_notes` | `bookId` o `book`, `limit?`, `offset?` | Notas de libreta con `fieldKey`, etiqueta, objetivo y conversación de origen. |
 | `search_highlights` | `query`, `bookId?`/`book?`, `limit?` | Busca en el texto de los subrayados y en sus notas, sin distinguir mayúsculas ni acentos. Todos los términos deben aparecer (AND). |
 | `reading_stats` | `range?`, `bookId?`/`book?`, `groupBy?` | **Solo F2.** Minutos, palabras y unidades de lectura real, con desglose por día/semana/mes y por libro. |
-| `list_decks` | `bookId?`/`book?` | **Solo F2.** Mazos de flashcards con contadores de repaso: tarjetas, vencidas hoy, nuevas y suspendidas. Sin el texto de las tarjetas. |
+| `list_decks` | `bookId?`/`book?`, `tzOffset?`, `includeEmpty?` | **Solo F2.** Mazos de flashcards con contadores de repaso: tarjetas, vencidas hoy, nuevas y suspendidas, y el total `due` de todo lo listado. Sin el texto de las tarjetas. Sin libro solo salen los libros que tienen mazos (`includeEmpty: true` para todos); con `tzOffset`, «hoy» es el del lector. |
 | `get_deck` | `bookId` o `book`, `deckUid?` (o `deckId?`/`scope?`), `limit?`, `dueOnly?`, `tzOffset?` | **Solo F2.** Las tarjetas de un mazo: frente, dorso, capítulo, suspensión y estado SRS (`due` en días desde epoch y `dueDate` como fecha, `reps`, `stability`, `difficulty`). Con `dueOnly: true`, solo las que tocan hoy para el lector (su `tzOffset`): vencidas primero, la más atrasada antes, y después las nuevas, con un bloque `study` (`today`, `due`, `new`); las opciones de las `mcq` y los ejercicios del mazo (`exercises`: matrices con su «la última vez»). Mejor por `deckUid`: el `deckId` numérico cambia de un dispositivo a otro. |
+| `next_cards` | `bookId?`/`book?`, `deckUid?`, `n?` (10; tope 50), `tzOffset?`, `cursor?`, `includeNew?` | **Solo F2.** La siguiente tanda para estudiar: las N tarjetas que tocan hoy, vencidas primero (la más atrasada antes) y luego nuevas (sin suspendidas), de un mazo, un libro o toda la biblioteca. Por tarjeta, lo justo para preguntar y apuntar la nota: `uid`, `deckUid`, `bookId`, `kind` (`due`·`new`), `type`, `front`, `back`, `options` (mcq: `text`, `correct`) y `src`; los nombres van una vez en `books` y `decks`. `nextCursor` pide la tanda siguiente (null = no quedan): lo puntuado con `review_cards` sale solo y lo saltado no se repite en la pasada. |
 | `get_attempts` | `bookId` o `book`, `deckUid?`, `mode?`, `days?`, `limit?` | **Solo F2.** Intentos de repaso y de ejercicios de un libro (P42) con un resumen: acierto total y **a la primera** por modo (`reveal`, `written`, `spoken`, `choice`, `widget`), celdas de matriz acertadas y matrices generadas frente a hechas. Lo escrito por el lector, solo con permiso de texto. |
 | `list_artifacts` | `bookId?`/`book?`, `kind?` | **Solo F2.** Qué salió del Studio (summary, mindmap, infographic, figures), con una `preview` de como mucho 200 caracteres: nunca el contenido entero. |
 | `get_artifact` | `bookId` o `book`, `key` | **Solo F2.** El `result` completo de un artefacto, serializado, con tope de 20000 caracteres (`truncated: true` y `totalChars` si se recorta). |
@@ -188,7 +189,7 @@ libros que ya ha troceado (al usar en ellos el agente, la búsqueda o el estudio
 `app/js/sync/book-text-build.js`: pensado para que ninguna tool lea el libro entero (el Worker
 tiene muy poco tiempo de CPU por petición).
 
-Los resultados van como JSON en el contenido de la tool. Los errores esperables (libro
+Los resultados van como JSON **compacto** (sin sangrado: en voz cada KB cuenta) en el contenido de la tool. Los errores esperables (libro
 o mazo desconocido, argumento que falta, rango que no existe) se devuelven como resultado con
 `isError` y un mensaje que el modelo puede leer y corregir: la sesión no se cae.
 
@@ -373,6 +374,20 @@ permisos de sus tokens creados a mano que sigan vivos, y el Worker lo vuelve a c
 (`403 scope_exceeds`). Sin ningún token creado a mano, OAuth solo puede leer. Para dar a ChatGPT
 permiso de escritura o de texto, primero tiene que existir un token con ese permiso.
 
+Si el cliente no manda `scope` (claude.ai por CIMD no lo manda), el consentimiento **propone todo
+el tope** y el usuario desmarca lo que no quiera; un `scope` con nombres que no son de aquí (`openid`)
+cuenta como no mandado.
+
+**«Cliente OAuth desconocido».** `/authorize` responde `400` en texto (no redirige: no se sabe
+adónde) con el `client_id`, el motivo y cómo recuperarse. Motivos: el `client_id` de registro
+dinámico no está en este servidor (se perdió o es de otro), o el documento CIMD no baja, redirige,
+pasa de 10 KB, no es JSON, su `client_id` no es su URL o no trae `redirect_uris` válidas. Arreglo
+para el usuario: quitar el conector en el cliente y volver a añadirlo (se registra de nuevo); si no,
+token personal en cabecera. Hasta el 11-dic-2026 **todo CIMD fallaba en producción** así: el Worker
+pedía el documento con `redirect: 'error'`, que en Workers lanza una excepción («won't be
+implemented»); ahora va con `redirect: 'manual'` y un 3xx se rechaza. El Worker deja en el log
+`oauth authorize: cliente desconocido: <client_id> — <motivo>`.
+
 **Caducidad y revocación.** El token OAuth caduca a los **90 días**. Sale en Ajustes → Datos →
 Agentes con el nombre del cliente y se revoca ahí al momento, como los demás; el cliente también
 puede revocarlo por `/revoke`. «Empezar de cero» los anula todos. La petición de consentimiento
@@ -493,22 +508,28 @@ El agente pide lo que toca, pregunta, juzga lo que oye, explica los fallos con e
 nota. Lo que se apunta es un repaso de verdad: FSRS, `srsAt` y un intento con `mode: "spoken"` que
 Análisis cuenta como practicado (pero no en la calibración, que es solo de lo escrito).
 
-**1. Qué toca hoy**: `get_deck` con `dueOnly` y el huso del lector (`tzOffset` como
-`Date#getTimezoneOffset`: −60 en invierno en España, −120 en verano).
+**1. Qué toca hoy**: `next_cards` con el huso del lector (`tzOffset` como `Date#getTimezoneOffset`:
+−60 en invierno en España, −120 en verano). Sin filtro recorre toda la biblioteca; con `bookId`/`book`
+o `deckUid`, ese libro o ese mazo. No hace falta llamar antes a `list_books` ni a `list_decks`.
 
 ```json
-{ "name": "get_deck", "arguments": { "book": "Designing Data", "dueOnly": true, "tzOffset": -60, "limit": 10 } }
+{ "name": "next_cards", "arguments": { "tzOffset": -60, "n": 10 } }
 ```
 
 ```json
-{ "deckUid": "…", "deckCards": 42,
-  "study": { "today": 20798, "todayDate": "2026-12-11", "tzOffset": -60, "due": 19, "new": 23 },
-  "cards": [ { "uid": "c-…", "type": "basic", "front": "¿Qué garantiza la linealizabilidad?", "back": "…",
-               "src": "a1402", "srs": { "due": 20795, "dueDate": "2026-12-08", "reps": 3, "stability": 4.1 } } ] }
+{ "today": 20798, "todayDate": "2026-12-11", "tzOffset": -60, "due": 19, "new": 23, "remaining": 32,
+  "returned": 10, "nextCursor": "WzAsMjA3OTUs…",
+  "books": { "0ce7…": "Designing Data-Intensive Applications" },
+  "decks": { "56b5…": { "name": "Cap. 9", "bookId": "0ce7…" } },
+  "cards": [ { "uid": "c-…", "deckUid": "56b5…", "bookId": "0ce7…", "kind": "due", "type": "basic",
+               "front": "¿Qué garantiza la linealizabilidad?", "back": "…", "src": "a1402" } ] }
 ```
 
 Primero las vencidas (la más atrasada antes), después las nuevas. Una tarjeta fallada que volvió a
-cero repeticiones cuenta como vencida, no como nueva.
+cero repeticiones cuenta como vencida, no como nueva. Para la tanda siguiente, el mismo filtro y
+`"cursor": "<nextCursor>"`. El cursor es la posición de la última entregada, no un número de página:
+lo que ya se puntuó desaparece de la lista y una tarjeta saltada no vuelve en esa pasada. Si hace
+falta el estado SRS completo de un mazo, `get_deck` con `dueOnly: true` sigue ahí.
 
 **2. Explicar un fallo con el libro**: `get_passage` con el `src` de la tarjeta (acepta `a1402` o
 `[[a1402]]`). Devuelve ~300 palabras alrededor del pasaje sin salir del capítulo (`words` de 50 a

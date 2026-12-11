@@ -1413,8 +1413,9 @@ pide el prompt.</p>
 «usa la guía de estudio por voz de BookReader».</p>
 <h2 id="que-hace-el-agente-en-una-sesion">Qué hace el agente en una sesión<a class="headerlink" href="#que-hace-el-agente-en-una-sesion" title="Permanent link">&para;</a></h2>
 <ol>
-<li><strong>Elige qué repasar.</strong> Te pregunta libro o capítulo, o propone el mazo con más tarjetas vencidas.
-   Pide solo las que tocan hoy, según tu zona horaria: primero las vencidas, después las nuevas.</li>
+<li><strong>Elige qué repasar.</strong> Te pregunta libro, mazo o todo. Pide las que tocan hoy por tandas de
+   diez, según tu zona horaria: primero las vencidas, después las nuevas. Cuando acaba una tanda,
+   pide la siguiente sin volver a empezar.</li>
 <li><strong>Pregunta.</strong> Convierte cada tarjeta en una pregunta natural (nunca lee la sintaxis de las
    tarjetas de huecos) y espera, sin pistas salvo que las pidas.</li>
 <li><strong>Juzga el fondo, no la redacción.</strong> Si está bien, lo dice en una frase y añade el matiz que
@@ -1456,14 +1457,14 @@ ver el viejo.</p>
 </thead>
 <tbody>
 <tr>
-<td>Mazos con vencidas</td>
-<td><code>list_decks</code></td>
-<td>—</td>
+<td>La siguiente tanda</td>
+<td><code>next_cards</code></td>
+<td><code>tzOffset</code> (minutos, como <code>Date#getTimezoneOffset</code>: −60 en invierno y −120 en verano en la España peninsular), <code>n</code> (10 por defecto), y opcionales <code>bookId</code> o <code>deckUid</code>; para seguir, <code>cursor</code> = el <code>nextCursor</code> anterior</td>
 </tr>
 <tr>
-<td>Lo que toca hoy</td>
-<td><code>get_deck</code></td>
-<td><code>deckUid</code>, <code>dueOnly: true</code>, <code>tzOffset</code> (minutos, como <code>Date#getTimezoneOffset</code>: −60 en invierno y −120 en verano en la España peninsular), <code>limit</code></td>
+<td>Mazos con vencidas (si quieres proponer uno)</td>
+<td><code>list_decks</code></td>
+<td><code>tzOffset</code></td>
 </tr>
 <tr>
 <td>Explicar un fallo</td>
@@ -1473,7 +1474,7 @@ ver el viejo.</p>
 <tr>
 <td>Apuntar la nota</td>
 <td><code>review_cards</code></td>
-<td><code>deckUid</code>, <code>tzOffset</code>, <code>reviews: [{uid, rating, reviewId, latencyMs, mode: "spoken", answer, verdict, comment}]</code>; prueba antes con <code>dry_run: true</code></td>
+<td><code>bookId</code> y <code>deckUid</code> de la tarjeta, <code>tzOffset</code>, <code>reviews: [{uid, rating, reviewId, latencyMs, mode: "spoken", answer, verdict, comment}]</code>; prueba antes con <code>dry_run: true</code></td>
 </tr>
 <tr>
 <td>Una tarjeta nueva</td>
@@ -1484,7 +1485,9 @@ ver el viejo.</p>
 </table>
 <p><code>rating</code> es again, hard, good o easy y es lo que mueve el calendario. <code>verdict</code> es good, partial o
 wrong y queda en el historial. <code>reviewId</code> es un identificador único por repaso: repetir la llamada
-no apunta el repaso dos veces. Apunta solo el primer intento de cada tarjeta.</p>
+no apunta el repaso dos veces. Apunta solo el primer intento de cada tarjeta. <code>next_cards</code> ya no
+devuelve lo que puntuaste, y una tarjeta que saltaste no vuelve en esa pasada. Para estudiar no hace
+falta <code>list_books</code>.</p>
 <h2 id="siguiente-paso">Siguiente paso<a class="headerlink" href="#siguiente-paso" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="../connect-an-agent/">Conecta un agente</a>.</li>

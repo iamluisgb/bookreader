@@ -838,6 +838,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#si-sale-cliente-oauth-desconocido" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Si sale «cliente OAuth desconocido»
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -1521,6 +1532,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#si-sale-cliente-oauth-desconocido" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Si sale «cliente OAuth desconocido»
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -1748,6 +1770,12 @@ nada en el servidor: el cliente se registra solo y tú das el permiso en BookRea
   mano.</li>
 <li>El enlace de permiso caduca a los 15 minutos: si tardas más, vuelve a empezar desde el cliente.</li>
 </ul>
+<h3 id="si-sale-cliente-oauth-desconocido">Si sale «cliente OAuth desconocido»<a class="headerlink" href="#si-sale-cliente-oauth-desconocido" title="Permanent link">&para;</a></h3>
+<p>La página dice qué cliente es (<code>client_id</code>) y por qué no se reconoce. Casi siempre se arregla
+<strong>quitando el conector en ChatGPT o claude.ai y volviendo a añadirlo</strong> con la misma URL: el cliente
+se registra de nuevo y la conexión empieza desde cero. Si sigue fallando, conecta con un token
+creado a mano (si tu cliente lo admite) y avísanos con el texto de la página. Hasta el 11 de
+diciembre de 2026 claude.ai siempre veía este error; ya está arreglado.</p>
 <h2 id="revocar">Revocar<a class="headerlink" href="#revocar" title="Permanent link">&para;</a></h2>
 <p>En <strong>Ajustes → Datos → Agentes (MCP)</strong> cada agente muestra su último uso. <strong>Revocar</strong> corta el acceso
 al instante, sea un token o una conexión OAuth. Un acceso por agente: si uno se filtra, revocas ese y

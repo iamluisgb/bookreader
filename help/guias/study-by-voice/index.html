@@ -1413,9 +1413,9 @@ the prompt.</p>
 BookReader's study-by-voice guide".</p>
 <h2 id="what-the-agent-does-in-a-session">What the agent does in a session<a class="headerlink" href="#what-the-agent-does-in-a-session" title="Permanent link">&para;</a></h2>
 <ol>
-<li><strong>Picks what to review.</strong> It asks for a book or chapter, or proposes the deck with the most
-   overdue cards. It only fetches what is due today in your time zone: overdue cards first, then
-   new ones.</li>
+<li><strong>Picks what to review.</strong> It asks for a book, a deck or everything. It fetches what is due today
+   in your time zone in batches of ten: overdue cards first, then new ones. When a batch runs out,
+   it asks for the next one without starting over.</li>
 <li><strong>Asks.</strong> It turns each card into a natural question (it never reads cloze syntax aloud) and
    waits, with no hints unless you ask.</li>
 <li><strong>Judges the substance, not the wording.</strong> If you are right, it says so in one sentence and adds
@@ -1457,14 +1457,14 @@ again.</p>
 </thead>
 <tbody>
 <tr>
-<td>Decks with due cards</td>
-<td><code>list_decks</code></td>
-<td>—</td>
+<td>The next batch</td>
+<td><code>next_cards</code></td>
+<td><code>tzOffset</code> (minutes, like <code>Date#getTimezoneOffset</code>: −60 in winter and −120 in summer in mainland Spain), <code>n</code> (10 by default), and optionally <code>bookId</code> or <code>deckUid</code>; to continue, <code>cursor</code> = the previous <code>nextCursor</code></td>
 </tr>
 <tr>
-<td>What is due today</td>
-<td><code>get_deck</code></td>
-<td><code>deckUid</code>, <code>dueOnly: true</code>, <code>tzOffset</code> (minutes, like <code>Date#getTimezoneOffset</code>: −60 in winter and −120 in summer in mainland Spain), <code>limit</code></td>
+<td>Decks with due cards (to suggest one)</td>
+<td><code>list_decks</code></td>
+<td><code>tzOffset</code></td>
 </tr>
 <tr>
 <td>Explain a mistake</td>
@@ -1474,7 +1474,7 @@ again.</p>
 <tr>
 <td>Record the grade</td>
 <td><code>review_cards</code></td>
-<td><code>deckUid</code>, <code>tzOffset</code>, <code>reviews: [{uid, rating, reviewId, latencyMs, mode: "spoken", answer, verdict, comment}]</code>; try it first with <code>dry_run: true</code></td>
+<td>the card's <code>bookId</code> and <code>deckUid</code>, <code>tzOffset</code>, <code>reviews: [{uid, rating, reviewId, latencyMs, mode: "spoken", answer, verdict, comment}]</code>; try it first with <code>dry_run: true</code></td>
 </tr>
 <tr>
 <td>A new card</td>
@@ -1485,7 +1485,8 @@ again.</p>
 </table>
 <p><code>rating</code> is again, hard, good or easy and drives the schedule. <code>verdict</code> is good, partial or wrong
 and is kept in the history. <code>reviewId</code> is a unique id per review: repeating the call does not record
-the review twice. Record only the first attempt at each card.</p>
+the review twice. Record only the first attempt at each card. <code>next_cards</code> no longer returns what you
+graded, and a card you skipped does not come back in that pass. Studying does not need <code>list_books</code>.</p>
 <h2 id="next-step">Next step<a class="headerlink" href="#next-step" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="../connect-an-agent/">Connect an AI agent</a>.</li>
