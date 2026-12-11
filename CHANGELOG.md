@@ -33,6 +33,12 @@ el pasaje del libro y apunta la nota.
   `instructions` la mencionan.
 - **Tests:** `workers/sync/test/mcp-voice.test.mjs` (11), `tests/analysis-study.spec.ts`
   (intentos de voz en estadísticas y en la pantalla de Análisis).
+- **Desplegado:** Worker `bookreader-sync` versión `515e4dd5-6001-41f8-863c-3e46acb71b26` y la app
+  como `bookreader-v298`. Probado contra producción: `initialize` (SDK de TypeScript 1.30.1 y de
+  Python 1.30.0, negocian 2025-11-25 y ven prompts, recursos y la extensión), `server/discover`,
+  `skills/list` + `resources/read` (digest y tamaño casan), `prompts/get`, `get_deck dueOnly` en
+  el mazo de DDIA cap. 8 (19 vencidas y 23 nuevas hoy), `get_passage a1402` y `review_cards`
+  `mode: spoken` solo en `dry_run` (ningún repaso real apuntado).
 
 ## 2026-12-08 — PDF nuevo en scroll; portada para los libros que llegan sin ella
 
