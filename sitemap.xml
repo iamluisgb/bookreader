@@ -140,6 +140,12 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://bookreader.raiatech.com/help/guias/set-up-ai-key/"/>
   </url>
   <url>
+    <loc>https://bookreader.raiatech.com/help/guias/study-by-voice/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://bookreader.raiatech.com/help/guias/study-by-voice/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://bookreader.raiatech.com/es/ayuda/guias/study-by-voice/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://bookreader.raiatech.com/help/guias/study-by-voice/"/>
+  </url>
+  <url>
     <loc>https://bookreader.raiatech.com/help/guias/sync-and-backup/</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://bookreader.raiatech.com/help/guias/sync-and-backup/"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://bookreader.raiatech.com/es/ayuda/guias/sync-and-backup/"/>
