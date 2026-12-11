@@ -127,6 +127,14 @@ Los nombres de los menús de ChatGPT cambian a menudo; estos son los de diciembr
   mano.
 - El enlace de permiso caduca a los 15 minutos: si tardas más, vuelve a empezar desde el cliente.
 
+### Si sale «cliente OAuth desconocido»
+
+La página dice qué cliente es (`client_id`) y por qué no se reconoce. Casi siempre se arregla
+**quitando el conector en ChatGPT o claude.ai y volviendo a añadirlo** con la misma URL: el cliente
+se registra de nuevo y la conexión empieza desde cero. Si sigue fallando, conecta con un token
+creado a mano (si tu cliente lo admite) y avísanos con el texto de la página. Hasta el 11 de
+diciembre de 2026 claude.ai siempre veía este error; ya está arreglado.
+
 ## Revocar
 
 En **Ajustes → Datos → Agentes (MCP)** cada agente muestra su último uso. **Revocar** corta el acceso

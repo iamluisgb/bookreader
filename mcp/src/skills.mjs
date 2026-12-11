@@ -23,11 +23,15 @@ de escritura (review_cards, add_cards) y de leer el texto de los libros (get_pas
 
 ## Inicio
 
-Pregúntame libro o capítulo, o propón el mazo con más vencidas: \`list_decks\` da por mazo
-\`due\` y \`new\`. Coge solo las que tocan hoy con
-\`get_deck {bookId, deckUid, dueOnly: true, tzOffset: -60, limit: 15}\`: vienen las vencidas
-primero y luego las nuevas, con \`due\` también como fecha (\`dueDate\`). \`tzOffset\` son minutos
-como Date#getTimezoneOffset: -60 en invierno y -120 en verano en la España peninsular.
+Pregúntame libro, mazo o «todo». Pide la tanda con
+\`next_cards {tzOffset: -60, n: 10}\` (y \`bookId\` o \`deckUid\` si elegí uno): trae las que
+tocan hoy, primero las vencidas (la más atrasada antes) y luego las nuevas, con lo justo para
+preguntar (\`uid\`, \`deckUid\`, \`bookId\`, \`type\`, \`front\`, \`back\`, \`options\`, \`src\`) y los
+nombres de libros y mazos en \`books\` y \`decks\`. Cuando se acabe la tanda, pide la siguiente
+con el mismo filtro y \`cursor\` = el \`nextCursor\` que te dio (null = no quedan). No hace falta
+listar antes: si quieres proponer un mazo, \`list_decks {tzOffset: -60}\` da por mazo \`due\` y
+\`new\`. \`tzOffset\` son minutos como Date#getTimezoneOffset: -60 en invierno y -120 en verano en
+la España peninsular. No llames a \`list_books\` para estudiar: no hace falta y es largo de leer.
 
 ## Cada tarjeta
 
@@ -51,7 +55,8 @@ otra vez con mis palabras. La tarjeta vuelve al final de la sesión.
 
 Registra cada primer intento con \`review_cards\`:
 \`{bookId, deckUid, tzOffset: -60, reviews: [{uid, rating, reviewId, latencyMs, mode: "spoken",
-answer, verdict, comment}]}\`. \`reviewId\` es un UUID nuevo por repaso (repetir la llamada no
+answer, verdict, comment}]}\`, con el \`bookId\` y el \`deckUid\` de la tarjeta (una llamada por
+mazo si la tanda mezcla varios). \`reviewId\` es un UUID nuevo por repaso (repetir la llamada no
 lo apunta dos veces). \`answer\` es lo que dije, con mis palabras. \`verdict\` es tu juicio:
 good (completa), partial (a medias) o wrong (falta la idea clave). \`comment\` es ese juicio en
 una frase. Solo cuenta el primer intento: el repaso del final de la sesión no se registra.

@@ -838,6 +838,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#if-you-see-unknown-oauth-client" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        If you see "unknown OAuth client"
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -1521,6 +1532,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#if-you-see-unknown-oauth-client" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        If you see "unknown OAuth client"
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -1747,6 +1769,12 @@ creating on the server: the client registers itself and you grant permission in 
 <li>It appears under <strong>Settings → Data → Agents (MCP)</strong> with the client's name, like hand-made tokens.</li>
 <li>The permission link expires after 15 minutes: if you take longer, start again from the client.</li>
 </ul>
+<h3 id="if-you-see-unknown-oauth-client">If you see "unknown OAuth client"<a class="headerlink" href="#if-you-see-unknown-oauth-client" title="Permanent link">&para;</a></h3>
+<p>The page says which client it is (<code>client_id</code>) and why it is not recognised. It is almost always
+fixed by <strong>removing the connector in ChatGPT or claude.ai and adding it again</strong> with the same URL:
+the client registers anew and the connection starts from scratch. If it still fails, connect with a
+hand-made token (if your client accepts one) and tell us what the page says. Until 11 December 2026
+claude.ai always got this error; it is fixed now.</p>
 <h2 id="revoke">Revoke<a class="headerlink" href="#revoke" title="Permanent link">&para;</a></h2>
 <p>Under <strong>Settings → Data → Agents (MCP)</strong> each agent shows its last use. <strong>Revoke</strong> cuts access
 immediately, whether it is a token or an OAuth connection. One access per agent: if one leaks, revoke

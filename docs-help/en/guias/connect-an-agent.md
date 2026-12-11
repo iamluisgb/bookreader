@@ -126,6 +126,14 @@ ChatGPT's menu names change often; these are the ones from December 2026.
 - It appears under **Settings → Data → Agents (MCP)** with the client's name, like hand-made tokens.
 - The permission link expires after 15 minutes: if you take longer, start again from the client.
 
+### If you see "unknown OAuth client"
+
+The page says which client it is (`client_id`) and why it is not recognised. It is almost always
+fixed by **removing the connector in ChatGPT or claude.ai and adding it again** with the same URL:
+the client registers anew and the connection starts from scratch. If it still fails, connect with a
+hand-made token (if your client accepts one) and tell us what the page says. Until 11 December 2026
+claude.ai always got this error; it is fixed now.
+
 ## Revoke
 
 Under **Settings → Data → Agents (MCP)** each agent shows its last use. **Revoke** cuts access

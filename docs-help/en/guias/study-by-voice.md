@@ -45,9 +45,9 @@ BookReader's study-by-voice guide".
 
 ## What the agent does in a session
 
-1. **Picks what to review.** It asks for a book or chapter, or proposes the deck with the most
-   overdue cards. It only fetches what is due today in your time zone: overdue cards first, then
-   new ones.
+1. **Picks what to review.** It asks for a book, a deck or everything. It fetches what is due today
+   in your time zone in batches of ten: overdue cards first, then new ones. When a batch runs out,
+   it asks for the next one without starting over.
 2. **Asks.** It turns each card into a natural question (it never reads cloze syntax aloud) and
    waits, with no hints unless you ask.
 3. **Judges the substance, not the wording.** If you are right, it says so in one sentence and adds
@@ -87,15 +87,16 @@ BookReader's study-by-voice guide".
 
 | Step | Tool | Key arguments |
 | --- | --- | --- |
-| Decks with due cards | `list_decks` | — |
-| What is due today | `get_deck` | `deckUid`, `dueOnly: true`, `tzOffset` (minutes, like `Date#getTimezoneOffset`: −60 in winter and −120 in summer in mainland Spain), `limit` |
+| The next batch | `next_cards` | `tzOffset` (minutes, like `Date#getTimezoneOffset`: −60 in winter and −120 in summer in mainland Spain), `n` (10 by default), and optionally `bookId` or `deckUid`; to continue, `cursor` = the previous `nextCursor` |
+| Decks with due cards (to suggest one) | `list_decks` | `tzOffset` |
 | Explain a mistake | `get_passage` | `bookId`, the card's `src` (`a1402` or `[[a1402]]`), `words` (50–1500, default 300) |
-| Record the grade | `review_cards` | `deckUid`, `tzOffset`, `reviews: [{uid, rating, reviewId, latencyMs, mode: "spoken", answer, verdict, comment}]`; try it first with `dry_run: true` |
+| Record the grade | `review_cards` | the card's `bookId` and `deckUid`, `tzOffset`, `reviews: [{uid, rating, reviewId, latencyMs, mode: "spoken", answer, verdict, comment}]`; try it first with `dry_run: true` |
 | A new card | `add_cards` | with its `src` |
 
 `rating` is again, hard, good or easy and drives the schedule. `verdict` is good, partial or wrong
 and is kept in the history. `reviewId` is a unique id per review: repeating the call does not record
-the review twice. Record only the first attempt at each card.
+the review twice. Record only the first attempt at each card. `next_cards` no longer returns what you
+graded, and a card you skipped does not come back in that pass. Studying does not need `list_books`.
 
 ## Next step
 
