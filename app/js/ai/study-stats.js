@@ -67,7 +67,8 @@ export function practiceSplit(attempts) {
   for (const a of attempts || []) {
     if (!a) continue;
     if (a.mode === 'widget' || a.mode === 'choice') { practiced++; judged++; }
-    else if (a.mode === 'written') { practiced++; if (a.verdict) judged++; }
+    // `spoken` (estudio por voz desde un agente, por MCP): respondió en alto, así que practicó.
+    else if (a.mode === 'written' || a.mode === 'spoken') { practiced++; if (a.verdict) judged++; }
     else if (a.grade) revealed++;
   }
   return { practiced, revealed, judged };
@@ -75,7 +76,8 @@ export function practiceSplit(attempts) {
 
 // Calibración (F5): en los intentos ESCRITOS que el agente juzgó, cuántas veces el lector se
 // dio por bueno (nota ≠ «otra vez») frente a cuántas lo dio por bueno el agente («good»; un
-// «partial» no es acierto). Si la primera es mucho mayor, se está sobreestimando.
+// «partial» no es acierto). Si la primera es mucho mayor, se está sobreestimando. Los de voz
+// (`spoken`) no cuentan: ahí la nota también la pone el agente, no el lector.
 export function calibration(attempts) {
   let n = 0, self = 0, agent = 0;
   for (const a of attempts || []) {

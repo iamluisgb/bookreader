@@ -269,7 +269,7 @@ test('get_deck: por deckId, por scope, con limit y truncated', async () => {
     const nueva = byId.json.cards.find((c) => c.uid === 'c-3');
     assert.equal(nueva.srs, null, 'sin srs es nueva: no se inventa estado');
     const programada = byId.json.cards.find((c) => c.uid === 'c-2');
-    assert.deepEqual(programada.srs, { due: TODAY + 5, reps: 4, stability: 8.1, difficulty: 4.2 });
+    assert.deepEqual(programada.srs, { due: TODAY + 5, dueDate: new Date((TODAY + 5) * 86400000).toISOString().slice(0, 10), reps: 4, stability: 8.1, difficulty: 4.2 });
     assert.equal(byId.json.cards.some((c) => c.uid === 'c-tombstone'), false, 'tombstone fuera');
 
     const byScope = await client.call('get_deck', { bookId: BOOK_1.id, scope: 'Cap. 3' });

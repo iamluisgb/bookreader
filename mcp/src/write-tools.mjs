@@ -538,6 +538,14 @@ const DELETE_EXERCISE = {
 
 const MAX_REVIEWS = 100;
 const MAX_LATENCY_MS = 30 * 60000;
+// Cómo respondió el lector. `reveal` (girar y autoevaluarse) es lo de siempre; `spoken` lo dijo
+// en voz alta a un agente (estudio por voz) y `written` lo escribió. En esos dos el agente puede
+// dejar lo que dijo (`answer`) y su juicio (`verdict`, el vocabulario del corrector de la app:
+// good · partial · wrong; `comment`, una frase).
+const REVIEW_MODES = ['reveal', 'spoken', 'written'];
+const VERDICTS = ['good', 'partial', 'wrong'];
+const MAX_ANSWER = 2000;
+const MAX_COMMENT = 500;
 const FUTURE_SLACK_MS = 5 * 60000;   // relojes desfasados: unos minutos en el futuro se aceptan
 
 // Huella del contenido de la tarjeta (FNV-1a a 32 bits), copia de study.js · cardFingerprint:
@@ -563,6 +571,11 @@ export function gradeAt(srs, rating, at, tzOffset) {
   return { ...grade(prev, rating, at + shift), lastReview: at };
 }
 
+// `due` son días desde epoch cortados a la medianoche del lector: como fecha, el día que es.
+export function dueDateOf(due) {
+  return Number.isFinite(due) ? new Date(due * 86400000).toISOString().slice(0, 10) : null;
+}
+
 const REVIEW_CARDS = {
   name: 'review_cards',
   title: 'Apuntar repasos de tarjetas',
@@ -572,7 +585,9 @@ const REVIEW_CARDS = {
     'nota queda en el registro de intentos. Úsala solo cuando el LECTOR ha repasado la tarjeta: no es para ' +
     'reprogramar. `reviewId` hace el repaso idempotente (repetir la llamada no lo apunta dos veces). ' +
     '`tzOffset` (minutos, como Date#getTimezoneOffset) decide qué día es «hoy» para el lector. ' +
-    'Hasta ' + MAX_REVIEWS + ' por llamada, de un mismo mazo y en orden.',
+    'Hasta ' + MAX_REVIEWS + ' por llamada, de un mismo mazo y en orden. Si el lector RESPONDIÓ (en voz ' +
+    'alta a un agente: `mode: spoken`; por escrito: `written`), apunta también `answer` (lo que dijo), ' +
+    '`verdict` (good · partial · wrong) y `comment` (el juicio en una frase).',
   capability: 'canWrite',
   inputSchema: {
     type: 'object',
@@ -589,6 +604,10 @@ const REVIEW_CARDS = {
             at: { type: 'integer', description: 'Cuándo se puso la nota (ms desde epoch). Por defecto, ahora.' },
             latencyMs: { type: 'integer', minimum: 0, description: 'Cuánto tardó en poner la nota desde que vio la tarjeta.' },
             reviewId: { type: 'string', description: 'Id único del repaso (un UUID): si ya está apuntado, se salta.' },
+            mode: { type: 'string', enum: REVIEW_MODES, description: 'Cómo respondió: `reveal` (por defecto: giró la tarjeta y se puso nota), `spoken` (lo dijo en voz alta a un agente) o `written` (lo escribió).' },
+            answer: { type: 'string', description: 'Solo con spoken o written: lo que dijo o escribió el lector, con sus palabras (hasta ' + MAX_ANSWER + ' caracteres).' },
+            verdict: { type: 'string', enum: VERDICTS, description: 'Solo con spoken o written: el juicio del agente contra el dorso (good = completa, partial = a medias, wrong = falta la idea clave).' },
+            comment: { type: 'string', description: 'Solo con spoken o written: el juicio en una frase (qué faltó o qué matiz se añadió; hasta ' + MAX_COMMENT + ' caracteres).' },
           },
           required: ['uid', 'rating'],
           additionalProperties: false,
@@ -623,6 +642,15 @@ const REVIEW_CARDS = {
           if (r.reviewId !== undefined && (typeof r.reviewId !== 'string' || !r.reviewId.trim() || r.reviewId.length > 64)) {
             throw new ToolError(label + ': «reviewId» es un texto de hasta 64 caracteres.');
           }
+          const mode = r.mode ?? 'reveal';
+          if (!REVIEW_MODES.includes(mode)) throw new ToolError(label + ': «mode» es reveal, spoken o written.');
+          const answered = mode !== 'reveal';
+          for (const k of ['answer', 'verdict', 'comment']) {
+            if (r[k] !== undefined && !answered) throw new ToolError(label + ': «' + k + '» solo va con mode spoken o written.');
+          }
+          if (r.answer !== undefined && (typeof r.answer !== 'string' || r.answer.length > MAX_ANSWER)) throw new ToolError(label + ': «answer» es un texto de hasta ' + MAX_ANSWER + ' caracteres.');
+          if (r.verdict !== undefined && !VERDICTS.includes(r.verdict)) throw new ToolError(label + ': «verdict» es good, partial o wrong.');
+          if (r.comment !== undefined && (typeof r.comment !== 'string' || r.comment.length > MAX_COMMENT)) throw new ToolError(label + ': «comment» es un texto de hasta ' + MAX_COMMENT + ' caracteres.');
           if (r.reviewId && seen.has(r.reviewId)) { skipped.push({ uid: r.uid, reviewId: r.reviewId, reason: 'ya apuntado' }); continue; }
           const idx = deck.cards.findIndex((c) => c && c.uid === r.uid && !c.deleted);
           if (idx < 0) throw new ToolError(label + ': no hay ninguna tarjeta viva con uid «' + r.uid + '» en el mazo.');
@@ -635,12 +663,16 @@ const REVIEW_CARDS = {
           seen.add(uid);
           book.attempts.push({
             uid, cardUid: card.uid, deckUid: deck.uid || null, bookId, ts: at,
-            mode: 'reveal', verdict: null, exact: null, grade: r.rating,
+            mode, verdict: r.verdict ?? null, exact: null, grade: r.rating,
             prevInterval: prev ? (prev.interval || 0) : null,
             latencyMs: r.latencyMs === undefined ? null : Math.min(r.latencyMs, MAX_LATENCY_MS),
-            arm: null, answer: null, cardHash: cardFingerprint(card.front, card.back), asked: false,
+            arm: null, answer: answered && r.answer !== undefined ? r.answer.trim() : null,
+            cardHash: cardFingerprint(card.front, card.back), asked: false,
+            // Campo nuevo (estudio por voz): solo aparece si el agente lo manda, así un repaso
+            // `reveal` sale idéntico al de antes.
+            ...(answered && r.comment !== undefined ? { comment: r.comment.trim() } : {}),
           });
-          reviewed.push({ uid: card.uid, rating: r.rating, due: srs.due, interval: srs.interval, reviewId: uid });
+          reviewed.push({ uid: card.uid, rating: r.rating, mode, due: srs.due, dueDate: dueDateOf(srs.due), interval: srs.interval, reviewId: uid });
         }
       });
       if (reviewed.length) deck.updatedAt = now;

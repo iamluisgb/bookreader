@@ -129,7 +129,7 @@ test('protocolo: notificaciones 202, método desconocido, lotes, GET 405 y Origi
   const { token } = await (await createToken(s)).json();
   const note = await call(s.e, 'POST', '/mcp', { token, body: { jsonrpc: '2.0', method: 'notifications/initialized' } });
   assert.equal(note.status, 202);
-  const unknown = await rpc(s.e, token, 'resources/list');
+  const unknown = await rpc(s.e, token, 'sampling/createMessage');
   assert.equal(unknown.body.error.code, -32601);
   const batch = await call(s.e, 'POST', '/mcp', { token, body: [{ jsonrpc: '2.0', id: 1, method: 'ping' }, { jsonrpc: '2.0', id: 2, method: 'tools/list' }] });
   const out = await batch.json();

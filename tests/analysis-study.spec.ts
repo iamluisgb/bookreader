@@ -73,6 +73,40 @@ test('retención real: primera nota del día, solo tarjetas que tocaban, jóvene
   expect(Object.values(r.byDay).sort()).toEqual([2, 4]);
 });
 
+// Estudio por voz (review_cards con mode spoken, desde un agente por MCP): el registro trae un modo
+// que la app no escribe. Cuenta como practicado y como retención, no entra en la calibración (la
+// nota también la puso el agente) y la pantalla de Análisis lo pinta sin romperse.
+test('intentos de voz (mode spoken) del MCP: practicados, en la retención, fuera de la calibración', async ({ page }) => {
+  await page.goto('/index.html');
+  const r = await page.evaluate(async () => {
+    const S: any = await import('/js/ai/study-stats.js');
+    const now = Date.now();
+    const spoken = { cardUid: 's', mode: 'spoken', grade: 'good', verdict: 'good', answer: 'dos médicos', comment: 'Bien.', prevInterval: 3, ts: now };
+    return {
+      split: S.practiceSplit([spoken, { ...spoken, verdict: null }, { mode: 'reveal', grade: 'good' }]),
+      calib: S.calibration([spoken, { mode: 'written', verdict: 'good', grade: 'good' }]),
+      ret: S.trueRetention([spoken]).all,
+      byDay: Object.values(S.reviewsByDay([spoken])),
+    };
+  });
+  expect(r.split).toEqual({ practiced: 2, revealed: 1, judged: 1 });
+  expect(r.calib).toEqual({ n: 1, self: 1, agent: 1 });
+  expect(r.ret).toEqual({ n: 1, ok: 1, rate: 1 });
+  expect(r.byDay).toEqual([1]);
+
+  const today = await page.evaluate(async () => ((await import('/js/ai/srs.js')) as any).dayOf(Date.now()));
+  const cards = Array.from({ length: 4 }, (_, i) => card(`v${i}`, { reps: 2, lapses: 0, interval: 3, due: today, lastReview: Date.now(), stability: 3, difficulty: 5 }));
+  await seedBook(page, { bookId: 'bk-v', title: 'Designing Data', cards });
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await seedAttempts(page, cards.map((c, i) => ({ ...att({ card: c.uid, book: 'bk-v', mode: 'spoken', verdict: i ? 'good' : 'wrong', grade: i ? 'good' : 'again' }), answer: 'dicho en alto', comment: 'juicio' })));
+  await page.click('[data-act="analysis"]');
+  const study = page.locator('#analysis .anal-study');
+  await expect(study).toBeVisible();
+  await expect(study.locator('.anal-meter')).toContainText('4 de 4');
+  expect(errors).toEqual([]);
+});
+
 test('recuerdo estimado, tarjetas que cuestan y carga diaria', async ({ page }) => {
   await page.goto('/index.html');
   const r = await page.evaluate(async () => {
