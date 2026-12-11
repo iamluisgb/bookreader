@@ -13,7 +13,7 @@ export class Stmt {
   constructor(db, sql) { this.db = db; this.sql = sql; this.args = []; }
   bind(...args) { this.args = args; return this; }
   async first() { return this.db.prepare(this.sql).get(...this.args) ?? null; }
-  async run() { this.db.prepare(this.sql).run(...this.args); return { success: true }; }
+  async run() { const r = this.db.prepare(this.sql).run(...this.args); return { success: true, meta: { changes: r.changes } }; }
   async all() { return { results: this.db.prepare(this.sql).all(...this.args) }; }
 }
 export function nuevaDB() {

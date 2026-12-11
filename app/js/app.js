@@ -22,7 +22,7 @@ import * as ChapterGate from './ai/chapter-gate.js';
 import * as Search from './search.js';
 import { escapeHtml } from './ui/escape.js';
 import { openImageZoom } from './image-zoom.js';
-import { alertBox, confirmBox } from './ui/dialog.js';
+import { alertBox, confirmBox, formBox } from './ui/dialog.js';
 import { rangeForText } from './pdf-locate.js';
 import { migrateSchema, purgeExpiredTombstones } from './sync/schema.js';
 import * as SyncEngine from './sync/engine.js';
@@ -112,6 +112,8 @@ document.addEventListener('DOMContentLoaded', () => {
   // MON4 · Enlace de emparejamiento del sync de BookReader (`#pair=…`): lo mismo, la clave
   // sale de la URL antes que nada.
   recibirEmparejamiento();
+  // MON4 · Un cliente MCP (ChatGPT, claude.ai…) pide permiso por OAuth (`#mcp-connect=…`).
+  recibirConexionAgente();
   // Mudanza desde luisgonzalezbernal.com/bookreader (`#migrar=…`): restaura el backup que
   // trae la página de retirada del origen viejo. También en el arranque: el enlace se abre
   // en frío y el fragmento debe salir de la URL cuanto antes.
@@ -400,6 +402,56 @@ async function recibirEmparejamiento() {
       : e.message === 'reconnect'
         ? t('Tu suscripción no está activa. El sync de BookReader queda en solo lectura.')
         : t('No se pudo emparejar: {msg}', { msg: e.message }), { title });
+  }
+}
+
+// ============ CONECTAR UN AGENTE POR OAUTH (`#mcp-connect=<id>`) ============
+// El Worker del sync manda aquí al usuario desde /authorize (workers/sync/src/oauth.js). Se
+// enseña quién pide acceso, adónde vuelve y qué podrá hacer; los permisos que se ofrecen son
+// como mucho los de los tokens que el usuario ya creó a mano (el servidor lo vuelve a comprobar).
+// Aprobar o rechazar devuelve al cliente (ChatGPT…) con el código o con el error.
+async function recibirConexionAgente() {
+  const BRAuth = await import('./sync/bookreader-auth.js');
+  const id = BRAuth.consumeConnectLink();
+  if (id === null) return;
+  const title = t('Conectar un agente');
+  if (!id) { await alertBox(t('El enlace de conexión está incompleto. Vuelve a empezar desde el agente.'), { title }); return; }
+  if (!BRAuth.isConnected()) {
+    await alertBox(t('Para conectar un agente, este dispositivo tiene que tener activo el sync de BookReader (Ajustes → Datos). Actívalo y vuelve a empezar desde el agente.'), { title });
+    return;
+  }
+  let info;
+  try { info = await BRAuth.oauthRequest(id); }
+  catch (e) {
+    await alertBox(e.code === 404
+      ? t('La petición de conexión ha caducado o ya se respondió. Vuelve a empezar desde el agente.')
+      : t('No se pudo consultar la petición: {msg}', { msg: e.message }), { title });
+    return;
+  }
+  const LABELS = {
+    write: t('Cambiar mis mazos y tarjetas, y crear mapas mentales, infografías y resúmenes'),
+    text: t('Leer el texto de mis libros'),
+    library: t('Organizar mi biblioteca: estanterías, estado y títulos de los libros'),
+    upload: t('Subir libros (EPUB y PDF) a mi biblioteca'),
+    delete: t('Borrar libros de mi biblioteca (no sus subrayados ni notas)'),
+  };
+  const extra = (info.allowed || []).filter((s) => s !== 'read' && LABELS[s]);
+  const form = await formBox({
+    title: t('¿Conectar «{name}» a tu biblioteca?', { name: info.client }),
+    message: t('Al aceptar volverás a {host}. Siempre podrá leer tus libros, subrayados, notas y mazos; lo demás, solo si lo marcas. El acceso caduca en {days} días y lo revocas cuando quieras en Ajustes → Datos → Agentes.', { host: info.redirectHost, days: info.days }),
+    okText: t('Permitir'),
+    cancelText: t('Rechazar'),
+    fields: extra.length ? [{
+      name: 'scopes', type: 'checks', label: t('Además puede…'),
+      value: (info.proposed || []).filter((s) => extra.includes(s)),
+      options: extra.map((s) => ({ value: s, label: LABELS[s] })),
+    }] : [],
+  });
+  try {
+    const r = await BRAuth.answerOauthRequest(id, { approve: !!form, scopes: (form && form.scopes) || [] });
+    location.assign(r.redirect);
+  } catch (e) {
+    await alertBox(t('No se pudo responder a la petición: {msg}', { msg: e.message }), { title });
   }
 }
 

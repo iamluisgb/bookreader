@@ -504,6 +504,42 @@ export async function createMcpToken(name, { days = 90, scopes = [] } = {}) {
   return res.json();
 }
 
+// ---- Conectar un agente por OAuth (`#mcp-connect=<id>`) ------------------------------------
+// ChatGPT, claude.ai y otros clientes MCP con navegador piden permiso por OAuth
+// (workers/sync/src/oauth.js): el Worker manda al usuario aquí con el id de la petición. La app
+// enseña quién pide acceso y qué podrá hacer, y al aprobar manda la clave del sync y la licencia
+// (como al crear un token a mano). El id sale de la URL antes de usarlo.
+export function consumeConnectLink() {
+  const p = new URLSearchParams(location.hash.replace(/^#/, ''));
+  const id = (p.get('mcp-connect') || '').trim();
+  if (!p.has('mcp-connect')) return null;
+  p.delete('mcp-connect');
+  const rest = p.toString();
+  history.replaceState({}, '', location.pathname + location.search + (rest ? '#' + rest : ''));
+  return /^[A-Za-z0-9_-]{22}$/.test(id) ? id : '';
+}
+
+export async function oauthRequest(id) {
+  const res = await api('/v1/oauth/requests/' + encodeURIComponent(id));
+  if (!res.ok) throw await apiError(res);
+  return res.json();
+}
+
+export async function answerOauthRequest(id, { approve, scopes = [] }) {
+  const res = await api('/v1/oauth/requests/' + encodeURIComponent(id), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(approve ? { approve: true, scopes, key: Storage.get(KEY_KEY), license: licenseKey() } : { approve: false }),
+  });
+  if (!res.ok) throw await apiError(res);
+  const out = await res.json();
+  if (approve && scopes.includes('text')) {
+    Storage.set(BOOK_TEXT_LOCAL, true);
+    window.dispatchEvent(new CustomEvent('bookreader:book-text-wanted'));
+  }
+  return out;
+}
+
 // Los últimos cambios de agentes en la biblioteca (para «Deshacer»: sync/agent-undo.js).
 export async function mcpChanges() {
   const res = await api('/v1/mcp-changes');

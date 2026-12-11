@@ -30,6 +30,7 @@
 // - Privacidad: no se registran rutas, nombres, contenidos ni IP. El servidor guarda bytes
 //   cifrados con una clave que nunca le llega.
 
+import { oauthRoute, requestInfo, answerRequest, purgeRequests, resourceMetadataUrl } from './oauth.js';
 import { mcpRoute, createTokenRoute, listTokensRoute, revokeTokenRoute, listChangesRoute, getUndoRoute, markUndoneRoute, purgeChanges } from './mcp.js';
 import { UPLOAD_RE, uploadRoute, purgeUploads } from './upload.js';
 import { publishRoute, PUBLIC_ORIGIN } from './publish.js';
@@ -704,6 +705,7 @@ export async function purge(env, now = Date.now()) {
   out.mcpChanges = await purgeChanges(env, now);
   out.mcpUploads = await purgeUploads(env, now);
   out.pairCodes = await purgePairs(env, now);
+  out.oauthRequests = await purgeRequests(env, now);
 
   // «Empezar de cero» sin la clave: llegado el día, se vacía (wipeRoute).
   const { results: wipes = [] } = await env.DB.prepare('SELECT id FROM users WHERE wipe_at IS NOT NULL AND wipe_at <= ?').bind(now).all();
@@ -763,6 +765,14 @@ export async function usage(env, now = Date.now()) {
 export default {
   async fetch(request, env) {
     const cors = corsHeaders(request, env);
+    // OAuth del MCP (descubrimiento, registro, autorizar, token, revocar): público, CORS abierto.
+    try {
+      const o = await oauthRoute(request, env);
+      if (o) return o;
+    } catch (e) {
+      console.error('oauth:', e?.message || e);
+      return json({ error: 'temporarily_unavailable' }, 503);
+    }
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
     const { pathname, origin } = new URL(request.url);
     // Perfiles públicos alojados (ruta bookreader.raiatech.com/@* → este Worker). Lo que no es un
@@ -786,7 +796,7 @@ export default {
         if (!env.USAGE_TOKEN || auth !== `Bearer ${env.USAGE_TOKEN}`) return json({ error: 'forbidden' }, 403);
         return json(await usage(env), 200);
       }
-      if (pathname === '/mcp') return await mcpRoute(request, env);
+      if (pathname === '/mcp') return await mcpRoute(request, env, { resourceMetadata: resourceMetadataUrl(origin) });
       // Reclamar un emparejamiento: sin token, el id del enlace es la credencial (pair.js).
       const pc = pathname.match(/^\/v1\/pair\/([A-Za-z0-9_-]+)\/claim$/);
       if (pc && method === 'POST') {
@@ -815,6 +825,10 @@ export default {
         if (method === 'GET') return await listTokensRoute(env, cors, who);
         if (method === 'POST') return await createTokenRoute(request, env, cors, who);
       }
+      // La app, con la sesión del sync, enseña y responde una petición OAuth (oauth.js).
+      const orq = pathname.match(/^\/v1\/oauth\/requests\/([A-Za-z0-9_-]{22})$/);
+      if (orq && method === 'GET') return await requestInfo(orq[1], env, cors, who);
+      if (orq && method === 'POST') return await answerRequest(orq[1], request, env, cors, who);
       if (pathname === '/v1/mcp-changes' && method === 'GET') return await listChangesRoute(env, cors, who);
       const mc = pathname.match(/^\/v1\/mcp-changes\/([A-Za-z0-9_-]{22})\/(undo|undone)$/);
       if (mc && mc[2] === 'undo' && method === 'GET') return await getUndoRoute(mc[1], env, cors, who);
