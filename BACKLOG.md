@@ -4357,7 +4357,13 @@ en nan~~ → **instrumentado en F1.2**; queda *leer* los datos tras unos días d
 > PUT, migración 0006; hay que aplicarla con `wrangler d1 migrations apply` al desplegar) y lee el
 > texto troceado de los libros (ver `mcp/README.md`). **Pendiente:** OAuth para los conectores de
 > claude.ai (borrador sin commitear en `~/workspace/scratch/bookreader-oauth-wip/` del lab; su
-> migración pasa a ser la 0007), probar la subida por MCP en producción (DigestStream y CPU de un
+> migración pasa a ser la 0007) — **lo pide también ChatGPT** (11-dic-2026): sus servidores MCP
+> propios solo admiten «OAuth», «Sin autenticación» o «OAuth o sin autenticación», nunca un token
+> en cabecera; además del borrador (metadatos RFC 9728, registro dinámico, PKCE) quiere
+> `code_challenge_methods_supported` con `S256`, el `iss` en la respuesta (RFC 9207,
+> `authorization_response_iss_parameter_supported`), el `resource` como audiencia del token y, si
+> se puede, CIMD (`client_id_metadata_document_supported`), que prefiere al registro dinámico.
+> Con eso valdría el modo voz «Live» de ChatGPT, que usa las apps conectadas, probar la subida por MCP en producción (DigestStream y CPU de un
 > libro de 95 MB solo se ven en workerd: `wrangler tail`), subir por MCP libros de más de 100 MB
 > (varios PUT y un paso final que relea y descifre el fichero entero para comprobar el hash: pide
 > el plan de pago de Workers, que llega con Plus), notas de la
