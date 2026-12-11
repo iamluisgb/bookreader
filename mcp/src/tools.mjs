@@ -98,6 +98,14 @@ function isDue(card, today) {
   return !card.srs || card.srs.due <= today;
 }
 
+/**
+ * Repasada alguna vez = con estado que viene de una nota. Una fallada vuelve a reps 0 pero
+ * conserva lastReview y estabilidad: está reaprendiendo, no es nueva, y va con las vencidas.
+ */
+function seen(c) {
+  return !!(c.srs && (c.srs.reps > 0 || c.srs.lastReview || c.srs.stability));
+}
+
 /** Fila de `list_decks`: los contadores que hacen falta para saber cómo va el repaso, sin texto. */
 function deckRow(deck, today) {
   const cards = liveCards(deck.cards);
@@ -399,7 +407,9 @@ const LIST_DECKS = {
     'Los mazos de flashcards del lector con sus contadores de repaso: cuántas tarjetas tiene ' +
     'cada uno, cuántas vencen hoy, cuántas son nuevas y cuántas hay suspendidas. Es el ' +
     'resumen para saber cómo va el estudio: NO devuelve el texto de las tarjetas (para eso, ' +
-    '`get_deck`). Sin `bookId` recorre toda la biblioteca; con él, solo ese libro. ' +
+    '`get_deck`; para estudiar, `next_cards`). Sin `bookId` recorre toda la biblioteca y solo ' +
+    'lista los libros que tienen mazos (`includeEmpty: true` para verlos todos); con él, solo ese libro. ' +
+    'Pasa `tzOffset` para que «vencen hoy» sea el hoy del lector. ' +
     'Disponible solo con la fuente viva: el backup no lleva los mazos.',
   capability: 'hasAgentData',
   inputSchema: {
@@ -407,23 +417,30 @@ const LIST_DECKS = {
     properties: {
       bookId: { type: 'string', description: 'Opcional: limita el listado a un libro.' },
       book: { type: 'string', description: 'O el título del libro (o parte de él), si no sabes su id.' },
+      tzOffset: { type: 'integer', minimum: -840, maximum: 720, description: 'Minutos, como Date#getTimezoneOffset del lector (España en invierno: -60). Decide qué día es «hoy» para contar las vencidas. Sin él, el día del servidor.' },
+      includeEmpty: { type: 'boolean', description: 'También los libros sin mazos (por defecto no: sin bookId solo salen los que tienen alguno).' },
     },
     additionalProperties: false,
   },
   async run(source, args) {
     const bookId = await optionalBookArg(source, args);
-    const today = dayOf(Date.now());
+    if (args.includeEmpty !== undefined && typeof args.includeEmpty !== 'boolean') throw new ToolError('«includeEmpty» es true o false.');
+    const tz = args.tzOffset === undefined || args.tzOffset === null ? null : optionalInt(args, 'tzOffset', { min: -840, max: 720, def: 0 });
+    const today = tz === null ? dayOf(Date.now()) : readerToday(Date.now(), tz);
     const titles = await source.titles();
     const ids = bookId ? [bookId] : Object.keys(titles);
+    if (source.prefetch) await source.prefetch(ids);
     const books = [];
     for (const id of ids) {
       const decks = await source.decks(id);
+      if (!decks.length && !bookId && !args.includeEmpty) continue;
       const rows = decks.map((d) => ({ ...deckRow(d, today), bookId: id, bookTitle: titles[id] || null }));
       books.push({ bookId: id, bookTitle: titles[id] || null, deckCount: rows.length, decks: rows });
     }
     return {
       source: source.kind,
       total: books.reduce((n, b) => n + b.deckCount, 0),
+      due: books.reduce((n, b) => n + b.decks.reduce((m, d) => m + d.due, 0), 0),
       books,
     };
   },
@@ -494,9 +511,6 @@ const GET_DECK = {
     let study = null;
     if (args.dueOnly) {
       const today = readerToday(Date.now(), tz);
-      // Repasada alguna vez = con estado que viene de una nota. Una fallada vuelve a reps 0 pero
-      // conserva lastReview y estabilidad: está reaprendiendo, no es nueva, y va con las vencidas.
-      const seen = (c) => !!(c.srs && (c.srs.reps > 0 || c.srs.lastReview || c.srs.stability));
       const due = live.filter((c) => !c.suspended && seen(c) && c.srs.due <= today)
         .sort((x, y) => (x.srs.due - y.srs.due));
       // Nuevas = nunca repasadas, en el orden del mazo.
@@ -524,6 +538,153 @@ const GET_DECK = {
     };
   },
 };
+
+// ---- La siguiente tanda para estudiar ------------------------------------------------------
+
+const NEXT_DEFAULT = 10;
+const NEXT_MAX = 50;
+
+/** Cursor opaco: la clave de orden de la última tarjeta entregada. */
+// Sin Buffer: el Worker corre sin nodejs_compat. Base64url sobre UTF-8 con btoa/atob.
+function encodeCursor(key) {
+  const bin = Array.from(new TextEncoder().encode(JSON.stringify(key)), (b) => String.fromCharCode(b)).join('');
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+function decodeCursor(s) {
+  try {
+    const b64 = String(s).replace(/-/g, '+').replace(/_/g, '/');
+    const bin = atob(b64 + '='.repeat((4 - (b64.length % 4)) % 4));
+    const k = JSON.parse(new TextDecoder().decode(Uint8Array.from(bin, (ch) => ch.charCodeAt(0))));
+    if (Array.isArray(k) && k.length === 5 && (k[0] === 0 || k[0] === 1)) return k;
+  } catch { /* cae abajo */ }
+  throw new ToolError('«cursor» no es válido: usa el `nextCursor` de la respuesta anterior tal cual, o empieza sin cursor.');
+}
+/** Orden total: vencidas (la más atrasada antes) y después nuevas; luego libro, mazo y posición. */
+function cmpKey(a, b) {
+  for (let i = 0; i < 5; i++) {
+    if (a[i] === b[i]) continue;
+    return a[i] < b[i] ? -1 : 1;
+  }
+  return 0;
+}
+
+/** Lo justo para preguntar (y para apuntar la nota con review_cards): nada de estado SRS. */
+function studyRow(c, deck, bookId, kind) {
+  const front = c.front || '';
+  return {
+    uid: c.uid || null,
+    deckUid: deck.uid || null,
+    bookId,
+    kind,
+    type: c.type || 'basic',
+    front,
+    back: c.back || '',
+    ...(c.type === 'mcq' && Array.isArray(c.options)
+      ? { options: c.options.map((o) => ({ text: o.text, correct: Boolean(o.correct) })) }
+      : {}),
+    src: c.src || null,
+  };
+}
+
+const NEXT_CARDS = {
+  name: 'next_cards',
+  title: 'Siguiente tanda de tarjetas para estudiar',
+  description:
+    'Las N siguientes tarjetas que tocan HOY, listas para preguntar: primero las vencidas (la más ' +
+    'atrasada antes) y después las nuevas. De un mazo (`deckUid`), de un libro (`bookId`/`book`) o de ' +
+    'toda la biblioteca (sin nada). Cada tarjeta trae lo justo: `uid`, `deckUid`, `bookId`, `kind` ' +
+    '(due · new), `type`, `front`, `back`, `options` (mcq) y `src` (ancla para `get_passage`); los ' +
+    'nombres de libros y mazos van una vez, en `books` y `decks`. Para la tanda siguiente, pasa ' +
+    '`nextCursor` como `cursor` (null = no quedan). Las que ya puntuaste con `review_cards` salen solas ' +
+    'de la lista; una que saltaste no vuelve en esta pasada. Pasa siempre el `tzOffset` del lector.',
+  capability: 'hasAgentData',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      bookId: { type: 'string', description: 'Opcional: solo ese libro (id de `list_books`).' },
+      book: { type: 'string', description: 'O el título del libro (o parte de él).' },
+      deckUid: { type: 'string', description: 'Opcional: solo ese mazo (de `list_decks`). No hace falta el libro.' },
+      n: { type: 'integer', minimum: 1, maximum: NEXT_MAX, description: 'Cuántas tarjetas (10 por defecto, 50 como tope).' },
+      tzOffset: { type: 'integer', minimum: -840, maximum: 720, description: 'Minutos, como Date#getTimezoneOffset del lector (España en invierno: -60). Decide qué día es «hoy». 0 por defecto.' },
+      cursor: { type: 'string', description: 'El `nextCursor` de la respuesta anterior, para seguir.' },
+      includeNew: { type: 'boolean', description: 'Si entran las nuevas después de las vencidas (true por defecto).' },
+    },
+    additionalProperties: false,
+  },
+  async run(source, args) {
+    const n = optionalInt(args, 'n', { min: 1, max: NEXT_MAX, def: NEXT_DEFAULT });
+    const tz = optionalInt(args, 'tzOffset', { min: -840, max: 720, def: 0 });
+    if (args.includeNew !== undefined && typeof args.includeNew !== 'boolean') throw new ToolError('«includeNew» es true o false.');
+    const includeNew = args.includeNew !== false;
+    const after = optionalString(args, 'cursor') ? decodeCursor(args.cursor) : null;
+    const deckUid = optionalString(args, 'deckUid');
+    const bookId = await optionalBookArg(source, args);
+    const titles = await source.titles();
+    const ids = bookId ? [bookId] : Object.keys(titles);
+    if (source.prefetch) await source.prefetch(ids);
+    const today = readerToday(Date.now(), tz);
+    // Orden de libros estable y legible: por título, luego id (la clave del cursor usa la posición).
+    const order = ids.slice().sort((a, b) => byTitle(titles, a, b));
+    const all = [];
+    let deckFound = !deckUid;
+    let due = 0;
+    let fresh = 0;
+    for (let bi = 0; bi < order.length; bi++) {
+      const id = order[bi];
+      const decks = await source.decks(id);
+      for (const deck of decks) {
+        if (!deck || (deckUid && deck.uid !== deckUid)) continue;
+        deckFound = true;
+        const live = liveCards(deck.cards);
+        live.forEach((c, ci) => {
+          if (c.suspended) return;
+          if (seen(c)) {
+            if (!(c.srs.due <= today)) return;
+            due++;
+            all.push({ key: [0, Number(c.srs.due) || 0, id, String(deck.uid || deck.id), ci], c, deck, id, kind: 'due' });
+          } else if (includeNew) {
+            fresh++;
+            all.push({ key: [1, bi, id, String(deck.uid || deck.id), ci], c, deck, id, kind: 'new' });
+          }
+        });
+      }
+    }
+    if (!deckFound) {
+      throw new ToolError('No hay ningún mazo con deckUid «' + deckUid + '»' + (bookId ? ' en ese libro' : '') + '. Mira `list_decks`.');
+    }
+    all.sort((x, y) => cmpKey(x.key, y.key));
+    const rest = after ? all.filter((x) => cmpKey(x.key, after) > 0) : all;
+    const page = rest.slice(0, n);
+    const books = {};
+    const decks = {};
+    for (const x of page) {
+      books[x.id] = titles[x.id] || null;
+      const du = x.deck.uid || String(x.deck.id);
+      if (!decks[du]) decks[du] = { name: x.deck.name || null, bookId: x.id };
+    }
+    return {
+      source: source.kind,
+      today,
+      todayDate: new Date(today * 86400000).toISOString().slice(0, 10),
+      tzOffset: tz,
+      due,
+      new: includeNew ? fresh : null,
+      remaining: rest.length - page.length,
+      returned: page.length,
+      nextCursor: rest.length > page.length ? encodeCursor(page[page.length - 1].key) : null,
+      books,
+      decks,
+      cards: page.map((x) => studyRow(x.c, x.deck, x.id, x.kind)),
+    };
+  },
+};
+
+function byTitle(titles, a, b) {
+  const at = titles[a] || '\uffff';
+  const bt = titles[b] || '\uffff';
+  if (at !== bt) return at < bt ? -1 : 1;
+  return a < b ? -1 : a > b ? 1 : 0;
+}
 
 // Los ejercicios del mazo (P43, ADR-058: la matriz vive en `deck.exercises`, no es tarjeta).
 function liveExercises(deck) {
@@ -767,6 +928,7 @@ export const ALL_TOOLS = [
   READING_STATS,
   LIST_DECKS,
   GET_DECK,
+  NEXT_CARDS,
   GET_ATTEMPTS,
   LIST_ARTIFACTS,
   GET_ARTIFACT,
@@ -832,7 +994,7 @@ export async function callTool(source, name, rawArgs) {
     }
     const payload = await tool.run(source, args);
     return {
-      content: [{ type: 'text', text: JSON.stringify(payload, null, 2) }],
+      content: [{ type: 'text', text: JSON.stringify(payload) }],
     };
   } catch (e) {
     if (e instanceof UnknownBookError) {

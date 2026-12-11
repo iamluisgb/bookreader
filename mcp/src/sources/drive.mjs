@@ -116,21 +116,20 @@ export function createDriveSource({ provider, base = DEFAULT_BASE, cacheMs = 150
     return loading;
   }
 
-  /** Un libro del load dado: así una tool paga UNA lectura de manifest aunque recorra 40 libros. */
-  async function entryFrom(c, id) {
+  /**
+   * La cabecera de un libro del load (sin su fichero) y la ruta de ese fichero, o null si el id
+   * no es de la biblioteca. Con `library.json`, él manda: es el catálogo, y trae los
+   * tombstones. Un id que no está —o está borrado— NO es de la biblioteca, aunque su fichero de
+   * datos siga en el manifest: es el caso que metía libros fantasma (y borrados) en `list_books`.
+   */
+  function headOf(c, id) {
     const info = c.manifest.books[id];
     const libBook = c.library ? c.library.books[id] : null;
-    // Con `library.json`, él manda: es el catálogo, y trae los tombstones. Un id que no está
-    // —o está borrado— NO es de la biblioteca, aunque su fichero de datos siga en el manifest:
-    // es el caso que metía libros fantasma (y borrados) en `list_books`.
     if (c.library) {
       if (!libBook || libBook.deleted) return null;
     } else if (!info) {
       return null;
     }
-    const cached = c.entries.get(id);
-    if (cached) return cached;
-
     const file = (info && info.file) || 'books/' + id + '.json';
     const entry = {
       id,
@@ -147,19 +146,18 @@ export function createDriveSource({ provider, base = DEFAULT_BASE, cacheMs = 150
       lastPositionAt: null,
       meta: null,
     };
-    if (!isSafeBookFile(file)) {
-      // Ruta que no cumple el patrón del layout: no se lee y se dice por qué en list_books.
-      entry.error = 'manifest: ruta de libro no permitida (' + String(file) + ')';
-      c.entries.set(id, entry);
-      return entry;
-    }
-    const path = base + file;
-    const raw = await readJson(path);
+    return { entry, file, libBook, info };
+  }
+
+  /** Rellena la cabecera con el contenido de su fichero (ya parseado; null si falta). */
+  function fill(c, head, path, raw) {
+    const { entry, libBook, info } = head;
     if (!raw) {
       entry.error = 'falta ' + path;
-      c.entries.set(id, entry);
+      c.entries.set(entry.id, entry);
       return entry;
     }
+    const id = entry.id;
     const local = raw.local || {};
     entry.title = (libBook && libBook.title) || (info && info.title) || (raw.meta && raw.meta.title) || null;
     entry.highlights = local['highlights_' + id];
@@ -173,6 +171,65 @@ export function createDriveSource({ provider, base = DEFAULT_BASE, cacheMs = 150
     entry.meta = raw.meta || null;
     c.entries.set(id, entry);
     return entry;
+  }
+
+  /** Un libro del load dado: así una tool paga UNA lectura de manifest aunque recorra 40 libros. */
+  async function entryFrom(c, id) {
+    const cached = c.entries.get(id);
+    if (cached) return cached;
+    const head = headOf(c, id);
+    if (!head) return null;
+    if (!isSafeBookFile(head.file)) {
+      // Ruta que no cumple el patrón del layout: no se lee y se dice por qué en list_books.
+      head.entry.error = 'manifest: ruta de libro no permitida (' + String(head.file) + ')';
+      c.entries.set(id, head.entry);
+      return head.entry;
+    }
+    const path = base + head.file;
+    return fill(c, head, path, await readJson(path));
+  }
+
+  /**
+   * Carga de golpe los libros que falten de `ids`. Recorrer la biblioteca libro a libro
+   * (list_books, list_decks, next_cards) costaba una ida y vuelta por libro EN SERIE: con 90
+   * libros, 12-13 s en producción. Con `provider.readMany` (el sync de BookReader) es una
+   * consulta y lecturas en paralelo; sin él, lecturas sueltas con concurrencia acotada.
+   */
+  async function prefetch(c, ids) {
+    const todo = [];
+    for (const id of ids) {
+      if (c.entries.has(id)) continue;
+      const head = headOf(c, id);
+      if (!head) continue;
+      if (!isSafeBookFile(head.file)) {
+        await entryFrom(c, id);
+        continue;
+      }
+      todo.push({ head, path: base + head.file });
+    }
+    if (!todo.length) return;
+    const parse = (path, content) => {
+      if (content === null || content === undefined) return null;
+      try {
+        return scrub(JSON.parse(content));
+      } catch (e) {
+        throw new SourceError('«' + path + '» no es JSON válido: ' + e.message);
+      }
+    };
+    if (typeof provider.readMany === 'function') {
+      const got = await provider.readMany(todo.map((t) => t.path));
+      for (const t of todo) fill(c, t.head, t.path, parse(t.path, got.get(t.path)?.content));
+      return;
+    }
+    let next = 0;
+    const worker = async () => {
+      while (next < todo.length) {
+        const t = todo[next++];
+        const res = await provider.read(t.path);
+        fill(c, t.head, t.path, parse(t.path, res && res.content));
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(8, todo.length) }, worker));
   }
 
   function project(entry) {
@@ -214,6 +271,7 @@ export function createDriveSource({ provider, base = DEFAULT_BASE, cacheMs = 150
       const c = await load();
       // Con catálogo, la lista sale de él (vivos); sin él, del manifest (layout viejo).
       const ids = c.library ? Object.keys(c.library.books) : Object.keys(c.manifest.books);
+      await prefetch(c, ids);
       const out = [];
       for (const id of ids) {
         const entry = await entryFrom(c, id);
@@ -262,6 +320,11 @@ export function createDriveSource({ provider, base = DEFAULT_BASE, cacheMs = 150
       const entry = await entryFrom(await load(), bookId);
       if (!entry) throw new UnknownBookError(bookId);
       return project(entry).notes;
+    },
+    /** Carga de una vez los libros de `ids` (o todos): antes de recorrer muchos con decks(). */
+    async prefetch(ids) {
+      const c = await load();
+      await prefetch(c, ids || (c.library ? Object.keys(c.library.books) : Object.keys(c.manifest.books)));
     },
     /** Mazos del libro, ya sin tombstones. Solo en la fuente viva: el backup no los lleva. */
     async decks(bookId) {

@@ -16,7 +16,7 @@ import { findForbidden } from '../src/redact.mjs';
 import { callTool, findTool, toolsFor } from '../src/tools.mjs';
 import { BOOK_1, BOOK_2, buildBackupFixture, buildLayoutFiles } from './helpers/dataset.mjs';
 
-const NEW_TOOLS = ['list_decks', 'get_deck', 'list_artifacts', 'get_artifact', 'list_shelves'];
+const NEW_TOOLS = ['list_decks', 'get_deck', 'next_cards', 'list_artifacts', 'get_artifact', 'list_shelves'];
 
 // El secreto plantado: una clave vetada DENTRO de una tarjeta y de un artefacto. `scrub()` la
 // tiene que borrar a cualquier profundidad antes de que el payload llegue a la tool.
@@ -166,7 +166,7 @@ async function backupFileWithAgentData() {
 test('las tools de mazos y artefactos solo se anuncian si la fuente trae hasAgentData', () => {
   const capable = { kind: 'stub', hasReadingStats: true, hasAgentData: true };
   const names = (s) => toolsFor(s).map((t) => t.name);
-  assert.equal(names(capable).length, 10);
+  assert.equal(names(capable).length, 11);
   for (const n of NEW_TOOLS) {
     assert.ok(names(capable).includes(n), n + ' anunciada con la fuente viva');
     assert.ok(!names({ ...capable, hasAgentData: false }).includes(n), n + ' oculta sin hasAgentData');
@@ -248,11 +248,14 @@ test('list_decks resume los contadores de repaso, sin texto de tarjetas', async 
     assert.equal(d1.cardType, 'basic');
     assert.equal(d1.scope, 'Cap. 3');
     assert.ok(!('front' in d1), 'el resumen no trae texto de tarjetas');
-    // Sin bookId: los dos libros (el de abajo sin mazos, con cero), los dos mazos en total.
+    // Sin bookId: solo los libros con mazos (en voz cada KB cuenta), los dos mazos en total.
     const all = await client.call('list_decks', {});
     assert.equal(all.isError, false, all.text);
     assert.equal(all.json.total, 2);
-    const empty = all.json.books.find((b) => b.bookId === BOOK_2.id);
+    assert.ok(!all.json.books.some((b) => b.bookId === BOOK_2.id), 'el libro sin mazos no sale');
+    // Con includeEmpty, también él, con cero.
+    const withEmpty = await client.call('list_decks', { includeEmpty: true });
+    const empty = withEmpty.json.books.find((b) => b.bookId === BOOK_2.id);
     assert.equal(empty.deckCount, 0);
   } finally {
     await client.close();
