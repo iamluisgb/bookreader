@@ -14,6 +14,8 @@ offline con un agente de IA (BYOK) que lee el libro completo según un objetivo.
 - [`DECISIONS.md`](DECISIONS.md) — decisiones de arquitectura del agente IA (ADR: el _porqué_).
 - [`DESIGN.md`](DESIGN.md) — lenguaje visual (principios + tokens).
 - [`templates.md`](templates.md) — spec de las 6 plantillas de libreta.
+- [`mcp/README.md`](mcp/README.md) — el MCP (local y remoto): tools con ejemplos, skills y prompts,
+  OAuth y cómo conectar Claude Code, Hermes y ChatGPT ([ADR-065](DECISIONS.md)).
 - [`docs/EVALS.md`](docs/EVALS.md) — cómo se mide la calidad del agente, y el **contrato**
   (baseline + métrica + time-box) que todo ítem de calidad escribe antes de implementar.
 - [`docs-help/`](docs-help/) — fuente de la ayuda pública (`/help/` y `/es/ayuda/`): Markdown por

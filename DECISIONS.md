@@ -2247,3 +2247,53 @@ el 21 de diciembre; Luis decidió no esperar (24-nov).
   tarjetas usan el icono de la app. Si los perfiles prenden, se generan en la app con canvas.
 - Sin moderación previa: un nombre o una nota ofensivos se retiran a mano
   (`DELETE FROM profiles` + borrar `profiles/<handle>/` en R2).
+
+## ADR-065 — El MCP remoto hace OAuth con el consentimiento en la app y el tope de los tokens propios · `ACEPTADA (2026-12-11)`
+
+**Contexto.** El MCP remoto (`/mcp` del Worker del sync) solo aceptaba un token `br-mcp-…` en la
+cabecera, creado a mano en Ajustes → Datos → Agentes. Claude Code y Hermes lo usan bien. ChatGPT
+(servidores MCP propios en modo desarrollador, y su voz «Live», que usa las apps conectadas) solo
+admite «OAuth», «Sin autenticación» o las dos, y los conectores de claude.ai también piden OAuth.
+Sin autenticación no es una opción: el MCP descifra la biblioteca del usuario. El Worker no tiene
+cuentas con contraseña: la identidad es la licencia y el acceso a los datos es la clave del sync,
+que solo tienen los dispositivos.
+
+**Decisión.**
+1. **El Worker es servidor de recursos y de autorización** (`workers/sync/src/oauth.js`), con lo
+   que piden la especificación de MCP y ChatGPT: metadatos RFC 9728 y RFC 8414, PKCE **S256**
+   obligatorio, `iss` en la respuesta (RFC 9207), `resource` como audiencia (RFC 8707), revocación
+   (RFC 7009) y las dos formas de identificar al cliente: **CIMD** (la preferida por ChatGPT) y
+   registro dinámico (RFC 7591). Solo clientes públicos y `redirect_uri` https o `localhost`.
+2. **El consentimiento se da en la app, no en una página del Worker.** `/authorize` guarda la
+   petición y manda a `bookreader.raiatech.com/app/#mcp-connect=<id>`. La app, con la sesión del
+   sync, enseña el cliente, el dominio de vuelta y los permisos; al permitir manda la clave del
+   sync y la licencia, igual que al crear un token a mano. Así el Worker sigue sin guardar la clave
+   en claro (la envuelve con el token, como los tokens a mano) y no hace falta un login nuevo: quien
+   puede abrir su biblioteca en ese navegador es quien da permiso.
+3. **Un token OAuth nunca puede más que los tokens del usuario.** El tope es la unión de los
+   permisos de sus tokens creados a mano que sigan vivos; la app solo ofrece esos y el Worker lo
+   vuelve a comprobar. Sin ninguno, OAuth solo lee. Dar escritura, texto o subida a un agente con
+   navegador sigue siendo una decisión que se toma primero en Ajustes.
+4. **Caduca y se revoca como los demás.** 90 días, sin refresh token (al caducar, el cliente repite
+   el flujo). Sale en la lista de Agentes con el nombre del cliente; «Revocar» y «Empezar de cero»
+   lo anulan. Código de un solo uso a 5 minutos; petición a 15.
+5. **El token en cabecera no cambia.** Mismo formato, misma tabla (`mcp_tokens`, con `kind`
+   `pat`/`oauth`), mismas tools.
+
+**Alternativas descartadas.**
+- *Página de login en el Worker con la licencia.* La licencia identifica, pero no abre los datos:
+  haría falta pedir también la clave del sync (32 bytes) en un formulario, o guardarla en el
+  servidor. Peor en seguridad y en uso que pedirlo a la app, que ya la tiene.
+- *Proveedor externo (Cloudflare Access, Auth0…).* Un sistema de cuentas que la app no tiene, y
+  seguiría haciendo falta la clave del sync.
+- *Permisos libres en OAuth.* Un clic en un diálogo de ChatGPT podría dar más que lo que el usuario
+  eligió con calma en Ajustes.
+
+**Consecuencias.**
+- El consentimiento necesita el sync de BookReader activo **en el navegador donde se abre**. Desde
+  la app móvil de ChatGPT, el navegador interno no lo tiene: hay que conectar desde el ordenador
+  donde se usa BookReader. Mientras el sync esté en vista previa, también `?sync-preview=1`.
+- El tope obliga a crear antes un token a mano con los permisos deseados (se puede revocar después;
+  el tope se mide al aprobar, no después).
+- CIMD está probado solo en test (con `fetch` simulado); el flujo completo con registro dinámico,
+  en producción.
