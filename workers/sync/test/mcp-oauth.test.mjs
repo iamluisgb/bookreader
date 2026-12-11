@@ -227,6 +227,9 @@ test('CIMD: client_id = URL https de su documento; nombre y redirect_uris salen 
   const cid = 'https://chatgpt.example/oauth/client.json';
   const real = globalThis.fetch;
   globalThis.fetch = async (url, opts) => {
+    // Como workerd: `redirect: 'error'` lanza. Con él, todo CIMD salía «desconocido» en producción.
+    if (opts?.redirect === 'error') throw new TypeError('Invalid redirect value, must be one of "follow" or "manual"');
+    if (String(url) === 'https://chatgpt.example/oauth/mueve.json') return new Response(null, { status: 301, headers: { Location: cid } });
     if (String(url) === cid) return new Response(JSON.stringify({ client_id: cid, client_name: 'ChatGPT (CIMD)', redirect_uris: [CB], token_endpoint_auth_method: 'none' }), { headers: { 'Content-Type': 'application/json' } });
     if (String(url) === 'https://chatgpt.example/oauth/mentira.json') return new Response(JSON.stringify({ client_id: 'https://otro', redirect_uris: [CB] }));
     return real(url, opts);
@@ -243,10 +246,37 @@ test('CIMD: client_id = URL https de su documento; nombre y redirect_uris salen 
     assert.equal(t.status, 200);
     assert.equal((await t.json()).scope, 'read text');
     // Un documento cuyo client_id no es su URL no vale.
-    assert.equal((await startAuth(s.e, 'https://chatgpt.example/oauth/mentira.json')).r.status, 400);
+    const bad = (await startAuth(s.e, 'https://chatgpt.example/oauth/mentira.json')).r;
+    assert.equal(bad.status, 400);
+    const txt = await bad.text();
+    assert.match(txt, /client_id: https:\/\/chatgpt\.example\/oauth\/mentira\.json/);
+    assert.match(txt, /no es su URL/);
+    // Un documento que redirige no vale (se pide con redirect: manual).
+    const moved = (await startAuth(s.e, 'https://chatgpt.example/oauth/mueve.json')).r;
+    assert.equal(moved.status, 400);
+    assert.match(await moved.text(), /redirige \(HTTP 301\)/);
   } finally {
     globalThis.fetch = real;
   }
+});
+
+test('cliente desconocido (registro dinámico perdido): el error dice cuál y cómo recuperarse', async () => {
+  const s = await seeded();
+  const { r } = await startAuth(s.e, 'idQueYaNoExiste00000000');
+  assert.equal(r.status, 400);
+  assert.equal(r.headers.get('Location'), null);
+  const txt = await r.text();
+  assert.match(txt, /cliente OAuth desconocido/);
+  assert.match(txt, /client_id: idQueYaNoExiste00000000/);
+  assert.match(txt, /no está registrado/);
+  assert.match(txt, /vuelve a\s+añadirlo/);
+  assert.ok(txt.includes(BASE + '/mcp'));
+  // Y con redirect_uri ajena a un cliente que sí existe, dice cuáles tiene registradas.
+  const clientId = await dcr(s.e);
+  const q = new URLSearchParams({ response_type: 'code', client_id: clientId, redirect_uri: 'https://otro.example/cb', code_challenge: pkce().challenge, code_challenge_method: 'S256' });
+  const r2 = await call(s.e, 'GET', '/authorize?' + q);
+  assert.equal(r2.status, 400);
+  assert.match(await r2.text(), new RegExp('registradas: ' + CB.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')));
 });
 
 test('revocar: POST /revoke o desde la app; el token deja de valer. Caducado, tampoco vale', async () => {

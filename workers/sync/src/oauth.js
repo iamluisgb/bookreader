@@ -135,30 +135,57 @@ function isCimdId(id) {
   }
 }
 
+// Devuelve { client } o { reason } con el motivo legible: el error de /authorize lo enseña.
+// OJO: en Workers `redirect: 'error'` LANZA («won't be implemented … use "manual"»), así que
+// con él todos los clientes CIMD salían «desconocidos» en producción (claude.ai entre ellos).
+// Se pide con `manual` y un 3xx se rechaza: el documento tiene que estar en su propia URL.
 async function cimdClient(id, fetchImpl) {
   let res;
   try {
-    res = await fetchImpl(id, { headers: { Accept: 'application/json' }, redirect: 'error', signal: AbortSignal.timeout(CIMD_TIMEOUT_MS) });
-  } catch {
-    return null;
+    res = await fetchImpl(id, { headers: { Accept: 'application/json' }, redirect: 'manual', signal: AbortSignal.timeout(CIMD_TIMEOUT_MS) });
+  } catch (e) {
+    return { reason: 'no se pudo descargar su documento de metadatos (' + String(e?.message || e).slice(0, 120) + ')' };
   }
-  if (!res.ok) return null;
+  if (res.status >= 300 && res.status < 400) return { reason: 'su documento de metadatos redirige (HTTP ' + res.status + '); tiene que servirse en la URL del client_id' };
+  if (!res.ok) return { reason: 'su documento de metadatos responde HTTP ' + res.status };
   const text = await res.text();
-  if (text.length > CIMD_MAX_BYTES) return null;
+  if (text.length > CIMD_MAX_BYTES) return { reason: 'su documento de metadatos pasa de ' + CIMD_MAX_BYTES / 1024 + ' KB' };
   let doc;
-  try { doc = JSON.parse(text); } catch { return null; }
-  if (!doc || doc.client_id !== id) return null;
+  try { doc = JSON.parse(text); } catch { return { reason: 'su documento de metadatos no es JSON' }; }
+  if (!doc || doc.client_id !== id) return { reason: 'el client_id de su documento no es su URL' };
   const uris = Array.isArray(doc.redirect_uris) ? doc.redirect_uris.filter((u) => typeof u === 'string' && okRedirect(u)) : [];
-  if (!uris.length) return null;
+  if (!uris.length) return { reason: 'su documento no trae redirect_uris válidas (https, o http a localhost)' };
   const name = (typeof doc.client_name === 'string' && doc.client_name.trim().slice(0, 100)) || new URL(id).host;
-  return { id, name, redirect_uris: uris };
+  return { client: { id, name, redirect_uris: uris } };
 }
 
 async function clientOf(env, id, fetchImpl) {
-  if (!id) return null;
+  if (!id) return { reason: 'falta client_id' };
   if (isCimdId(id)) return cimdClient(id, fetchImpl);
   const row = await env.DB.prepare('SELECT id, name, redirect_uris FROM oauth_clients WHERE id = ?').bind(id).first();
-  return row ? { id: row.id, name: row.name, redirect_uris: JSON.parse(row.redirect_uris) } : null;
+  if (!row) return { reason: 'no está registrado aquí (registro dinámico perdido o de otro servidor)' };
+  return { client: { id: row.id, name: row.name, redirect_uris: JSON.parse(row.redirect_uris) } };
+}
+
+// Error de /authorize que no puede volver al cliente (cliente o redirect_uri no válidos): se
+// dice cuál es y qué hacer, en las dos lenguas, porque lo ve una persona en el navegador.
+function clientErrorPage(clientId, reason, redirectUri, origin) {
+  const shown = String(clientId || '(vacío)').slice(0, 200);
+  return page(400, [
+    'BookReader: cliente OAuth desconocido.',
+    '',
+    'client_id: ' + shown,
+    'Motivo: ' + reason + '.',
+    redirectUri ? 'redirect_uri: ' + String(redirectUri).slice(0, 300) : '',
+    '',
+    'Cómo arreglarlo: quita el conector de BookReader en tu cliente (ChatGPT, claude.ai…) y vuelve a',
+    'añadirlo con la URL ' + resourceOf(origin) + ': el cliente se registra',
+    'de nuevo y la entrada vuelve a empezar. Si sigue fallando, usa un token personal',
+    '(BookReader → Ajustes → Datos → Agentes (MCP)) en la cabecera Authorization.',
+    '',
+    'BookReader: unknown OAuth client. Remove the BookReader connector in your client and add it',
+    'again (it will register anew), or use a personal token from Settings → Data → Agents (MCP).',
+  ].filter((l, i, a) => l !== '' || a[i - 1] !== '').join('\n'));
 }
 
 // `resource` (RFC 8707): si llega, tiene que ser este MCP. El token solo sirve aquí.
@@ -175,11 +202,18 @@ export async function authorize(request, env, now = Date.now(), fetchImpl = fetc
   const q = url.searchParams;
   const issuer = url.origin;
   if (await limited(env, request, 'authz')) return page(429, 'BookReader: demasiadas peticiones. Espera un minuto.');
-  const client = await clientOf(env, q.get('client_id') || '', fetchImpl);
+  const { client, reason } = await clientOf(env, q.get('client_id') || '', fetchImpl);
   const redirectUri = q.get('redirect_uri') || '';
   // Sin cliente o con una redirect URI que no es suya, NO se redirige a ningún sitio.
-  if (!client) return page(400, 'BookReader: cliente OAuth desconocido.');
-  if (!client.redirect_uris.includes(redirectUri)) return page(400, 'BookReader: redirect_uri no registrada para este cliente.');
+  if (!client) {
+    console.warn('oauth authorize: cliente desconocido:', String(q.get('client_id') || '').slice(0, 200), '—', reason);
+    return clientErrorPage(q.get('client_id'), reason, redirectUri, issuer);
+  }
+  if (!client.redirect_uris.includes(redirectUri)) {
+    return page(400, 'BookReader: redirect_uri no registrada para este cliente.\n\nclient_id: ' + String(client.id).slice(0, 200)
+      + '\nredirect_uri pedida: ' + redirectUri.slice(0, 300) + '\nregistradas: ' + client.redirect_uris.join(', ')
+      + '\n\nQuita el conector y vuelve a añadirlo para que se registre con su redirect_uri actual.');
+  }
   const back = (error) => {
     const u = new URL(redirectUri);
     u.searchParams.set('error', error);
