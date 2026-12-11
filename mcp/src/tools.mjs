@@ -494,10 +494,13 @@ const GET_DECK = {
     let study = null;
     if (args.dueOnly) {
       const today = readerToday(Date.now(), tz);
-      const due = live.filter((c) => !c.suspended && c.srs && c.srs.reps > 0 && c.srs.due <= today)
+      // Repasada alguna vez = con estado que viene de una nota. Una fallada vuelve a reps 0 pero
+      // conserva lastReview y estabilidad: está reaprendiendo, no es nueva, y va con las vencidas.
+      const seen = (c) => !!(c.srs && (c.srs.reps > 0 || c.srs.lastReview || c.srs.stability));
+      const due = live.filter((c) => !c.suspended && seen(c) && c.srs.due <= today)
         .sort((x, y) => (x.srs.due - y.srs.due));
-      // Nuevas = sin repasar (sin srs o con reps 0), en el orden del mazo.
-      const fresh = live.filter((c) => !c.suspended && (!c.srs || !c.srs.reps));
+      // Nuevas = nunca repasadas, en el orden del mazo.
+      const fresh = live.filter((c) => !c.suspended && !seen(c));
       cards = [...due, ...fresh];
       study = { today, todayDate: new Date(today * 86400000).toISOString().slice(0, 10), tzOffset: tz, due: due.length, new: fresh.length };
     }

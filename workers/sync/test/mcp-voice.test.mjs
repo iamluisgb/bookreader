@@ -60,6 +60,7 @@ function files() {
       { uid: 'nueva', type: 'basic', front: 'N', back: 'n', updatedAt: 1 },
       { uid: 'hoy', type: 'basic', front: 'H', back: 'h', updatedAt: 1, srs: srs(t), src: 'a45' },
       { uid: 'atrasada', type: 'basic', front: 'A', back: 'a', updatedAt: 1, srs: srs(t - 3) },
+      { uid: 'fallada', type: 'basic', front: 'R', back: 'r', updatedAt: 1, srs: { reps: 0, lapses: 1, interval: 0, due: t - 1, lastReview: Date.now() - DAY, stability: 0.4, difficulty: 7 } },
       { uid: 'susp', type: 'basic', front: 'S', back: 's', updatedAt: 1, suspended: true, srs: srs(t - 9) },
       { uid: 'borrada', deleted: true, updatedAt: 1 },
     ],
@@ -179,18 +180,19 @@ test('get_deck dueOnly: vencidas (la más atrasada primero) y luego nuevas; sin 
   const t = await s.token(undefined);
   const r = await tool(s.e, t, 'get_deck', { bookId: BOOK_1.id, deckUid: DECK_UID, dueOnly: true, tzOffset: -60 });
   assert.equal(r.isError, false, r.text);
-  assert.deepEqual(r.json.cards.map((c) => c.uid), ['atrasada', 'hoy', 'nueva']);
-  assert.equal(r.json.study.due, 2);
+  // La fallada (reps 0 tras un «otra vez», pero con lastReview) está reaprendiendo: va con las vencidas.
+  assert.deepEqual(r.json.cards.map((c) => c.uid), ['atrasada', 'fallada', 'hoy', 'nueva']);
+  assert.equal(r.json.study.due, 3);
   assert.equal(r.json.study.new, 1);
   assert.equal(r.json.study.today, today(-60));
-  assert.equal(r.json.deckCards, 5);
-  assert.equal(r.json.cards[1].srs.dueDate, new Date(today(-60) * DAY).toISOString().slice(0, 10));
+  assert.equal(r.json.deckCards, 6);
+  assert.equal(r.json.cards[2].srs.dueDate, new Date(today(-60) * DAY).toISOString().slice(0, 10));
   const lim = await tool(s.e, t, 'get_deck', { bookId: BOOK_1.id, deckUid: DECK_UID, dueOnly: true, tzOffset: -60, limit: 1 });
   assert.deepEqual(lim.json.cards.map((c) => c.uid), ['atrasada']);
   assert.equal(lim.json.truncated, true);
   // Sin dueOnly, como siempre: todo el mazo vivo, en su orden (y ahora con dueDate).
   const all = await tool(s.e, t, 'get_deck', { bookId: BOOK_1.id, deckUid: DECK_UID });
-  assert.deepEqual(all.json.cards.map((c) => c.uid), ['futura', 'nueva', 'hoy', 'atrasada', 'susp']);
+  assert.deepEqual(all.json.cards.map((c) => c.uid), ['futura', 'nueva', 'hoy', 'atrasada', 'fallada', 'susp']);
   assert.ok(!('study' in all.json));
 });
 
