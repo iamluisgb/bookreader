@@ -325,6 +325,59 @@ el agente mientras dura cada consulta. Es menos privado que el MCP local de abaj
 instalar nada. Cada token se revoca en la app al momento; caduca a los 90 días; «Empezar de cero»
 los anula todos. La licencia se revalida cada día.
 
+### OAuth: ChatGPT, claude.ai y otros clientes con navegador
+
+ChatGPT y los conectores de claude.ai no aceptan un token pegado en una cabecera: piden OAuth. El
+Worker es a la vez servidor de recursos y de autorización (`workers/sync/src/oauth.js`), y **el token
+en cabecera sigue funcionando igual**: Claude Code, Hermes y `mcp/cli.mjs` no cambian nada. Decisión y
+alternativas: [ADR-065](../DECISIONS.md).
+
+**El flujo, visto desde el cliente**
+
+1. `POST /mcp` sin token → `401` con
+   `WWW-Authenticate: Bearer resource_metadata="…/.well-known/oauth-protected-resource/mcp"`.
+2. Metadatos del recurso (RFC 9728) → `resource: …/mcp` y el servidor de autorización (el mismo
+   origen). Metadatos del servidor (RFC 8414) en `/.well-known/oauth-authorization-server` (también
+   `/.well-known/openid-configuration`).
+3. El cliente se identifica con **CIMD** (su `client_id` es una URL https con su documento de
+   metadatos; el Worker lo baja con 5 s y 10 KB de tope y exige que el `client_id` del documento
+   sea esa URL) o se registra con **DCR** (`POST /register`, RFC 7591). Solo clientes públicos
+   (`token_endpoint_auth_method: none`) y `redirect_uri` https o de `localhost`.
+4. `GET /authorize` con PKCE **S256** (obligatorio), `state`, `scope` y `resource` (RFC 8707: tiene
+   que ser `…/mcp`). El Worker guarda la petición y manda al navegador a
+   `https://bookreader.raiatech.com/app/#mcp-connect=<id>`.
+5. **El consentimiento lo da el usuario en su app**, con su sesión del sync: la app enseña qué
+   cliente pide acceso, a qué dominio volverá y qué podrá hacer (las casillas solo ofrecen lo que el
+   usuario ya tiene; ver abajo). **Permitir** manda al Worker la clave del sync y la licencia, como
+   al crear un token a mano; **Rechazar** vuelve con `error=access_denied`. Ese dispositivo tiene que
+   tener activo el sync de BookReader (hoy, con `?sync-preview=1`); si no, la app lo dice y no sigue.
+6. Vuelta al `redirect_uri` con `code`, `state` e **`iss`** (RFC 9207). El código es de un solo uso
+   y caduca a los 5 minutos.
+7. `POST /token` (`grant_type=authorization_code`, `code_verifier`, `client_id`, `redirect_uri`,
+   `resource` si lo mandó al autorizar) → `{access_token, token_type: "Bearer", expires_in, scope}`.
+   No hay refresh token: al caducar, el cliente repite el flujo.
+
+| Endpoint | Para qué |
+| --- | --- |
+| `/.well-known/oauth-protected-resource/mcp` | Metadatos del recurso (RFC 9728) |
+| `/.well-known/oauth-authorization-server` | Metadatos del servidor (RFC 8414): S256, `authorization_response_iss_parameter_supported`, `client_id_metadata_document_supported`, `scopes_supported` |
+| `/register` | Registro dinámico (RFC 7591) |
+| `/authorize` | Inicio del flujo; redirige a la app |
+| `/token` | Código → token |
+| `/revoke` | Revocación (RFC 7009; siempre `200`) |
+| `/v1/oauth/requests/<id>` | Solo la app (sesión del sync): `GET` la petición, `POST` aprobar o rechazar |
+
+**Permisos.** `read` siempre; `write`, `text`, `library`, `upload` y `delete` solo si el usuario los
+marca. **Un token OAuth nunca puede más que los tokens del usuario**: el tope es la unión de los
+permisos de sus tokens creados a mano que sigan vivos, y el Worker lo vuelve a comprobar al aprobar
+(`403 scope_exceeds`). Sin ningún token creado a mano, OAuth solo puede leer. Para dar a ChatGPT
+permiso de escritura o de texto, primero tiene que existir un token con ese permiso.
+
+**Caducidad y revocación.** El token OAuth caduca a los **90 días**. Sale en Ajustes → Datos →
+Agentes con el nombre del cliente y se revoca ahí al momento, como los demás; el cliente también
+puede revocarlo por `/revoke`. «Empezar de cero» los anula todos. La petición de consentimiento
+caduca a los 15 minutos y las que nadie respondió se borran solas (cron diario).
+
 
 Para quien sincroniza con BookReader en vez de con Drive (MON4). El servidor del sync no ve nada en
 claro, así que el MCP hace lo mismo que un dispositivo emparejado: pide un token con tu **licencia**
@@ -423,3 +476,119 @@ Las `instructions` del servidor lo mencionan. El servidor atiende las dos época
 `initialize` (hasta 2025-11-25, sin cambios para Claude Code, Hermes o claude.ai) y peticiones con
 la versión en `_meta` (2026-07-28: `resultType` en todo, `ttlMs`/`cacheScope` en lo cacheable,
 `-32022` con una versión que no conoce). La guía vive en `mcp/src/skills.mjs`.
+
+**Qué clientes la cargan hoy** (comprobado el 11-dic-2026):
+
+| Cliente | ¿Carga la skill? | Cómo se ve |
+| --- | --- | --- |
+| Claude Code en la terminal (v2.1.331+, planes Pro/Max/Ultra, beta activa por defecto) | Sí. El log de `claude --debug` dice «Found 1 skill via skills/list» y «Loaded MCP skill 'estudio-por-voz'» | **Dos veces** en el menú `/`: `/bookreader:estudio-por-voz` (la skill) y `estudio-por-voz (MCP)` (el prompt). Son el mismo texto |
+| Claude Code no interactivo (`claude -p`), Agent SDK, Orca | No piden `skills/list` | Solo el prompt MCP, si el cliente enseña prompts |
+| SDK oficiales de MCP (TS 1.30, Python 1.30) | Negocian 2025-11-25: ven el prompt y el recurso, no la extensión | — |
+| ChatGPT, claude.ai | Usan las tools; la guía les llega por las `instructions` y, si la piden, como recurso o prompt | — |
+
+## Estudio por voz: ejemplos
+
+El caso: el lector repasa en alto con un agente de voz (ChatGPT «Live», Claude), sin abrir la app.
+El agente pide lo que toca, pregunta, juzga lo que oye, explica los fallos con el libro y apunta la
+nota. Lo que se apunta es un repaso de verdad: FSRS, `srsAt` y un intento con `mode: "spoken"` que
+Análisis cuenta como practicado (pero no en la calibración, que es solo de lo escrito).
+
+**1. Qué toca hoy**: `get_deck` con `dueOnly` y el huso del lector (`tzOffset` como
+`Date#getTimezoneOffset`: −60 en invierno en España, −120 en verano).
+
+```json
+{ "name": "get_deck", "arguments": { "book": "Designing Data", "dueOnly": true, "tzOffset": -60, "limit": 10 } }
+```
+
+```json
+{ "deckUid": "…", "deckCards": 42,
+  "study": { "today": 20798, "todayDate": "2026-12-11", "tzOffset": -60, "due": 19, "new": 23 },
+  "cards": [ { "uid": "c-…", "type": "basic", "front": "¿Qué garantiza la linealizabilidad?", "back": "…",
+               "src": "a1402", "srs": { "due": 20795, "dueDate": "2026-12-08", "reps": 3, "stability": 4.1 } } ] }
+```
+
+Primero las vencidas (la más atrasada antes), después las nuevas. Una tarjeta fallada que volvió a
+cero repeticiones cuenta como vencida, no como nueva.
+
+**2. Explicar un fallo con el libro**: `get_passage` con el `src` de la tarjeta (acepta `a1402` o
+`[[a1402]]`). Devuelve ~300 palabras alrededor del pasaje sin salir del capítulo (`words` de 50 a
+1500). Pide permiso de texto.
+
+```json
+{ "name": "get_passage", "arguments": { "book": "Designing Data", "src": "a1402", "words": 300 } }
+```
+
+```json
+{ "src": "a1402", "chapter": 9, "chapterTitle": "Consistency and Consensus",
+  "passage": "<el texto del pasaje a1402>", "from": "a1399", "to": "a1406", "words": 297,
+  "text": "[[a1399]] …\n[[a1400]] …\n…" }
+```
+
+**3. Apuntar la nota**: `review_cards` con `mode: "spoken"`, lo que dijo (`answer`), el juicio del
+agente (`verdict`: `good` · `partial` · `wrong`) y una frase de por qué (`comment`). La nota FSRS
+la sigue poniendo `rating` (again · hard · good · easy); `verdict` es lo que se ve en el historial de intentos. `answer`, `verdict`
+y `comment` solo valen con `spoken` o `written` (tope 2000 y 500 caracteres). Ensáyalo con
+`dry_run: true`; `reviewId` lo hace idempotente.
+
+```json
+{ "name": "review_cards", "arguments": { "book": "Designing Data", "deckUid": "…", "tzOffset": -60, "dry_run": true,
+  "reviews": [ { "uid": "c-…", "rating": "hard", "mode": "spoken", "reviewId": "voz-2026-12-11-1",
+                 "answer": "que todas las réplicas ven las escrituras en el mismo orden",
+                 "verdict": "partial", "comment": "Confunde linealizabilidad con orden total; falta la recencia." } ] } }
+```
+
+Cada fila de la respuesta trae `mode` y la próxima fecha (`dueDate`). `get_attempts` devuelve
+después esos intentos con su `comment` (si el token lee texto) y un resumen por modo con `spoken`.
+
+## Conectar cada cliente
+
+**Claude Code** (token en cabecera). En la app, Ajustes → Datos → Agentes (MCP) → Conectar un
+agente, con los permisos que quieras (para estudiar por voz: escritura y texto). Copia el comando:
+
+```bash
+claude mcp add --transport http bookreader https://bookreader-sync.luisgonzalezb93.workers.dev/mcp \
+  --header "Authorization: Bearer br-mcp-…"
+```
+
+En una sesión interactiva, `/bookreader:estudio-por-voz` carga la guía (ver la tabla de arriba).
+
+**Hermes** (token en cabecera). En `~/.hermes/config.yaml`, con el token en el `.env` de Hermes y
+no en el YAML:
+
+```yaml
+mcp_servers:
+  bookreader:
+    url: https://bookreader-sync.luisgonzalezb93.workers.dev/mcp
+    headers:
+      Authorization: Bearer ${BOOKREADER_MCP_TOKEN}
+    enabled: true
+```
+
+Sin cliente MCP (pi, scripts): `node mcp/cli.mjs --remote …` o `tools/br-mcp` del workspace, con
+`BOOKREADER_MCP_TOKEN`. Hermes también sabe hacer OAuth (`auth: oauth`), pero el token en cabecera
+le sirve sin abrir un navegador.
+
+**ChatGPT** (OAuth; modo desarrollador, en la web). Menús a fecha 11-dic-2026; los nombres cambian:
+
+1. Antes, en BookReader: el sync de BookReader activo **en el navegador del ordenador donde vas a
+   abrir ChatGPT** (el consentimiento se abre en ese navegador) y un token creado a mano con los
+   permisos que quieras darle a ChatGPT: es el tope de lo que podrá marcar.
+2. En chatgpt.com: Ajustes → Apps (o Plugins) → Ajustes avanzados → activa el **modo
+   desarrollador**.
+3. Crea una app / servidor MCP propio: nombre `BookReader`, URL
+   `https://bookreader-sync.luisgonzalezb93.workers.dev/mcp`, autenticación **OAuth**. No rellenes
+   client id ni secreto: ChatGPT se registra solo (CIMD o registro dinámico).
+4. ChatGPT abre BookReader con «¿Conectar «ChatGPT» a tu biblioteca?». Marca lo que quieras dar
+   (para estudiar por voz: cambiar mazos y leer el texto) y pulsa **Permitir**. Vuelves a ChatGPT
+   ya conectado.
+5. En una conversación, activa BookReader en el menú de herramientas (+ → modo desarrollador). Para
+   estudiar: «Repasemos en voz alta las tarjetas de hoy de *Designing Data-Intensive Applications*».
+6. **Voz**: el modo de voz de ChatGPT que usa apps conectadas es el actual («Live»; los antiguos
+   Avanzado y Estándar se retiran el 11-dic-2026). Inicia la voz en esa misma conversación con
+   BookReader activo.
+
+Para quitarle el acceso: revoca «ChatGPT» en Ajustes → Datos → Agentes de BookReader (o borra la
+app en ChatGPT; el token caduca solo a los 90 días).
+
+**claude.ai** (OAuth): mismo servidor como conector propio (Ajustes → Conectores → Añadir
+conector personalizado, misma URL); el consentimiento es el mismo.

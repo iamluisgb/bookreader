@@ -3,6 +3,37 @@
 Registro histórico de lo entregado. Lo **pendiente** vive en [`BACKLOG.md`](BACKLOG.md).
 Los IDs (`E*`, `F*`, `T*`, `B*`) se conservan para trazar con el histórico de git.
 
+## 2026-12-11 — OAuth en el MCP remoto: ChatGPT, claude.ai y otros clientes con navegador
+
+ChatGPT solo conecta servidores MCP propios por OAuth (o sin autenticación): no admite un token en
+cabecera. El Worker del sync es ahora también servidor de autorización
+([ADR-065](DECISIONS.md), pasos por cliente en [`mcp/README.md`](mcp/README.md)).
+
+- **Servidor** (`workers/sync/src/oauth.js`, migración `0011_oauth.sql`): metadatos del recurso
+  (RFC 9728) y del servidor (RFC 8414), registro dinámico (RFC 7591) y CIMD, PKCE S256
+  obligatorio, `iss` en la vuelta (RFC 9207), `resource` como audiencia (RFC 8707) y revocación
+  (RFC 7009). `401` de `/mcp` con `resource_metadata`. Código de un solo uso a 5 minutos, petición
+  a 15, token a 90 días (`kind: oauth` en `mcp_tokens`), sin refresh token.
+- **Consentimiento en la app** (`app/js/app.js`, `sync/bookreader-auth.js`): `/authorize` manda a
+  `#mcp-connect=<id>`; la app enseña el cliente, el dominio de vuelta y los permisos, y al permitir
+  manda la clave del sync y la licencia, como al crear un token a mano. Sin el sync de BookReader
+  activo en ese navegador, lo dice y no sigue.
+- **Tope de permisos:** un token OAuth no puede más que la unión de los tokens creados a mano que
+  sigan vivos; la app solo ofrece esos y el Worker lo vuelve a comprobar (`403 scope_exceeds`).
+- **Nada cambia para el token en cabecera** (Claude Code, Hermes, `mcp/cli.mjs`).
+- **Tests:** `workers/sync/test/mcp-oauth.test.mjs` (8: metadatos y `401`, flujo completo, tope,
+  prueba de cuenta, errores de `/authorize`, código de un solo uso y `resource`, CIMD, revocación y
+  caducidad) y `tests/mcp-oauth-consent.spec.ts` (2: permitir con el tope y volver con `code` e
+  `iss`; rechazar con `access_denied` y petición caducada). `test:sync` 142/142, `test:mcp`
+  131/131.
+- **Desplegado:** migración 0011 aplicada en D1, Worker `13a51eb5-de3f-4903-980a-6b5316ebabda`,
+  app `d98de48` (`bookreader-v299`). **Probado en producción** con un cliente real (script con
+  registro dinámico + PKCE) y el consentimiento en la app desplegada, con la cuenta de humo: el
+  diálogo ofreció solo `write` (el tope del token a mano), token `read write` a 90 días, el código
+  reusado da `invalid_grant`, `list_decks`, `skills/list` + `resources/read` de la skill y
+  `prompts/get` con el token OAuth; el token en cabecera de siempre sigue dando `list_decks`;
+  tras `/revoke`, `401`. CIMD probado solo en test (con `fetch` simulado).
+
 ## 2026-12-11 — Estudio por voz desde el MCP; skills y prompts servidos por el MCP
 
 Para estudiar los mazos con un agente de voz (Hermes, ChatGPT voz…) conectado al MCP: el agente
@@ -39,6 +70,12 @@ el pasaje del libro y apunta la nota.
   `skills/list` + `resources/read` (digest y tamaño casan), `prompts/get`, `get_deck dueOnly` en
   el mazo de DDIA cap. 8 (19 vencidas y 23 nuevas hoy), `get_passage a1402` y `review_cards`
   `mode: spoken` solo en `dry_run` (ningún repaso real apuntado).
+- **Arreglo (mismo día, commit `d675ac2`):** con la versión 2026-07-28 solo en la cabecera
+  `MCP-Protocol-Version`, `skills/list`, `skills/get` y `resources/read` salían sin `resultType`,
+  `ttlMs` ni `cacheScope`. Ahora esas tres respuestas los llevan siempre y la cabecera cuenta como
+  época moderna. Test en `mcp-voice.test.mjs` (12). Worker `4ec13dc3`, comprobado en producción.
+- **Documentación:** ejemplos de las tools, qué clientes cargan la skill y cómo conectar cada
+  cliente en [`mcp/README.md`](mcp/README.md).
 
 ## 2026-12-08 — PDF nuevo en scroll; portada para los libros que llegan sin ella
 
