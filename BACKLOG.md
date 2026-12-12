@@ -318,6 +318,25 @@ recalibrar dos presupuestos con lo que enseñaron. La valla ya ha pagado su cost
 Y dos rojos del 12-sep resultaron ser varianza al repetir 24 h después (P14 F7 y TEC9) — la regla
 del efecto mínimo detectable evitó "arreglar" dos cosas que no estaban rotas.
 
+### EV6 — Arnés de preguntas a la biblioteca (calidad × coste) · `M` · **pendiente**
+
+_Viene del GTD (proyecto `biblioteca-lista-para-agentes`, 12-dic-2026)._
+
+**El caso.** IA13 e IA14 se decidieron con baterías por libro. Falta medir lo mismo con preguntas
+reales a **toda la biblioteca**, y con el coste al lado: hoy no hay forma de comparar estrategias de
+contexto sin pasar por la UI.
+
+**Qué hacer:**
+1. Sacar `buildContext` de `panel.js` a un módulo puro (sin DOM), testeable y llamable desde un eval.
+2. Caché de textos de los libros para que el arnés no recompile en cada pasada.
+3. Unas **50 preguntas** sacadas de las conversaciones reales del backup
+   (`bookreader-backup-eval.json`, que exporta Luis a Drive: es su tarea en el GTD).
+4. Tabla calidad × coste para tres estrategias: **S0** (lo de hoy), **S1** (libro entero si cabe en
+   ≤25k/≤60k tokens) y **S2** (prefijo de capítulo).
+
+**Ojo.** IA14 dice «medido 2026-11-07: no se implementa». La pregunta de si correr S0/S1/S2 sigue
+viva la decide Luis (tarea en el GTD); este ítem es solo el arnés.
+
 ### IA9 — Retrieval multi-fuente (cruzar libros, papers y posts) · `M`
 
 **El caso.** «El paper, el post y las docs dicen cosas distintas de lo mismo; quiero **esa**
@@ -4516,6 +4535,23 @@ zona sin ver antes qué otros sitios cuelgan de ella.
 
 **Hecho cuando** `curl -sI https://bookreader.raiatech.com/app/js/app.js` devuelve
 `cache-control: public, max-age=0, must-revalidate`.
+
+### TEC21 — Lint en verde y CI en cada push · `S`
+
+_Viene del GTD (proyecto `marca-personal`, 12-dic-2026). La licencia la decide Luis (no hay
+`LICENSE` y `package.json` dice ISC): no forma parte de este ítem._
+
+**El caso.** `npm run lint` (ESLint sobre `app/js`, `app/sw.js`, `sw.js` y `mcp`) tiene al menos un
+error y el repo no tiene CI: nada impide que un push rompa el lint o los E2E deterministas.
+
+**Qué hacer:**
+1. Dejar `npm run lint` en verde (arreglar, no silenciar reglas).
+2. Un workflow de GitHub Actions que en cada push y PR corra `npm ci`, `npm run lint` y `npm test`
+   (los 19 E2E deterministas, sin API). Fuera: `test:ai`, `eval`, `perf` y `smoke`, que necesitan
+   red, claves o fixtures pesadas.
+3. Actualizar la documentación vieja que lo mencione (AGENTS.md, README).
+
+**Hecho cuando** el primer PR después del cambio sale con el check en verde.
 
 ### TEC1 — Revisar el lector PDF · **✓** _(ex T11)_
 **Hecho** (ver CHANGELOG). Desbloquea la épica [PDF — paridad de features](#-pdf--paridad-de-features-con-epub).
