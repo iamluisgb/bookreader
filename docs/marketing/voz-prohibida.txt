@@ -1,0 +1,32 @@
+# Palabras y giros que no salen en ninguna página ni brief de BookReader.
+# Una entrada por línea, en minúsculas. Se comparan sin distinguir mayúsculas ni tildes.
+# Lo usan las skills campaign-brief y page-por-obra (lint del render).
+gratis
+descargar
+pdf gratis
+epub gratis
+free download
+download free
+revolucionario
+revolutionary
+potente
+powerful
+sin esfuerzo
+effortless
+desbloquea
+unlock
+el mejor
+the best
+imprescindible
+must-read
+obra maestra
+masterpiece
+game changer
+increíble
+amazing
+seamless
+sin fisuras
+next-level
+supercharge
+potencia tu
+boost your
