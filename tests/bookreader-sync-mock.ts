@@ -31,10 +31,15 @@ export async function createSyncServer(vars: Record<string, string> = {}): Promi
   return { env, worker: mod.default, calls: [] };
 }
 
-export async function installSyncServer(target: Page | BrowserContext, server: SyncServer) {
+// `intercept` deja a un test cortar o retrasar las peticiones de UN dispositivo (la red que se
+// cae a mitad de la primera descarga): si devuelve true, la petición ya está atendida.
+export type Intercept = (route: any, path: string, method: string) => Promise<boolean | void>;
+
+export async function installSyncServer(target: Page | BrowserContext, server: SyncServer, intercept?: Intercept) {
   await target.route(SYNC_URL + '/**', async (route) => {
     const r = route.request();
     const url = new URL(r.url());
+    if (intercept && (await intercept(route, url.pathname, r.method()))) return;
     server.calls.push(`${r.method()} ${url.pathname.replace(/\/[A-Za-z0-9_-]{43}(\/|$)/, '/:path$1')}`);
     const headers = await r.allHeaders();
     const body = ['GET', 'HEAD', 'OPTIONS'].includes(r.method()) ? undefined : (r.postDataBuffer() || Buffer.alloc(0));

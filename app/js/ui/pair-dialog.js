@@ -2,7 +2,9 @@
 //
 // Crea un código de emparejamiento de un solo uso y 10 minutos (BRAuth.createPairCode), lo
 // enseña como QR y como enlace para copiar, cuenta atrás y consulta su estado cada 2 s: cuando
-// el otro dispositivo lo reclama, dice cuál. Al cerrar sin usarlo, el código se anula.
+// el otro dispositivo lo reclama, dice cuál y que está bajando la biblioteca (el progreso lo
+// pinta el propio dispositivo nuevo, ui/pair-receive.js). Al cerrar sin usarlo, el código se
+// anula: por eso las instrucciones piden dejar la ventana abierta.
 //
 // Si el Worker no puede crear el código, se dice y NO se vuelve al enlace permanente de antes.
 
@@ -36,7 +38,12 @@ export function openPairDialog({ onPaired } = {}) {
   overlay.innerHTML = `
     <div class="dlg-card pair-card" role="dialog" aria-modal="true" aria-label="${escapeHtml(t('Añadir un dispositivo'))}">
       <h2 class="dlg-title">${escapeHtml(t('Añadir un dispositivo'))}</h2>
-      <div class="dlg-msg pair-msg">${escapeHtml(t('Escanea este código con el otro dispositivo, o ábrele el enlace. Vale para un solo dispositivo durante 10 minutos.'))}</div>
+      <ol class="pair-msg pair-steps">
+        <li>${escapeHtml(t('En el otro dispositivo, apunta la cámara a este código y abre el enlace que aparece. O copia el enlace y mándatelo.'))}</li>
+        <li>${escapeHtml(t('Ábrelo en el navegador donde vas a usar BookReader. Si te lo abre dentro de otra app (Google Lens, WhatsApp…), BookReader te ofrecerá pasarlo al navegador.'))}</li>
+        <li>${escapeHtml(t('Deja esta ventana abierta hasta que diga «Emparejado»: al cerrarla, el código deja de valer.'))}</li>
+      </ol>
+      <p class="pair-hint">${escapeHtml(t('Vale para un solo dispositivo durante 10 minutos.'))}</p>
       <div class="pair-qr-box" aria-live="polite"></div>
       <p class="pair-timer" aria-live="off"></p>
       <p class="pair-state" role="status"></p>
@@ -78,7 +85,10 @@ export function openPairDialog({ onPaired } = {}) {
     timer.textContent = '';
     copyBtn.hidden = true;
     againBtn.hidden = true;
-    stateEl.textContent = t('Listo: {device} ya sincroniza contigo.', { device: device || t('el otro dispositivo') });
+    overlay.querySelector('.pair-steps').hidden = true;
+    overlay.querySelector('.pair-hint').hidden = true;
+    $('.dlg-title').textContent = t('Dispositivo emparejado');
+    stateEl.textContent = t('Emparejado con {device}. Ahora se está bajando tu biblioteca allí: puede tardar unos minutos y no hace falta que esperes aquí. Si se corta la conexión, se reanuda sola.', { device: device && device !== '?' ? device : t('el otro dispositivo') });
     onPaired?.(device);
   };
 

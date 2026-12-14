@@ -417,13 +417,19 @@ export async function cancelPairCode(id) {
 // En el dispositivo nuevo: reclama el relevo (sin token: no hay licencia todavía) y lo abre.
 // Devuelve { raw, license }. Lanza con code 'gone' si ya se usó o caducó.
 export async function claimPairCode(id, s) {
-  const res = await fetchWithTimeout(WORKER_URL + '/v1/pair/' + encodeURIComponent(id) + '/claim', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ device: License.deviceLabel() }),
-  });
-  if (res.status === 410) throw Object.assign(new Error(t('Este enlace ya se usó o ha caducado. En tu otro dispositivo, ve a Ajustes → Datos → Añadir un dispositivo y crea uno nuevo.')), { code: 'gone' });
-  if (!res.ok) throw Object.assign(new Error(t('El servidor del sync no responde ({status}).', { status: res.status })), { code: res.status });
+  let res;
+  try {
+    res = await fetchWithTimeout(WORKER_URL + '/v1/pair/' + encodeURIComponent(id) + '/claim', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ device: License.deviceLabel() }),
+    });
+  } catch (e) {
+    // Sin red (o red que cambia, wifi↔datos): el código NO se ha gastado, se puede reintentar.
+    throw Object.assign(new Error(e.message || 'network'), { code: 'network' });
+  }
+  if (res.status === 410) throw Object.assign(new Error(t('Este código ya se usó o ha caducado. Cada código vale para un solo dispositivo durante 10 minutos, y deja de valer si se cierra su ventana en el otro dispositivo. Allí, ve a Ajustes → Datos → Añadir un dispositivo, crea uno nuevo y escanéalo con este.')), { code: 'gone' });
+  if (!res.ok) throw Object.assign(new Error(t('El servidor del sync no responde ({status}).', { status: res.status })), { code: res.status >= 500 || res.status === 429 ? 'network' : res.status });
   const { blob } = await res.json();
   try {
     const b = C.fromB64url(blob);
@@ -455,7 +461,7 @@ export function consumePairLink() {
     try {
       const s = C.fromB64url(sB64 || '');
       if (!/^[A-Za-z0-9_-]{22}$/.test(id || '') || s.length !== 16) return { broken: true };
-      return { relay: { id, s } };
+      return { relay: { id, s, text: v2 } };
     } catch {
       return { broken: true };
     }
