@@ -3,6 +3,34 @@
 Registro histórico de lo entregado. Lo **pendiente** vive en [`BACKLOG.md`](BACKLOG.md).
 Los IDs (`E*`, `F*`, `T*`, `B*`) se conservan para trazar con el histórico de git.
 
+## 2026-12-14 — «Añadir un dispositivo»: emparejado desde el principio y primera descarga que se reanuda
+
+Luis emparejó un Android nuevo por QR. En los logs del Worker y D1 salió bien (claim 200,
+sync-token 200, ~350 GET en 6 min), pero el móvil cambió de wifi a datos a mitad de la primera
+descarga y vio «Emparejado, pero el primer sync falló», que se lee como «no ha funcionado». Un
+intento anterior ni llegó al servidor (ningún `POST /v1/pair` ni claim).
+
+- **Dispositivo nuevo** (`app/js/ui/pair-receive.js`): panel propio en vez de un toast
+  «Conectando…» sin fin. Con la clave guardada se titula «Dispositivo emparejado» y pinta la
+  descarga como progreso (N de M fichas), que se puede dejar en segundo plano. Si se corta, dice
+  que sigue emparejado y se reanuda solo (esperas de 3 s a 60 s, y al llegar `online`), sin volver
+  a bajar lo ya aplicado. Al acabar se cierra y lo dice un aviso.
+- **Errores que dicen qué hacer:** código usado o caducado (por qué: 10 minutos, un uso, se anula
+  al cerrar su ventana; y cómo crear otro), «ya está emparejado» si se reabre en el mismo
+  dispositivo, enlace incompleto, y sin red al reclamar (el código no se gasta: «Reintentar»).
+  Abierto dentro de otra app (Google Lens, WebView, WhatsApp…): antes de gastar el código ofrece
+  copiar el enlace para el navegador de siempre. En Safari de iPhone/iPad avisa de que la app de la
+  pantalla de inicio va aparte.
+- **Motor** (`sync/engine.js`): la biblioteca se baja ANTES que las fichas de libro, así que una
+  primera descarga cortada ya enseña los libros; el bucle emite `bookreader:sync-progress`.
+- **Dispositivo origen** (`ui/pair-dialog.js`): instrucciones en tres pasos (dejar la ventana
+  abierta, porque cerrarla anula el código) y, al reclamarse, «Emparejado con {dispositivo}» y que
+  allí se está bajando la biblioteca.
+- Tests: `tests/pair-device.spec.ts` (5 casos: emparejar, red cortada a mitad y reanudación,
+  código usado, sin red al reclamar, Google Lens). SW `bookreader-v300`. Solo Pages: el Worker de
+  sync no cambia. Sin probar aún en un móvil real (cambio wifi↔datos de verdad, Lens, iOS).
+  Commit `eccc2dd`.
+
 ## 2026-12-11 — Estudio por voz, fallos de la prueba real: OAuth de claude.ai, lentitud y tandas
 
 Luis probó el estudio por voz con su agente: repasar hablando funcionaba; fallaban tres cosas.
