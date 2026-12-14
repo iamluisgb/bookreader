@@ -113,6 +113,9 @@ test.describe('MON4 F3 — sync de BookReader de punta a punta', () => {
   test('si en otro dispositivo se empezó de cero, este no sigue escribiendo con la clave vieja', async ({ browser }) => {
     const server = await createSyncServer();
     const { pc, movil, a, b } = await twoDevices(browser, server);
+    // Que acabe la primera descarga del emparejamiento: su `activate()` olvida lo acordado con
+    // el remoto y, si cae después del «empezar de cero», el móvil lo toma por un sync nuevo.
+    await expect.poll(() => b.evaluate(async () => (await import('/js/sync/engine.js')).getDiag().lastOkAt > 0)).toBe(true);
     await syncNow(a);
     await a.evaluate(async () => (await import('/js/sync/bookreader-auth.js')).startOver());
     await syncNow(a);
@@ -336,13 +339,13 @@ test.describe('MON4 F3 — sync de BookReader de punta a punta', () => {
     expect(await b.evaluate(() => JSON.parse(localStorage.getItem('bookreader_license')!).key)).toBe('BKRD-LIC-PORTATIL');
 
     // El portátil lo ve sin hacer nada.
-    await expect(a.locator('.pair-state')).toContainText('ya sincroniza contigo', { timeout: 10000 });
+    await expect(a.locator('.pair-state')).toContainText('Emparejado con', { timeout: 10000 });
     await expect(a.locator('svg.pair-qr')).toHaveCount(0);
 
-    // El mismo enlace otra vez: ya no vale.
+    // El mismo enlace otra vez en el mismo PC: ya no vale, pero este ya está emparejado y lo dice.
     const c = await pcTrabajo.newPage();
     await c.goto('/' + link.slice(link.indexOf('#')));
-    await expect(c.locator('.dlg-card')).toContainText('Este enlace ya se usó o ha caducado');
+    await expect(c.locator('.dlg-card')).toContainText('este dispositivo ya está unido a tu sync');
     await portatil.close();
     await pcTrabajo.close();
   });

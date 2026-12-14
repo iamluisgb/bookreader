@@ -1208,6 +1208,20 @@ button.lib-rail-twisty:hover { background: var(--surface-2); color: var(--text);
 .pair-timer { margin: var(--s-2) 0 0; text-align: center; font-size: var(--fs-sm); color: var(--text-soft); font-variant-numeric: tabular-nums; }
 .pair-state { margin: var(--s-2) 0 0; font-size: var(--fs-md); color: var(--text); overflow-wrap: anywhere; }
 .pair-state:empty, .pair-timer:empty { display: none; }
+/* Instrucciones del QR (dispositivo origen) y avisos secundarios del dispositivo nuevo
+   (ui/pair-receive.js): pasos cortos numerados y texto suave, sin competir con el estado. */
+.pair-steps { margin: 0; padding-left: var(--s-5); font-size: var(--fs-sm); color: var(--text-soft); line-height: 1.45; }
+.pair-steps li + li { margin-top: var(--s-1); }
+.pair-hint, .pair-note { margin: var(--s-2) 0 0; font-size: var(--fs-sm); color: var(--text-soft); line-height: 1.45; }
+.pair-note:empty, .pair-qr-box:empty { display: none; }
+.pair-recv .dlg-actions { flex-wrap: wrap; }
+.pair-recv .dlg-btn { white-space: nowrap; }
+/* Progreso de la primera descarga en el dispositivo recién emparejado. */
+.pair-progress { margin-top: var(--s-3); }
+.pair-progress[hidden] { display: none; }
+.pair-progress-bar { height: var(--s-1); background: var(--surface-3); border-radius: var(--r-pill); overflow: hidden; }
+.pair-progress-bar span { display: block; width: 0; height: 100%; background: var(--accent); border-radius: inherit; transition: width var(--transition-normal); }
+.pair-progress-text { margin: var(--s-1) 0 0; font-size: var(--fs-sm); color: var(--text-soft); font-variant-numeric: tabular-nums; }
 /* Publicar estantería (perfil público, experimento): una fila por libro con portada, «leyendo
    ahora», estilo de lomo y orden. En móvil el selector baja a su propia línea. */
 .pub-card { max-width: 620px; }

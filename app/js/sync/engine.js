@@ -151,7 +151,8 @@ async function cycle() {
   // los etags nuevos o entraría en bucle de 412 contra sus propias escrituras.
   const save = () => Storage.set(STATE_KEY, st);
 
-  // 1) PULL — manifest + libros con etag remoto distinto al último visto.
+  // 1) PULL — manifest; después biblioteca (1a) y libros con etag remoto distinto al último
+  // visto (1·b).
   const m = await Provider.read(BASE + 'manifest.json');
   let remoteManifest = null;
   let pulledBooks = 0;
@@ -167,30 +168,6 @@ async function cycle() {
     if ((remoteManifest.schemaVersion || 0) > SCHEMA_VERSION) {
       throw new Error(Provider.text('newerSchema'));
     }
-    let merged = 0;
-    for (const f of remoteFiles.filter(x => x.path.startsWith(BASE + 'books/'))) {
-      if (st.books[f.path] === f.etag) continue;
-      const file = await Provider.read(f.path);
-      if (!file) continue;
-      const id = f.path.slice((BASE + 'books/').length).replace(/\.json$/, '');
-      const remoteBook = JSON.parse(file.content);
-      applyingRemote = true;
-      try {
-        await restoreSnapshot({ books: { [id]: remoteBook } }, { mode: 'merge' });
-      } finally {
-        applyingRemote = false;
-      }
-      st.books[f.path] = file.etag;
-      // Lo que el remoto ya sabe de este libro. Compararlo con lo local es lo que
-      // detecta "tengo cambios que él no tiene" cuando los updatedAt ya empatan.
-      st.digests[f.path] = bookDigest(remoteBook);
-      save();
-      merged++;
-      pulledBooks++;
-    }
-    st.manifestEtag = m.etag;
-    save();
-    if (merged) window.dispatchEvent(new CustomEvent('bookreader:remote-applied'));
   }
 
   // 1a) PULL de BIBLIOTECA — metadatos de libros y estanterías. Van en ficheros
@@ -253,6 +230,44 @@ async function cycle() {
     pulledLibrary++;
   }
   if (libraryChanged) window.dispatchEvent(new CustomEvent('bookreader:library-changed'));
+
+  // 1·b) Fichas de libro (subrayados, notas, conversaciones, mazos): una petición por libro.
+  // Van DESPUÉS de la biblioteca: en un dispositivo recién emparejado son cientos (medido el
+  // 14-dic: ~350 en 6 minutos) y, si la red se corta a mitad, la biblioteca ya está aquí y lo
+  // bajado no se repite (cada ficha deja su etag en sync_state al aplicarse). El progreso sale
+  // como 'bookreader:sync-progress' para quien lo quiera pintar (ui/pair-receive.js).
+  if (m) {
+    const pending = remoteFiles.filter(x => x.path.startsWith(BASE + 'books/') && st.books[x.path] !== x.etag);
+    let merged = 0;
+    const progress = (done) => {
+      if (pending.length) window.dispatchEvent(new CustomEvent('bookreader:sync-progress', { detail: { done, total: pending.length } }));
+    };
+    progress(0);
+    for (let i = 0; i < pending.length; i++) {
+      const f = pending[i];
+      const file = await Provider.read(f.path);
+      if (!file) { progress(i + 1); continue; }
+      const id = f.path.slice((BASE + 'books/').length).replace(/\.json$/, '');
+      const remoteBook = JSON.parse(file.content);
+      applyingRemote = true;
+      try {
+        await restoreSnapshot({ books: { [id]: remoteBook } }, { mode: 'merge' });
+      } finally {
+        applyingRemote = false;
+      }
+      st.books[f.path] = file.etag;
+      // Lo que el remoto ya sabe de este libro. Compararlo con lo local es lo que
+      // detecta "tengo cambios que él no tiene" cuando los updatedAt ya empatan.
+      st.digests[f.path] = bookDigest(remoteBook);
+      save();
+      merged++;
+      pulledBooks++;
+      progress(i + 1);
+    }
+    st.manifestEtag = m.etag;
+    save();
+    if (merged) window.dispatchEvent(new CustomEvent('bookreader:remote-applied'));
+  }
 
   // 1c) PULL de AJUSTES globales. settings.json se escribía solo en el primer push y no
   // se leía jamás: los ajustes no viajaban entre dispositivos. Se aplica en modo 'merge'

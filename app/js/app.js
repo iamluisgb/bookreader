@@ -357,52 +357,13 @@ async function recibirEnlaceCompartido() {
 // de antes: se sigue aceptando (ya se mandó a algunos sitios), pero la app ya no lo genera.
 // Se saca de la URL ANTES de usarlo (es la credencial). Si este dispositivo ya tenía su sync en
 // Drive, no se cambia aquí: se le manda a Ajustes, donde se ofrece pasarlo.
+// La UI (reclamar, progreso de la primera descarga, reintentos) vive en ui/pair-receive.js.
 async function recibirEmparejamiento() {
   const BRAuth = await import('./sync/bookreader-auth.js');
-  let pair = BRAuth.consumePairLink();
+  const pair = BRAuth.consumePairLink();
   if (!pair) return;
-  const title = t('Sincronización');
-  if (pair.broken) {
-    await alertBox(t('El enlace está incompleto: puede que se cortara al copiarlo. Vuelve a copiarlo desde el otro dispositivo.'), { title });
-    return;
-  }
-  const { toast } = await import('./ai/toast.js');
-  let dismiss = toast({ message: t('Conectando este dispositivo a tu sync…'), timeout: 0 });
-  try {
-    if (pair.relay) pair = await BRAuth.claimPairCode(pair.relay.id, pair.relay.s);
-    // El sync va con la licencia del enlace: con otra, este dispositivo caería en otro espacio.
-    if (pair.license && pair.license !== BRAuth.licenseKey()) {
-      if (BRAuth.licenseKey()) {
-        dismiss();
-        const ok = await confirmBox(t('Este dispositivo tiene otra licencia. Para unirlo a tu sync se usará la del otro dispositivo.'), { title, okText: t('Usar esa licencia') });
-        if (!ok) return;
-        dismiss = toast({ message: t('Conectando este dispositivo a tu sync…'), timeout: 0 });
-      }
-      await License.activate(pair.license);
-    }
-    await BRAuth.useKey(pair.raw);
-    const DriveAuth = await import('./sync/drive-auth.js');
-    if (SyncProvider.activeId() === 'drive' && DriveAuth.isConnected()) {
-      dismiss();
-      await alertBox(t('Clave guardada. Este dispositivo sincroniza con Google Drive: para pasarlo al sync de BookReader, ve a Ajustes → Datos.'), { title });
-      return;
-    }
-    const { activate } = await import('./sync/switch.js');
-    const r = await activate('bookreader');
-    dismiss();
-    if (r === 'error') {
-      await alertBox(t('Emparejado, pero el primer sync falló: {msg}', { msg: SyncEngine.getDiag().lastError }), { title });
-      return;
-    }
-    toast({ message: t('Dispositivo añadido. Tus libros, notas y progreso ya están aquí.') });
-  } catch (e) {
-    dismiss();
-    await alertBox(['wrong_key', 'empty', 'other_license', 'gone', 'broken'].includes(e.code)
-      ? e.message
-      : e.message === 'reconnect'
-        ? t('Tu suscripción no está activa. El sync de BookReader queda en solo lectura.')
-        : t('No se pudo emparejar: {msg}', { msg: e.message }), { title });
-  }
+  const { receivePairing } = await import('./ui/pair-receive.js');
+  await receivePairing(pair);
 }
 
 // ============ CONECTAR UN AGENTE POR OAUTH (`#mcp-connect=<id>`) ============
