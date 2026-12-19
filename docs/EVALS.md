@@ -505,3 +505,70 @@ crítico en la segmentación), no más prompt.
 Dolores" — la Lola ES Dolores Preciado. Y la cobertura del mazo smoke osciló 5/8 → 4/8 →
 2/8 con el mismo prompt: en mazos de 10 tarjetas la cobertura dorada no es señal, solo
 tendencia.
+
+## EV6 · Preguntas a la biblioteca: calidad × coste
+
+[`evals/ev6.mjs`](../evals/ev6.mjs) hace a cada libro las preguntas que el lector le hizo de verdad y
+compara qué parte del libro conviene mandar al modelo. Usa el código de la app (prompt, retrieval,
+reescritura de consulta y [`build-context.js`](../app/js/ai/build-context.js)), no una copia.
+
+| Estrategia | Qué recibe el modelo |
+|---|---|
+| **S0** | Lo de hoy: el extracto de `buildContext`, hasta 60k tokens (110k si se nombra un capítulo) |
+| **S1** | El libro entero si cabe en el tope; si no, S0. Dos topes: 25k y 60k tokens estimados |
+| **S2** | S0, pero al buscar cada pasaje lleva delante el título de su capítulo (IA13, sin modelo) |
+
+```bash
+node evals/ev6.mjs import evals/private/bookreader-backup-eval.json --max 50
+node evals/ev6.mjs fetch                  # baja los libros de esas preguntas (--all: toda la biblioteca)
+node evals/ev6.mjs run --name X           # enseña llamadas y tokens estimados; NO llama al modelo
+node evals/ev6.mjs run --name X --yes     # ahora sí; si se corta, sigue donde estaba
+node evals/ev6.mjs judge X
+node evals/ev6.mjs report X               # la tabla; también en evals/runs/ev6-X.md
+npm run test:evals                        # tests del arnés, sin red
+```
+
+Hacen falta `NAN_API_KEY` y, para bajar libros, `BOOKREADER_MCP_TOKEN` (o el servidor `bookreader` de
+`~/.claude.json`). Para probar con poco: `--limit 3`, `--book <principio del id>`, `--arms s0,s2`.
+`EVAL_PRIVATE` apunta a otra carpeta privada, por ejemplo la de otro worktree.
+
+**Privacidad.** El repo es público. Textos, preguntas y respuestas van a `evals/private/` y
+`evals/runs/`, que git ignora (lo comprueba un test). La consola solo enseña recuentos, tokens e ids; la
+tabla solo lleva números. El cliente del MCP rechaza cualquier tool que escriba.
+
+### Formato de las preguntas
+
+`import` acepta un backup de la app (Ajustes → Datos), la batería de IA14 o este formato:
+
+```json
+{ "format": "bookreader-eval-questions", "version": 1, "questions": [
+  { "id": "q1", "bookId": "<sha-256 del libro>", "q": "¿Por qué gira la lente?",
+    "ref": "fragmento que el lector tenía señalado",
+    "history": [{ "role": "user", "content": "…" }, { "role": "assistant", "content": "…" }],
+    "goal": "objetivo de lectura", "templateId": "id de la plantilla", "type": "open" }
+] }
+```
+
+Obligatorios: `id`, `bookId` y `q`. `type` decide cómo se puntúa: `open` (por defecto, sin respuesta de
+referencia), `needle` (pide `answer` y `gold`, el ancla del pasaje), `synthesis` (pide `points`) y `trap`
+(pide `why`).
+
+Del backup salen los mensajes que escribió el lector, con los 6 anteriores como historial (la ventana de
+la app). Se descartan, y se dice cuántos: las acciones que redacta la app («Explícame · …»), los turnos
+con captura, los de menos de 3 palabras, los repetidos y los de conversaciones borradas. Con `--max` la
+muestra se reparte entre libros y siempre sale la misma.
+
+### Cómo leer la tabla
+
+- **Calidad.** En las preguntas reales el juez puntúa dos cosas: si lo afirmado está en los pasajes que
+  cita y si contesta a lo preguntado. Con ±0,4-0,5 de ruido del juez, una diferencia menor no es señal.
+- **Coste.** Tokens reales que declara el proveedor, razonamiento incluido. S0 y S2 suman la reescritura
+  de la consulta, que comparten: lo que cambia entre ellas es el índice. Si falta el recuento de alguna
+  llamada, esa respuesta sale en «Sin recuento de tokens completo» y no entra en la media.
+- **Caché del proveedor.** Depende del orden y de la hora de las llamadas; es informativo.
+- Una pregunta a la que le falta alguna respuesta queda fuera de toda la tabla.
+
+**Qué no replica:** la ronda de búsqueda extra de los turnos con pocos aciertos (se cuenta cuántos la
+abrirían), el capítulo en el que estaba el lector y su libreta, que el backup no relaciona con cada
+pregunta, y las plantillas propias. Cada pregunta va contra su libro, como en la app: no mide buscar en
+varios a la vez (IA9, IA10). El MCP no da los subtítulos, así que S2 usa solo el título del capítulo.

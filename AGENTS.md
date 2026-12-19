@@ -35,7 +35,8 @@ offline con un agente de IA (BYOK) que lee el libro completo según un objetivo.
   - análisis: `reading-log.js` (cuenta solo la lectura a ritmo plausible; los saltos no suman)
     y `analysis.js` (la pantalla, carga perezosa desde la estantería)
   - sidebar: `bookmarks.js`/`bookmarks-ui.js`, `highlights.js`/`highlights-ui.js`, `settings.js`
-  - agente IA: `js/ai/` (`panel.js`, `panel-template.js`, `llm.js`, `segment.js`, `db.js`,
+  - agente IA: `js/ai/` (`panel.js`, `build-context.js` (qué parte del libro va con cada
+    pregunta; sin DOM, lo usan también los evals), `panel-template.js`, `llm.js`, `segment.js`, `db.js`,
     `templates.js`, `render.js`, `markdown.js`, `attenuation.js`)
   - widgets de estudio: `js/ai/widgets/` (`core.js` carcasa común, un módulo por tipo:
     `matrix.js`; `generate.js` prompt y validación, `practice.js` generar y hacer la matriz desde
@@ -101,6 +102,8 @@ offline con un agente de IA (BYOK) que lee el libro completo según un objetivo.
   contra regresiones de calidad, hermana de la de `npm run perf`. Antes de tocar prompts,
   retrieval o modelo, escribe el **contrato** del ítem (baseline medido, métrica primaria,
   time-box): [`docs/EVALS.md` § EV5](docs/EVALS.md).
+- `node evals/ev6.mjs` — compara estrategias de contexto (calidad × tokens) con preguntas reales;
+  sin `--yes` no gasta. `npm run test:evals` prueba el arnés sin red. [`docs/EVALS.md` § EV6](docs/EVALS.md).
 - Workers de Cloudflare en `workers/` (`auth`, `gateway`, `share`, `sync`), cada uno con su
   `wrangler.jsonc` y sus tests: `npm run test:gateway` · `test:share` · `test:sync`. Los E2E del
   sync de BookReader corren el Worker real dentro del proceso del test
