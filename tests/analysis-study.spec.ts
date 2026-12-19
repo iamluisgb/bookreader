@@ -264,6 +264,9 @@ test('lo que viene: previsión, carga y aviso con «Pausar nuevas hoy» cuando n
   await seedBook(page, { bookId: 'bk-a', title: 'Designing Data', cards });
   const past = [];
   for (let d = 1; d <= 5; d++) for (let k = 0; k < 10; k++) past.push(att({ card: `f${k}`, ts: now - d * DAY }));
+  // Uno de hace tres semanas (fuera de la ventana del ritmo): sin él, en sábado y domingo los cinco días
+  // caen en la semana en curso, no hay semana pasada que ver y «Periodo anterior» sale apagado.
+  past.push(att({ card: 'f0', ts: now - 21 * DAY }));
   await seedAttempts(page, past);
 
   await page.click('[data-act="analysis"]');

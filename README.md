@@ -91,7 +91,7 @@ The script also regenerates the help block in `sitemap.xml` and writes both site
 
 ## Testing and evals
 
-There is no CI configuration in this repo. Tests run locally, and `npm run deploy:pages` runs the smoke test after deploying.
+[GitHub Actions](.github/workflows/ci.yml) runs `npm run lint` and `npm test` on every pull request and on every push to `main`, with no secrets and no retries. The suite is split into 4 shards. Specs left out of CI are listed with their reason in `testIgnore` ([`playwright.config.ts`](playwright.config.ts)). Everything else in the table runs locally, and `npm run deploy:pages` runs the smoke test after deploying.
 
 | Command                 | What it does                                                                               | Needs                  |
 | ----------------------- | ------------------------------------------------------------------------------------------ | ---------------------- |

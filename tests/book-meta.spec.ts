@@ -89,3 +89,36 @@ test('editar desde el lector y restaurar el original', async ({ page }) => {
   await dlg.locator('.dlg-ok').click();
   await expect(page.locator('#reader-title')).toHaveText(fileTitle);
 });
+
+// La primera apertura puede acabar tarde y mal (el libro ya se soltó): al fallar miraba si el libro
+// abierto tenía su mismo id, y reabrir el mismo fichero lo tiene. Devolvía al lector a la biblioteca.
+test('reabrir el mismo fichero mientras la primera apertura sigue en marcha no echa del libro', async ({ page }) => {
+  await page.addInitScript(() => {
+    let real: any;
+    let first = true;
+    Object.defineProperty(window, 'ePub', {
+      configurable: true,
+      get: () => real,
+      set: (lib) => {
+        real = Object.assign((...args: any[]) => {
+          const book = lib(...args);
+          if (!first) return book;
+          first = false;
+          // La generación de la primera apertura no termina hasta que el test la suelta.
+          book.locations.generate = () => new Promise((_, rej) => {
+            (window as any).__falla = () => rej(new Error('libro soltado'));
+          });
+          return book;
+        }, lib);
+      },
+    });
+  });
+  await importAndBack(page);
+  await page.waitForFunction(() => !!(window as any).__falla);
+  await page.setInputFiles('#file-input', EPUB_PATH);
+  await expect(page.locator('#reader-title')).not.toHaveText('BookReader');
+  await page.evaluate(() => (window as any).__falla());
+  await page.waitForTimeout(500);
+  await expect(page.locator('body')).toHaveClass(/reading/);
+  await expect(page.locator('#reader-title')).not.toHaveText('BookReader');
+});

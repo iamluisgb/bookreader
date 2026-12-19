@@ -91,7 +91,7 @@ offline con un agente de IA (BYOK) que lee el libro completo según un objetivo.
 - `npm run smoke` — humo contra producción (fuera de `npm test`: necesita red). `deploy:pages`
   lo lanza solo al terminar, exigiendo que lo servido sea el commit recién desplegado.
   `SMOKE_URL=…` para apuntar a otro deploy.
-- `npm test` — 19 E2E deterministas (Playwright, sin API). `npm run test:ai` — `@live` contra la API real (key en `.env`).
+- `npm test` — E2E deterministas (Playwright, sin API; más de 1.100). `npm run test:ai` — `@live` contra la API real (key en `.env`).
 - `npm run perf` — arnés de rendimiento del lector ([`tests/perf.spec.ts`](tests/perf.spec.ts), `@perf`,
   fuera de `npm test`). Necesita las fixtures pesadas (`npm run eval:fixtures`); sin ellas se salta.
   Cada métrica tiene **presupuesto** y falla si se sale; la corrida se vuelca a `test-results/perf.json`.
@@ -106,4 +106,9 @@ offline con un agente de IA (BYOK) que lee el libro completo según un objetivo.
   sync de BookReader corren el Worker real dentro del proceso del test
   (`tests/bookreader-sync-mock.ts`), no una imitación.
 - `npm run lint` (ESLint) · `npm run format` (Prettier).
+- **CI** ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)): lint y `npm test` (4 tandas) en cada
+  PR y en cada push a `main`, sin secretos ni reintentos. Un test nuevo no puede depender de
+  `evals/fixtures/` (no está en el repo): usa `tests/*.epub|pdf` o los libros generados de
+  [`tests/fixture-books.ts`](tests/fixture-books.ts). Lo que no corre en CI va en `testIgnore` de
+  `playwright.config.ts`, con su motivo.
 - El test "export after highlight" depende de que el epub de prueba se llame `test.epub` (bookId `test`).

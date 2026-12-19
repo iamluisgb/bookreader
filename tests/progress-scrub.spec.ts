@@ -1,13 +1,13 @@
 // Barra de progreso deslizable (estilo Play Books) e índice con número de página.
-// Se usan los fixtures de evals porque test.epub es un stub de 3 localizaciones:
+// Se usan libros generados (fixture-books.ts) porque test.epub es un stub de 3 localizaciones:
 // con él, "página 1" en todas las entradas pasaría por bueno sin demostrar nada.
 import { test, expect, Page } from '@playwright/test';
-import path from 'path';
+import { epubConAnclas, pdfConIndice } from './fixture-books';
 
-const EPUB = path.join(__dirname, '..', 'evals', 'fixtures', 'p1-relativity.epub');
-const PDF = path.join(__dirname, '..', 'evals', 'fixtures', 'p3-constitucion.pdf');
+const EPUB = epubConAnclas();
+const PDF = pdfConIndice();
 
-async function openBook(page: Page, file: string) {
+async function openBook(page: Page, file: typeof PDF) {
   await page.goto('/');
   const [chooser] = await Promise.all([
     page.waitForEvent('filechooser'),
@@ -90,9 +90,12 @@ test.describe('Barra de progreso deslizable', () => {
     const after = await page.locator('#progress-page').textContent();
     expect(after).not.toBe(before);
 
-    // La página a la que saltó es la que anunciaba la burbuja.
-    const announced = bubble.text.match(/(\d+)/)![1];
-    expect(after).toContain(announced);
+    // La página a la que saltó es la que anunciaba la burbuja. El pie dice dónde EMPIEZA la
+    // pantalla, y en una pantalla caben un par de «páginas» (localizaciones): la anunciada va dentro.
+    const announced = Number(bubble.text.match(/(\d+)/)![1]);
+    const landed = Number(after!.match(/(\d+)/)![1]);
+    expect(landed).toBeLessThanOrEqual(announced);
+    expect(announced - landed).toBeLessThanOrEqual(2);
   });
 
   test('PDF: mismo gesto, página exacta', async ({ page }) => {
@@ -137,7 +140,7 @@ test.describe('Índice con número de página', () => {
     const withPage = entries.filter((e) => e.page !== null);
     expect(withPage.length).toBeGreaterThan(entries.length / 2);
 
-    // Este EPUB (Gutenberg) mete varios capítulos por fichero y los separa por ancla:
+    // Este EPUB (como los de Gutenberg) mete varios capítulos por fichero y los separa por ancla:
     // sin resolverlas, todos caerían en la misma página. Los números deben crecer.
     const nums = withPage.map((e) => Number(e.page));
     expect(nums.every((n, i) => i === 0 || n >= nums[i - 1])).toBe(true);
