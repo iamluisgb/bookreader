@@ -3,6 +3,22 @@
 Registro histórico de lo entregado. Lo **pendiente** vive en [`BACKLOG.md`](BACKLOG.md).
 Los IDs (`E*`, `F*`, `T*`, `B*`) se conservan para trazar con el histórico de git.
 
+## 2026-12-19 — Pantalla encendida al leer y señal de trabajo terminado (TEC12, TEC13)
+
+- **La pantalla ya no se apaga a mitad de capítulo** (`app/js/ui/wake-lock.js`): se retiene al abrir un
+  EPUB o un PDF, se suelta al cerrarlo y se vuelve a pedir cuando la pestaña vuelve a verse, porque el
+  navegador la suelta al ocultarla. Si el libro se cierra con la petición en vuelo, el bloqueo se suelta
+  en cuanto llega. Sin la API, o denegado por batería baja, se lee igual y sin aviso.
+- **Un trabajo del agente que termina con la app oculta deja señal en el icono**
+  (`app/js/ai/job-badge.js`), también si falla. El icono solo admite un número: `syncBadge` sigue siendo
+  el único que lo escribe y suma 1 a las tarjetas pendientes; al volver queda el número de tarjetas. La
+  marca va en localStorage para quitarla aunque el sistema haya matado la página después de ponerla. Sin
+  permiso de notificaciones ni `showNotification`.
+- **Alcance de la señal:** app instalada en Windows, macOS y ChromeOS. En Chrome de Android el badge no
+  existe y en iPhone/iPad solo se ve con permiso de notificaciones, que no se pide (BACKLOG TEC13).
+- Tests: `tests/wake-lock.spec.ts` (8) y `tests/job-badge.spec.ts` (8), con las dos API simuladas. Sin
+  probar en dispositivos reales.
+
 ## 2026-12-14 — «Añadir un dispositivo»: emparejado desde el principio y primera descarga que se reanuda
 
 Luis emparejó un Android nuevo por QR. En los logs del Worker y D1 salió bien (claim 200,
