@@ -46,25 +46,30 @@ relevancia para el objetivo (1 = central, 0 = paja/introducción/anécdota).` },
   // con el tope por defecto (1024) un libro con muchos capítulos truncaba la lista → los
   // últimos capítulos quedaban sin puntuar (atenuación incompleta). ~120 tok/capítulo de margen.
   const maxTokens = Math.min(8192, 512 + chapters.length * 120);
-  const { toolCalls } = await LLM.chatTools({
+  const { toolCalls, finishReason } = await LLM.chatTools({
     messages, tools, toolChoice: 'auto', maxTokens,
     model: LLM.getLiteModel(),   // auxiliar: puntuar el TOC no necesita el modelo grande
   });
   const call = toolCalls.find(t => t.name === 'rate_chapters');
-  if (!call || !Array.isArray(call.args.ratings)) return null;
   const scores = {};
-  for (const r of call.args.ratings) {
-    if (typeof r.chapter === 'string' && typeof r.score === 'number') {
+  for (const r of Array.isArray(call?.args.ratings) ? call.args.ratings : []) {
+    if (typeof r?.chapter === 'string' && typeof r.score === 'number') {
       scores[r.chapter.trim()] = Math.max(0, Math.min(1, r.score));
     }
   }
-  return Object.keys(scores).length ? scores : null;
+  if (Object.keys(scores).length) return scores;
+  // Sin este aviso el índice se quedaba sin resaltar y no había forma de saber por qué (TEC9).
+  // 'length' = la respuesta se cortó por el tope de tokens; otro valor = no usó la herramienta.
+  console.warn(`Atenuación de capítulos: el modelo no devolvió puntuaciones (finish_reason: ${finishReason || '?'}, ${chapters.length} capítulos)`);
+  return null;
 }
 
 export function applyChapterAttenuation(scores) {
   const links = document.querySelectorAll('#toc-list a');
   links.forEach(a => {
-    const label = a.textContent.trim();
+    // Solo la etiqueta: el texto del enlace entero lleva pegado el número de página
+    // («Capítulo 112») y no casaba con ningún capítulo (TEC9).
+    const label = (a.querySelector('.toc-label') || a).textContent.trim();
     if (!(label in scores)) return;
     const s = scores[label];
     a.classList.remove('ai-toc-low', 'ai-toc-mid', 'ai-toc-high');
