@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import path from 'path';
+import { pdfConIndice } from './fixture-books';
 
 const PDF_PATH = path.join(__dirname, 'test.pdf');
 
@@ -638,7 +639,7 @@ test.describe('PDF zoom en scroll continuo (multipágina)', () => {
     await page.goto('/index.html');
     const fc = page.waitForEvent('filechooser');
     await page.click('.lib-empty .lib-upload');
-    await (await fc).setFiles(path.join(__dirname, '..', 'evals', 'fixtures', 'p3-constitucion.pdf'));
+    await (await fc).setFiles(pdfConIndice({ pages: 40 }));
     await page.waitForSelector('#pdf-container canvas', { timeout: 30000 });
 
     await page.evaluate(async () => {

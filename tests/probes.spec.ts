@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { pdfConIndice } from './fixture-books';
 
 // P55 · Preguntas de comprobación — E2E determinista (sin LLM real).
 // Cubre: la fecha del capítulo que queda atrás (solo el inmediatamente anterior, nunca un salto),
@@ -309,10 +310,7 @@ test('?probes-test=<libro> programa ya los capítulos que quedaron atrás de un 
 });
 
 test('lector de PDF: entrar en un capítulo del outline fecha el anterior', async ({ page }) => {
-  const fs = await import('fs');
-  const path = await import('path');
-  const PDF = path.join(__dirname, '..', 'evals', 'fixtures', 'p3-constitucion.pdf');
-  test.skip(!fs.existsSync(PDF), 'falta evals/fixtures/p3-constitucion.pdf (npm run eval:fixtures)');
+  const PDF = pdfConIndice({ pages: 40 });
   await page.goto('/index.html');
   await page.setInputFiles('#file-input', PDF);
   await page.waitForSelector('#pdf-container canvas', { timeout: 30000 });
