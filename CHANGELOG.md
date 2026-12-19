@@ -40,6 +40,22 @@ producto que dejaban el índice sin resaltar, sin ningún aviso.
 - Tests: `tests/wake-lock.spec.ts` (8) y `tests/job-badge.spec.ts` (8), con las dos API simuladas. Sin
   probar en dispositivos reales.
 
+## 2026-12-19 — CI en cada PR y reabrir un libro ya no te saca de él (TEC21)
+
+- **CI** (`.github/workflows/ci.yml`): `npm run lint` y `npm test` en cada PR y en cada push a `main`,
+  en 4 tandas, sin secretos ni reintentos. Lint sin errores (`mcp/src/sources/drive.mjs`, un valor
+  inicial que nadie leía).
+- **Fallo de la app que destapó el CI** (`app/js/app.js`): si abrías el mismo fichero mientras su
+  primera apertura seguía en marcha, esa primera, al fallar tarde, te devolvía a la biblioteca.
+  Comparaba ids y las dos aperturas tienen el mismo; ahora compara la apertura. Test en
+  `tests/book-meta.spec.ts`, que falla sin el arreglo.
+- **Tests que pedían libros que no están en el repo** (13): usan `tests/test.epub` o un PDF y un EPUB
+  generados en `tests/fixture-books.ts`. Fuera del CI queda solo `tmp-touch.spec.ts` (sonda sin
+  aserciones).
+- **Tests inestables** (4): `analysis-study` fallaba todos los sábados y domingos (los datos caían
+  enteros en la semana en curso); `composer-picks`, `numeric-example` y `reading-log` no esperaban a
+  que acabara lo que medían.
+
 ## 2026-12-14 — «Añadir un dispositivo»: emparejado desde el principio y primera descarga que se reanuda
 
 Luis emparejó un Android nuevo por QR. En los logs del Worker y D1 salió bien (claim 200,

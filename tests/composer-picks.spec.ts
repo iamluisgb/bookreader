@@ -48,6 +48,8 @@ const ask = async (page: Page, q: string) => {
   await page.locator('#ai-send').click();
   await expect(page.locator('.ai-msg-assistant')).toHaveCount(n + 1, { timeout: 20000 });
   await expect(page.locator('.ai-msg-assistant').last()).toContainText('Párrafo 30', { timeout: 20000 });
+  // El texto llega antes de que acabe el turno, y al acabar el chat baja al final.
+  await expect(page.locator('#ai-send')).toBeEnabled();
 };
 
 test('el modelo se cambia en el composer y la siguiente pregunta ya lo usa', async ({ page }) => {

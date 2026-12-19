@@ -94,7 +94,7 @@ export function createDriveSource({ provider, base = DEFAULT_BASE, cacheMs = 150
         }
         // El catálogo manda para QUÉ libros hay (incluye `deleted`). Es OPCIONAL: si falta o no
         // se puede leer (layout viejo, raíz que no es carpeta), se cae al manifest sin más.
-        let library = null;
+        let library;
         try {
           library = await readJson(base + 'library.json');
         } catch {
