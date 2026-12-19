@@ -31,6 +31,7 @@
 //   decisiones de ESTE dispositivo y no deben provocar tráfico ni ganar merges.
 
 import * as Shelves from './shelves.js';
+import { guardarLibrerias, grupoDe } from '../vendor-cache.js';
 
 const DB_NAME = 'bookreader_library';
 const DB_VERSION = 1;
@@ -174,7 +175,15 @@ export async function putBook(record, { stamp = true } = {}) {
   }
   await tx('books', 'readwrite', s => reqP(s.put(next)));
   if (changed) notifyChanged();
+  calentarLector(record.file, next.format);
   return next;
+}
+
+// Un libro acaba de guardarse en este dispositivo (importado, de un dossier o bajado del sync):
+// se guarda también con qué leerlo, para que se abra sin red aunque no se haya abierto nunca.
+// Va aquí, en el punto de escritura, para que ninguna puerta de entrada se lo salte.
+function calentarLector(file, format) {
+  if (file) void guardarLibrerias(grupoDe(format));
 }
 
 // Aplica un parche parcial a un libro existente (progreso, estado, estanterías…).
@@ -194,7 +203,7 @@ export async function updateBook(id, patch, opts) {
 // sueltos, así que el `put` reescribe el registro entero, binario incluido. Lo que sí se
 // elimina son las lecturas de más, que eran las que se multiplicaban.
 export async function patchBook(id, patch, { stamp = true } = {}) {
-  let changed = false;
+  let changed = false, fichero = null;
   const next = await tx('books', 'readwrite', async (s) => {
     const cur = await reqP(s.get(id));
     if (!cur) return null;
@@ -203,6 +212,7 @@ export async function patchBook(id, patch, { stamp = true } = {}) {
     // tiene que hacer una lectura aparte, que era otra copia del binario.
     const campos = typeof patch === 'function' ? patch(cur) : patch;
     const rec = { ...cur, ...campos };
+    fichero = campos.file;
     // Mismo cuidado que en putBook: un registro venido de getAllRecords() no trae
     // binario y reescribirlo tal cual borraría el fichero del libro.
     const stripped = typeof rec.hasLocalFile === 'boolean';
@@ -219,6 +229,7 @@ export async function patchBook(id, patch, { stamp = true } = {}) {
     return rec;
   });
   if (changed) notifyChanged();
+  calentarLector(fichero, next && next.format);
   return next;
 }
 

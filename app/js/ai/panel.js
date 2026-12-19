@@ -45,6 +45,7 @@ import * as Storage from '../storage.js';
 import * as NB from './notebook.js';
 import * as QueryExpand from './query-expand.js';
 import * as Offline from './offline.js';
+import { guardarLibrerias, grupoDe } from '../vendor-cache.js';
 
 // Icon + label markup for the small inline action buttons.
 const act = (name, text, size = 'md') => `${icon(name, { size })}<span>${text}</span>`;
@@ -2281,6 +2282,9 @@ async function prepareOffline() {
 
   try {
     setStatus('Preparando el libro para sin conexión…');
+    // Las librerías primero, que no cuestan llamadas al modelo: el lector de este formato y lo que
+    // usan sus notas y mazos (fórmulas, diagramas, exportar a Anki).
+    const guardadas = await guardarLibrerias(grupoDe(bookFormat), 'formulas', 'diagramas', 'anki');
     await Summary.ensureBookSummary({
       bookId, bookTitle,
       goal: convo?.goal || '',
@@ -2290,6 +2294,7 @@ async function prepareOffline() {
       anchors,
       onCite: navigateCite,
     });
+    if (!guardadas) throw new Error(t('no se han podido guardar los ficheros del lector. Inténtalo otra vez con conexión'));
     setStatus('Listo para volar: el libro y su resumen están en este dispositivo.');
   } catch (e) {
     setStatus(t('No se pudo preparar del todo: {msg}', { msg: e.message }));
