@@ -992,13 +992,14 @@ async function openBookRecordNow(record, { fromRoute = false, loc = null, stream
     Highlights.migrateBook([record.fileBaseId, record.id], annotId); Highlights.setBook(annotId);
     setBookMeta({ title: record.title, author: record.author, cover: record.cover });
     currentBook = { id: record.id, fileBaseId: record.fileBaseId || record.id, format: record.format };
+    const mine = currentBook;   // ESTA apertura: otra del mismo libro tiene el mismo id
     if (record.format === 'pdf') {
       const ok = await loadPdf(buffer, record.fileBaseId || record.id, record.id, null, record.title, streaming ? stream : null);
       // Fallo real → limpiar y volver a la biblioteca; pero SOLO si este libro sigue
       // siendo el actual (una carga abortada que resuelve tarde no debe pisar al
       // libro que el usuario abrió después ni a la biblioteca ya mostrada).
       if (!ok) {
-        if (currentBook && currentBook.id === record.id) { currentBook = null; await goToLibrary({ fromRoute: true }); }
+        if (currentBook === mine) { currentBook = null; await goToLibrary({ fromRoute: true }); }
         return;
       }
       if (!currentBook || currentBook.id !== record.id) return;   // salió durante la carga
@@ -1010,7 +1011,7 @@ async function openBookRecordNow(record, { fromRoute = false, loc = null, stream
       const ok = await loadEpub(buffer, record.fileBaseId || record.id, record.id);
       // Mismo criterio que en PDF: solo limpiar si este libro sigue siendo el actual.
       if (!ok) {
-        if (currentBook && currentBook.id === record.id) { currentBook = null; await goToLibrary({ fromRoute: true }); }
+        if (currentBook === mine) { currentBook = null; await goToLibrary({ fromRoute: true }); }
         return;
       }
       if (!currentBook || currentBook.id !== record.id) return;   // salió durante la carga
@@ -1927,6 +1928,7 @@ async function loadFile(file, { source = 'import' } = {}) {
   Bookmarks.migrateBook([fileBaseId, id], annotId); Bookmarks.setBook(annotId);
   Highlights.migrateBook([fileBaseId, id], annotId); Highlights.setBook(annotId);
   currentBook = { id, fileBaseId, format: ext };
+  const mine = currentBook;   // ESTA apertura: otra del mismo libro tiene el mismo id
   startBookSplash();
   Library.hide();
   // Botón de volver a la biblioteca visible desde YA (la carga puede tardar y el
@@ -1943,7 +1945,7 @@ async function loadFile(file, { source = 'import' } = {}) {
   // quedar en una vista de lectura vacía — pero SOLO si este libro sigue siendo el
   // actual (una carga abortada que resuelve tarde no debe pisar lo que vino después).
   if (!ok) {
-    if (currentBook && currentBook.id === id) { currentBook = null; await goToLibrary({ fromRoute: true }); }
+    if (currentBook === mine) { currentBook = null; await goToLibrary({ fromRoute: true }); }
     return;
   }
   if (!currentBook || currentBook.id !== id) return;   // salió durante la carga

@@ -402,7 +402,7 @@ test('sugerir conceptos: presupuesto holgado, fallo legible y se puede reintenta
     page.waitForEvent('filechooser'),
     page.getByRole('button', { name: 'Subir tu primer libro' }).click(),
   ]);
-  await chooser.setFiles(path.join(__dirname, '..', 'evals', 'fixtures', 'p2-progit.epub'));
+  await chooser.setFiles(path.join(__dirname, 'test.epub'));
   await page.waitForSelector('#reader-footer', { state: 'visible', timeout: 30000 });
   await page.locator('#ai-toggle').click();
   await page.locator('.ai-ob-quickchat').click().catch(() => { /* ya hay conversación */ });

@@ -164,11 +164,12 @@ test('el lector entrega la localización, no sólo el porcentaje', async ({ page
     return f && f.clientHeight > 100;
   });
   // Las localizaciones se generan tras abrir: sin ellas el índice todavía es 0.
-  await page.waitForFunction(async () => {
+  // `total` se fija al acabar de generarlas. Con expect.poll y no waitForFunction: este último no
+  // espera a un predicado async (la promesa ya cuenta como cierta).
+  await expect.poll(() => page.evaluate(async () => {
     const R: any = await import('/js/epub-reader.js');
-    const b = R.getBook();
-    try { return !!b && b.locations && b.locations.length() > 1; } catch { return false; }
-  }, null, { timeout: 20000 });
+    return R.getBook()?.locations?.total || 0;
+  }), { timeout: 20000 }).toBeGreaterThan(1);
 
   const units = await page.evaluate(async () => {
     const R: any = await import('/js/epub-reader.js');

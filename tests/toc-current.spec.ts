@@ -1,9 +1,10 @@
 import { test, expect } from '@playwright/test';
 import path from 'path';
+import { pdfConIndice } from './fixture-books';
 
 const EPUB_PATH = path.join(__dirname, 'test.epub');
 // PDF con outline (el `test.pdf` de la suite no tiene índice).
-const PDF_PATH = path.join(__dirname, '..', 'evals', 'fixtures', 'p3-constitucion.pdf');
+const PDF = pdfConIndice({ pages: 40 });
 
 // El índice tiene que decir dónde se está leyendo: al abrir la pestaña Contenido, la
 // sección actual va marcada (`a.current`), y solo una.
@@ -87,7 +88,7 @@ test.describe('Índice — sección actual', () => {
     await page.waitForSelector('#epub-container iframe', { timeout: 30000 });
     await page.waitForFunction(() => !!document.querySelector('#toc-list a'), null, { timeout: 30000 });
 
-    await page.setInputFiles('#file-input', PDF_PATH);
+    await page.setInputFiles('#file-input', PDF);
     await page.waitForSelector('#pdf-container canvas', { timeout: 30000 });
     await page.waitForFunction(
       () => !!document.querySelector('#toc-list a[data-toc-page]'), null, { timeout: 30000 });
