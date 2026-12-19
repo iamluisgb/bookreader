@@ -3,6 +3,27 @@
 Registro histórico de lo entregado. Lo **pendiente** vive en [`BACKLOG.md`](BACKLOG.md).
 Los IDs (`E*`, `F*`, `T*`, `B*`) se conservan para trazar con el histórico de git.
 
+## 2026-12-19 — El índice vuelve a resaltar los capítulos que sirven a tu objetivo (TEC9)
+
+El ítem decía que las puntuaciones del índice (`ratings`) desaparecían a mitad de sesión. No
+desaparecían: la espera del runner de evals no esperaba. Al reproducirlo salieron cuatro fallos del
+producto que dejaban el índice sin resaltar, sin ningún aviso.
+
+- **No se pintaba con números de página.** El emparejado usaba el texto entero del enlace, que desde
+  el 27-jul incluye el número («Capítulo 112»). En PDF fallaba siempre; en EPUB, en cuanto las
+  páginas estaban puestas. Ahora casa por la etiqueta (`app/js/ai/attenuation.js`).
+- **Los capítulos poco relevantes no se atenuaban.** Desde el 31-jul, la animación de entrada del
+  índice dejaba todas las entradas a opacidad plena (`app/css/main.css`).
+- **Si el modelo contestaba sin puntuar, no se reintentaba.** Ahora se reintenta al volver a abrir el
+  índice, con un máximo de 2 intentos por objetivo (cada uno manda el libro entero), y la consola
+  dice el `finish_reason`.
+- **Cambiar de objetivo con la puntuación en camino** guardaba la del viejo como si fuera del nuevo.
+  Ahora se guarda con el suyo. Y si el índice está abierto al cambiar, se vuelve a puntuar sin tener
+  que cerrarlo y abrirlo (`app/js/ai/panel.js`).
+- **Evals:** la espera es de verdad (`tests/eval-ratings.ts`) y el volcado anota en
+  `meta.attenuation` cuántas ratings hay en tres momentos y los avisos de la app.
+- Tests: `tests/attenuation.spec.ts` (6 casos, modelo simulado).
+
 ## 2026-12-14 — «Añadir un dispositivo»: emparejado desde el principio y primera descarga que se reanuda
 
 Luis emparejó un Android nuevo por QR. En los logs del Worker y D1 salió bien (claim 200,
