@@ -123,6 +123,7 @@ const ASSETS = [
   './js/ai/markdown.js',
   './js/ai/render.js',
   './js/ai/attenuation.js',
+  './js/ai/build-context.js',
   './js/ai/context.js',
   './js/ai/cloze-check.js',
   './js/ai/chapter-gate.js',
