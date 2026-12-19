@@ -33,6 +33,9 @@ import * as License from './license.js';
 import { toast } from './ai/toast.js';
 import { unreachableHost } from './sync/net.js';
 import * as Jobs from './ai/jobs.js';
+import * as JobBadge from './ai/job-badge.js';
+import { syncBadge } from './ai/study.js';
+import * as WakeLock from './ui/wake-lock.js';
 import { t, translateDom, getLang } from './i18n.js';
 import * as Hints from './ui/hints.js';
 import { prefetchVendor } from './vendor-loader.js';
@@ -141,6 +144,7 @@ document.addEventListener('DOMContentLoaded', () => {
   CommandPalette.init(paletteCommands);
   initDragDrop();
   initAiPanel();
+  JobBadge.init(syncBadge);
   initImmersive();
   initReaderReflow();
   initPanelResize();
@@ -909,6 +913,7 @@ async function goToLibrary({ fromRoute = false } = {}) {
   EpubReader.flushLastPosition();           // y la posición, que también va con rebote
   await ReadingLog.endBook();               // y el tramo de lectura abierto (P25)
   currentBook = null;                       // ya no hay libro abierto (para el router)
+  WakeLock.release();
   document.body.classList.remove('reading', 'immersive', 'fs', 'scroll-mode');   // salir del modo lectura
   EpubReader.syncNavLabels();
   // Cerrar las sidebars de la vista de libro (índice + agente): no deben verse sobre
@@ -1022,6 +1027,7 @@ async function openBookRecordNow(record, { fromRoute = false, loc = null, stream
     console.error('No se pudo abrir el libro de la biblioteca:', e);
     await alertBox('No se pudo abrir el libro guardado.');
     currentBook = null;
+    WakeLock.release();
   }
 }
 
@@ -2011,6 +2017,8 @@ async function loadEpub(buffer, bookId, aiBookId, persist = null) {
     // la UI de lectura sobre la biblioteca ni sobre el rendition del otro libro.
     if (seq !== epubLoadSeq || !currentBook || currentBook.id !== aiBookId) return false;
 
+    WakeLock.hold();
+
     // Update UI
     document.getElementById('reader-title').textContent = shown.title;
     setBookMeta({ title: shown.title, author: shown.author });
@@ -2143,6 +2151,8 @@ async function loadPdf(buffer, bookId, aiBookId, persist = null, displayTitle = 
     // es visible mientras se carga) o empezar a cargar OTRO pdf (seq): no montar la
     // UI de lectura sobre la biblioteca ni sobre el documento del otro.
     if (seq !== pdfLoadSeq || !currentBook || currentBook.id !== aiBookId) return false;
+
+    WakeLock.hold();
 
     // Cabecera = título del libro, igual que en EPUB (la página va en el pie, junto al
     // % y la barra: repetirla arriba era ruido). Sin título conocido, el nombre del

@@ -31,6 +31,7 @@ import { shuffledOptions } from './widgets/mcq.js';
 import { lockerFor } from './chapter-gate.js';
 import { CLOZE_RE, clozeExact } from './cloze-check.js';
 import * as Probes from './probes.js';
+import { jobWaiting } from './job-badge.js';
 
 // Racha de estudio (F3): {count, lastDay}, global de la app (no por libro).
 const STREAK_KEY = 'study_streak';
@@ -2082,11 +2083,13 @@ function renderDone(b, f, left) {
 
 // ---- Número en el icono de la app (PWA instalada) --------------------------------
 // «N tarjetas pendientes» en el propio icono: el recordatorio que no necesita notificaciones.
+// Un trabajo del agente que terminó con la app oculta suma uno hasta que se vuelve (TEC13).
 export async function syncBadge() {
   try {
     if (!('setAppBadge' in navigator)) return;
     const { cards } = await dueToday();
-    if (cards) await navigator.setAppBadge(cards); else await navigator.clearAppBadge();
+    const n = cards + (jobWaiting() ? 1 : 0);   // se lee aquí, tras el await: lo último que se pinta es lo vigente
+    if (n) await navigator.setAppBadge(n); else await navigator.clearAppBadge();
   } catch { /* sin permiso o sin soporte: el badge es un extra */ }
 }
 
