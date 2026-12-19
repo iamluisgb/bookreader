@@ -180,6 +180,24 @@ main > * { min-width: 0; }
 .pf-made { font-size: var(--fs-xs); color: var(--text-faint) !important; }
 .pf-made a { color: var(--accent); }
 
+/* Denunciar el perfil: un enlace discreto al pie y su diálogo (denunciar.js). */
+.pf-report-open { font: inherit; font-size: var(--fs-xs); color: var(--text-soft); background: none; border: 0; padding: var(--s-2) 0; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.pf-report-open:hover { color: var(--text); }
+.pf-report-open[hidden] { display: none; }
+.pf-report { width: min(440px, calc(100vw - 2 * var(--s-4))); padding: var(--s-5); border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--surface-1); color: var(--text); box-shadow: var(--shadow-3); }
+.pf-report::backdrop { background: rgba(var(--shadow-color), 0.5); }
+.pf-report form { display: grid; gap: var(--s-3); }
+.pf-report h2 { font-family: var(--font-display); font-size: var(--fs-lg); font-weight: 600; margin: 0; }
+.pf-report p { margin: 0; font-size: var(--fs-sm); color: var(--text-soft); }
+.pf-report label { font-size: var(--fs-sm); font-weight: 600; margin-bottom: calc(-1 * var(--s-2)); }
+/* 16 px o más: por debajo, Safari de iPhone amplía la página al enfocar el campo. */
+.pf-report select, .pf-report textarea { width: 100%; font: inherit; font-size: max(16px, var(--fs-md)); color: var(--text); background: var(--surface-0); border: 1px solid var(--border); border-radius: var(--r-sm); padding: var(--s-2) var(--s-3); }
+.pf-report textarea { resize: vertical; }
+.pf-report-status:empty { display: none; }
+.pf-report-status.is-error { color: var(--danger); }
+.pf-report-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--s-2); }
+.pf-report.is-sent :is(label, select, textarea, #pf-report-send, [data-r="intro"]) { display: none; }
+
 @media (prefers-reduced-motion: reduce) {
   .pf-bk, .pf-lift, .pf-ob, .pf-ob-cover, .pf-ob-track i { transition: none !important; }
   .pf-now .pf-dot { animation: none; }

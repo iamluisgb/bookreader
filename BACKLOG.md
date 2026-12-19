@@ -4458,7 +4458,7 @@ Si basta con una consultora que gestione la bonificación, el ítem pasa a ser d
 
 ---
 
-### MON7 — Perfil público para usuarios de Plus (`/@usuario`, paso 2) · `L` · **hecho lo básico (2026-11-24, [ADR-064](DECISIONS.md)); falta denunciar y medir**
+### MON7 — Perfil público para usuarios de Plus (`/@usuario`, paso 2) · `L` · **hecho lo básico y denunciar ([ADR-064](DECISIONS.md)); falta publicarlo y los clics**
 
 > **El caso:** `/@luis/` empezó como experimento estático (23-nov-2026). Para que cualquiera con
 > Plus tenga el suyo, los perfiles no pueden vivir en el repo ni desplegarse con un build de Pages.
@@ -4469,12 +4469,14 @@ servidos por el Worker en `/@handle/` (`workers/sync/src/profiles.js`), lista bl
 ADR-064 y el CHANGELOG del 24-nov.
 
 **Pendiente:**
-- **Denunciar** un perfil desde la página (hoy se retira a mano) y una lista de palabras bloqueadas
-  para direcciones.
+- **Publicar lo de denunciar y las direcciones bloqueadas** (hecho el 19-dic, ver CHANGELOG), en este
+  orden: migración `0012`, Worker de sync y Pages. Las denuncias no avisan: hay que mirar
+  `npm run sync:reports`.
 - **Imágenes para compartir** por estantería generadas en la app (canvas), en lugar del icono.
-- **Medir:** en Umami, entre el 14 y el 21 de diciembre, los eventos del perfil
-  (`Profile: open app`, `open book`, `home`, `want shelf`) y las visitas `?ref=widget|share`; en
-  `/v1/usage`, lo que ocupan los perfiles. Si nadie hace clic, no se invierte más.
+- **Medir los clics:** en Umami, los eventos del perfil (`Profile: open app`, `open book`, `home`,
+  `want shelf`). Es lo único que queda sin dato: el 19-dic se miraron ocupación, número de perfiles y
+  visitas (D1 y Workers Observability, 7 días), pero en el lab no hay credenciales de Umami. Si nadie
+  hace clic, no se invierte más.
 - **Quitar la bandera** `?perfil-preview=1` cuando el sync de BookReader se lance (hoy también va
   con bandera y Polar no está configurado: sin MON5 nadie puede pagar).
 - Lomos y portadas de paper (arXiv) en la foto de la app: el `/@luis/` estático los tenía hechos a

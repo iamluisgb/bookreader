@@ -2232,15 +2232,17 @@ el 21 de diciembre; Luis decidió no esperar (24-nov).
    suscripción caducada no publica (solo lectura) y su página deja de servirse; al acabar el
    periodo de gracia, o al borrar la cuenta, el perfil se borra con el resto.
 5. **Dirección (handle):** 3-30 caracteres `a-z0-9-`, única, primera que llega. Hay una lista de
-   reservadas (rutas del sitio y la marca). Cambiarla libera la anterior al momento.
+   reservadas (rutas del sitio y la marca) y, desde el 19-dic-2026, otra de palabras bloqueadas
+   (`workers/sync/src/handles.js`), que no afecta a quien ya tenía la suya. Cambiarla libera la anterior al momento.
 6. **Retirar** borra la página y sus portadas de R2 y libera la dirección; la configuración se queda
    en la app.
 
 **Consecuencias.**
 - La frase «tus libros no salen del dispositivo» sigue siendo cierta para el sync, no para lo que se
   publica: la pantalla de Ajustes dice qué sale, y lo nuevo en una estantería pública entra oculto.
-- Las portadas son de las editoriales. Se publican en miniatura y se retiran a petición; no hay
-  sistema de denuncias todavía (MON7, pendiente).
+- Las portadas son de las editoriales. Se publican en miniatura y se retiran a petición. Desde
+  el 19-dic-2026 se puede **denunciar** un perfil desde su página (`workers/sync/src/reports.js`): nada
+  se retira solo, para que una campaña de denuncias no tumbe a nadie; las lee Luis.
 - Ocupan R2 gratis compartido con el sync y «compartir por enlace»: tope de 12 MB por perfil y 300
   libros. Cada visita son 1-3 lecturas de R2 y una de D1, con caché de 60 s en el navegador.
 - Sin imágenes para compartir por estantería (`?og=1` necesitaba Playwright en la Action): las

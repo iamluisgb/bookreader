@@ -31,7 +31,7 @@
 <link rel="icon" href="../app/icons/icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="../app/css/fonts.css">
 <link rel="stylesheet" href="../app/css/themes.css">
-<link rel="stylesheet" href="../assets/perfil/perfil.css?v=20261124m">
+<link rel="stylesheet" href="../assets/perfil/perfil.css?v=20261219a">
 <script>
 if (location.hostname === 'bookreader.raiatech.com') {
   var u = document.createElement('script');
@@ -94,9 +94,36 @@ if (location.hostname === 'bookreader.raiatech.com') {
       <a class="pf-btn" id="pf-want" href="mailto:hola@raiatech.com?subject=I%20want%20my%20own%20public%20shelf%20on%20BookReader" data-umami-event="Profile: want shelf" data-t="wantShelf">I want my own public shelf</a>
     </div>
     <p class="pf-made" data-t="madePrivacy">Only titles and covers are public. The books never leave the reader’s device.</p>
+    <!-- Denunciar (MON7): lo activa y lo traduce denunciar.js; sin él no se ve. -->
+    <button class="pf-report-open" id="pf-report-open" type="button" aria-haspopup="dialog" hidden>Report this profile</button>
   </footer>
 </main>
 
+<dialog class="pf-report" id="pf-report" aria-labelledby="pf-report-title">
+  <form id="pf-report-form">
+    <h2 id="pf-report-title" data-r="title">Report this profile</h2>
+    <p data-r="intro">A person will read your report. The profile’s owner isn’t told.</p>
+    <label for="pf-report-reason" data-r="reason">What’s wrong?</label>
+    <select id="pf-report-reason" required>
+      <option value="" data-r="choose">Choose a reason</option>
+      <option value="offensive" data-r="offensive">Offensive or hateful</option>
+      <option value="impersonation" data-r="impersonation">Pretends to be someone else</option>
+      <option value="personal" data-r="personal">Shows someone’s personal data</option>
+      <option value="copyright" data-r="copyright">Infringes copyright</option>
+      <option value="spam" data-r="spam">Spam or misleading links</option>
+      <option value="other" data-r="other">Something else</option>
+    </select>
+    <label for="pf-report-text" data-r="text">Details (optional)</label>
+    <textarea id="pf-report-text" rows="4" maxlength="500"></textarea>
+    <p class="pf-report-status" id="pf-report-status" role="status"></p>
+    <div class="pf-report-actions">
+      <button class="pf-btn" id="pf-report-close" type="button">Cancel</button>
+      <button class="pf-btn pf-btn--primary" id="pf-report-send" type="submit" data-r="send">Send report</button>
+    </div>
+  </form>
+</dialog>
+
 <script type="module" src="../assets/perfil/estanteria.js?v=20261124m"></script>
+<script type="module" src="../assets/perfil/denunciar.js?v=20261219a"></script>
 </body>
 </html>

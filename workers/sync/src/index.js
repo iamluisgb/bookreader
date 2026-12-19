@@ -35,6 +35,7 @@ import { mcpRoute, createTokenRoute, listTokensRoute, revokeTokenRoute, listChan
 import { UPLOAD_RE, uploadRoute, purgeUploads } from './upload.js';
 import { publishRoute, PUBLIC_ORIGIN } from './publish.js';
 import { serveProfile, unpublishHosted } from './profiles.js';
+import { reportRoute, listReports, purgeReports } from './reports.js';
 import { PAIR_ID_RE, createPairRoute, pairStatusRoute, cancelPairRoute, claimPairRoute, keyOwnerRoute, provesKey, purgePairs } from './pair.js';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -686,6 +687,7 @@ export async function wipeUser(env, user) {
   await env.DB.prepare('UPDATE users SET wipe_at = NULL WHERE id = ?').bind(user).run();
   // El perfil público alojado se va con la cuenta (borrado o fin del periodo de gracia).
   await unpublishHosted(env, user);
+  await env.DB.prepare('DELETE FROM profile_reports WHERE user = ?').bind(user).run();
 }
 
 // ---- Mantenimiento y gasto -----------------------------------------------------------------
@@ -706,6 +708,7 @@ export async function purge(env, now = Date.now()) {
   out.mcpUploads = await purgeUploads(env, now);
   out.pairCodes = await purgePairs(env, now);
   out.oauthRequests = await purgeRequests(env, now);
+  out.reports = await purgeReports(env, now);
 
   // «Empezar de cero» sin la clave: llegado el día, se vacía (wipeRoute).
   const { results: wipes = [] } = await env.DB.prepare('SELECT id FROM users WHERE wipe_at IS NOT NULL AND wipe_at <= ?').bind(now).all();
@@ -744,6 +747,8 @@ export async function usage(env, now = Date.now()) {
   const active = await env.DB.prepare('SELECT COUNT(*) AS n FROM users WHERE lapsed_at IS NULL').first();
   const wl = await env.DB.prepare('SELECT COUNT(*) AS n FROM waitlist').first();
   const wants = await env.DB.prepare('SELECT COALESCE(want, \'none\') AS want, COUNT(*) AS n FROM waitlist GROUP BY 1').all();
+  const pf = await env.DB.prepare('SELECT COUNT(*) AS n, COALESCE(SUM(bytes), 0) AS bytes FROM profiles').first();
+  const rp = await env.DB.prepare('SELECT COUNT(*) AS n, MAX(created_at) AS last FROM profile_reports').first();
   const u = await env.DB.prepare('SELECT class_a, class_b, refused FROM usage WHERE month = ?').bind(monthOf(now)).first()
     || { class_a: 0, class_b: 0, refused: 0 };
   const c = config(env);
@@ -755,6 +760,9 @@ export async function usage(env, now = Date.now()) {
     classA: { ops: u.class_a, cap: c.classA, pctOfFree: pct(u.class_a, FREE.classA) },
     classB: { ops: u.class_b, cap: c.classB, pctOfFree: pct(u.class_b, FREE.classB) },
     refused: u.refused,
+    // Perfiles públicos: van aparte de `storage` (que solo suma el sync) aunque compartan bucket.
+    profiles: { n: pf.n, bytes: pf.bytes },
+    reports: { n: rp.n, last: rp.last },
     waitlist: wl.n,
     waitlistWants: Object.fromEntries((wants.results || []).map(r => [r.want, r.n])),
   };
@@ -780,6 +788,13 @@ export default {
     // workers.dev sería un bucle).
     if (pathname.startsWith('/@') || pathname.startsWith('/%40')) {
       try {
+        const report = await reportRoute(request, env);
+        if (report) return report;
+      } catch (e) {
+        console.error('denuncia:', e?.message || e);
+        return json({ error: 'unavailable' }, 503);
+      }
+      try {
         const page = await serveProfile(request, env);
         if (page) return page;
       } catch (e) { console.error('perfil', e); }
@@ -791,9 +806,11 @@ export default {
       // /api/waitlist es la misma, servida por la ruta del Worker en bookreader.raiatech.com (mismo
       // origen que la landing; ver `routes` en wrangler.jsonc).
       if ((pathname === '/v1/waitlist' || pathname === '/api/waitlist') && method === 'POST') return await joinWaitlist(request, env, cors);
-      if (pathname === '/v1/usage' && method === 'GET') {
+      // Solo para Luis: el gasto y las denuncias de perfiles, con el mismo secret.
+      if ((pathname === '/v1/usage' || pathname === '/v1/reports') && method === 'GET') {
         const auth = request.headers.get('Authorization') || '';
         if (!env.USAGE_TOKEN || auth !== `Bearer ${env.USAGE_TOKEN}`) return json({ error: 'forbidden' }, 403);
+        if (pathname === '/v1/reports') return json(await listReports(env, { handle: new URL(request.url).searchParams.get('handle') || '' }), 200);
         return json(await usage(env), 200);
       }
       if (pathname === '/mcp') return await mcpRoute(request, env, { resourceMetadata: resourceMetadataUrl(origin) });
