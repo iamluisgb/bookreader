@@ -20,3 +20,4 @@ console.log(`Mes ${u.month} · ${u.users.active} suscriptores activos · ${u.use
 console.log(`Almacenamiento  ${bar(u.storage.pctOfFree)} ${String(u.storage.pctOfFree).padStart(5)} % de 10 GB   (${gb(u.storage.bytes)}; tope ${gb(u.storage.cap)})`);
 console.log(`Escrituras (A)  ${bar(u.classA.pctOfFree)} ${String(u.classA.pctOfFree).padStart(5)} % de 1 M     (${u.classA.ops}; tope ${u.classA.cap})`);
 console.log(`Lecturas (B)    ${bar(u.classB.pctOfFree)} ${String(u.classB.pctOfFree).padStart(5)} % de 10 M    (${u.classB.ops}; tope ${u.classB.cap})`);
+if (u.profiles) console.log(`Perfiles        ${u.profiles.n} públicos (${(u.profiles.bytes / 1024 ** 2).toFixed(1)} MB, aparte) · ${u.reports.n} denuncias${u.reports.n ? ' (npm run sync:reports)' : ''}`);

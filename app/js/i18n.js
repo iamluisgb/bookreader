@@ -1609,7 +1609,7 @@ const EN = {
   'Retirar la página': 'Take the page down',
   'Son demasiados libros para una página (el tope es 300).': 'Too many books for one page (the limit is 300).',
   'Son demasiadas estanterías (el tope es 20).': 'Too many shelves (the limit is 20).',
-  'Esa dirección no vale: de 3 a 30 letras minúsculas, números o guiones, sin guion al principio ni al final. Algunas, como «app», están reservadas.': 'That address won’t work: 3 to 30 lowercase letters, numbers or hyphens, not starting or ending with a hyphen. Some, like “app”, are reserved.',
+  'Esa dirección no vale: de 3 a 30 letras minúsculas, números o guiones, sin guion al principio ni al final. No se dan las reservadas, como «app», ni las ofensivas.': 'That address won’t work: 3 to 30 lowercase letters, numbers or hyphens, not starting or ending with a hyphen. Reserved ones, like “app”, and offensive ones aren’t allowed.',
   'Esa dirección ya es de otra persona. Elige otra.': 'That address belongs to someone else. Pick another one.',
   'Tu suscripción no está activa: el perfil no se puede publicar ahora.': 'Your subscription isn’t active, so the profile can’t be published right now.',
   'Demasiadas publicaciones seguidas. Espera un minuto.': 'Too many publishes in a row. Wait a minute.',
