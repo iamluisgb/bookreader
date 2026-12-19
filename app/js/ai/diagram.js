@@ -20,6 +20,7 @@
 
 import { icon } from '../ui/icons.js';
 import { t } from '../i18n.js';
+import { guardarLibrerias } from '../vendor-cache.js';
 const SRC = '../../vendor/mermaid-12.1.0/mermaid.esm.min.mjs';
 export const ALLOWED = /^\s*(sequenceDiagram|flowchart|graph|timeline)\b/;
 
@@ -78,7 +79,7 @@ export function scheduleHydrate() {
 function loadMermaid() {
   if (loading) return loading;
   // Módulo ES de mismo origen: pasa la CSP `script-src 'self'`.
-  loading = import(SRC).then((m) => m.default).catch((e) => { loading = null; throw e; });
+  loading = import(SRC).then((m) => { void guardarLibrerias('diagramas'); return m.default; }).catch((e) => { loading = null; throw e; });
   return loading;
 }
 

@@ -40,6 +40,32 @@ producto que dejaban el índice sin resaltar, sin ningún aviso.
 - Tests: `tests/wake-lock.spec.ts` (8) y `tests/job-badge.spec.ts` (8), con las dos API simuladas. Sin
   probar en dispositivos reales.
 
+## 2026-12-19 — Primera visita más ligera: las librerías se guardan cuando hacen falta (TEC14)
+
+Entrar por primera vez bajaba pdf.js, epub.js, Mermaid, sql.js, Temml y el QR antes de abrir un
+libro, y además los módulos propios dos veces. Medido contando lo que sale del servidor, en frío y
+sin abrir nada: de **10,54 MB (3,73 con gzip) en 393 respuestas** a **3,48 MB (1,34) en 196**.
+
+- **Dos niveles** (`app/sw.js`): `ASSETS` es el shell y se guarda al instalar; `LIBRERIAS` son grupos
+  (`epub`, `pdf`, `formulas`, `diagramas`, `anki`, `qr`) que se guardan enteros, al primer uso, en
+  `bookreader-static`, que ningún despliegue borra.
+- **Se calientan al importar**, en segundo plano (`app/js/vendor-cache.js`, llamado desde
+  `library/store.js`): quien mete un libro en un dispositivo quiere leerlo ahí, quizá sin red. Vale
+  igual para un dossier o una descarga del sync que no se han abierto nunca. Solo el formato del
+  libro. Si se cortó la red, lo completa la siguiente visita. La app instalada guarda los dos lectores.
+- **Los módulos propios ya no se bajan dos veces:** el worker revalida (`no-cache`, un 304) en vez de
+  volver a pedirlos enteros (`reload`). La garantía de no guardar código viejo es la misma.
+- **Actualizar no deja a nadie sin libros:** las librerías ya guardadas se conservan, también las de
+  instalaciones antiguas que las tenían en la caché de código. Si una cambia de versión, la nueva se
+  trae al actualizar solo a quien ya la usaba, y la vieja se retira cuando la nueva está completa.
+- **Fallo arreglado de paso:** si la red se iba a mitad de una actualización, la versión nueva se
+  activaba incompleta y borraba la anterior. Ahora se queda la que había y se reintenta.
+- **«Preparar para sin conexión»** guarda también el lector del formato, las fórmulas, los diagramas
+  y la exportación a Anki, y si no puede lo dice. De paso, los PDF escaneados (JPEG 2000, JBIG2) se
+  ven sin red: sus descodificadores no se guardaban.
+- Tests con el service worker real y la red cortada: `tests/sw-niveles.spec.ts` (15) y
+  `tests/sw-precache.spec.ts`, que vigila los dos niveles. `CACHE_NAME` se sube al integrar.
+
 ## 2026-12-14 — «Añadir un dispositivo»: emparejado desde el principio y primera descarga que se reanuda
 
 Luis emparejó un Android nuevo por QR. En los logs del Worker y D1 salió bien (claim 200,

@@ -17,6 +17,7 @@ import * as Srs from '../ai/srs.js';
 import * as FsrsParams from '../ai/fsrs-params.js';
 import * as Storage from '../storage.js';
 import { track } from '../ui/usage-log.js';
+import { guardarLibrerias, grupoDe } from '../vendor-cache.js';
 
 let host = null;                 // #library
 let onOpenBook = () => {};
@@ -311,6 +312,9 @@ export async function render() {
   allBooks = books;
   allShelves = shelves;
   memberCache = new Map();   // los datos son otros: la pertenencia calculada caduca
+  // Con qué leer los libros que ya están aquí, por si al importarlos se cortó la red. Con la
+  // biblioteca vacía no se pide nada.
+  void guardarLibrerias(...new Set(books.filter(Store.hasFile).map((b) => grupoDe(b.format))));
 
   // Una estantería borrada (aquí o en otro dispositivo) desaparece de la
   // selección en vez de dejarla filtrando por ids que ya no existen.
