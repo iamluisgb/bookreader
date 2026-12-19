@@ -1,4 +1,4 @@
-const CACHE_NAME = 'bookreader-v300';
+const CACHE_NAME = 'bookreader-v301';
 // Ficheros compartidos con la app (share target) a la espera de que la app los recoja.
 const INBOX = 'bookreader-inbox';
 const ASSETS = [
@@ -58,6 +58,7 @@ const ASSETS = [
   './js/css-loader.js',
   './js/ui/pdf-images.js',
   './js/ui/book-accent.js',
+  './js/ui/wake-lock.js',
   './js/ui/raf.js',
   './js/ui/frame-rect.js',
   './js/ui/selection-engine.js',
@@ -143,6 +144,7 @@ const ASSETS = [
   './js/ai/infographic-render.js',
   './js/ai/jobs.js',
   './js/ai/jobs-ui.js',
+  './js/ai/job-badge.js',
   './js/ai/studio.js',
   './js/ai/toast.js',
   './js/ai/anki-export.js',
