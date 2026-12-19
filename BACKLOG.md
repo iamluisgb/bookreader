@@ -5100,40 +5100,28 @@ vive en la página, no guarda lo parcial y hay que generarlo de nuevo. Cubrir el
 `showNotification` desde el service worker con permiso, pedido al arrancar el trabajo y no al abrir la
 app; y para que el trabajo sobreviva, sacarlo de la página. Las dos son decisiones aparte.
 
-### TEC14 — El precache son 5,95 MB y desactiva el lazy-load por formato · `M`
+### TEC14 — El precache son 5,95 MB y desactiva el lazy-load por formato · **✓ (2026-12-19)** `M`
 
-**La medición.** 191 ficheros / **5,95 MB** en el `ASSETS` de [`sw.js`](app/sw.js) a `v181`, antes de
-que el usuario abra un solo libro.
+**Hecho** (ver [CHANGELOG](CHANGELOG.md)): el service worker guarda al instalar solo el shell; las
+librerías van por grupos (`LIBRERIAS` en [`sw.js`](app/sw.js)) a la caché permanente
+`bookreader-static` la primera vez que hacen falta, pedidas por
+[`js/vendor-cache.js`](app/js/vendor-cache.js).
 
-| Fichero | Peso |
-|---|---|
-| `vendor/pdf.worker-3.11.174.min.js` | 1,06 MB |
-| `vendor/mermaid-12.1.0/**` | ~1,1 MB |
-| `vendor/sql-wasm-1.13.0.wasm` | 644 KB |
-| `vendor/pdf-3.11.174.min.js` | 312 KB |
-| `vendor/epub-0.3.93.min.js` | 218 KB |
-| `js/ai/panel.js` | 168 KB |
-| `vendor/temml-0.13.3.min.js` | 163 KB |
+| Primera visita en frío, sin abrir un libro | Antes | Objetivo | Después |
+|---|---|---|---|
+| Bytes servidos | 10,54 MB | ≤ 4,2 MB | **3,48 MB** |
+| Con gzip | 3,73 MB | ≤ 1,5 MB | **1,34 MB** |
+| Respuestas con cuerpo | 393 | — | 196 |
+| De ellas, librerías | 39 (4,03 MB) | 0 | **0** |
 
-**El problema.** [`js/vendor-loader.js`](app/js/vendor-loader.js) ya carga por formato y bajo demanda
-—"las pide al abrir un libro, y solo la del formato" (AGENTS.md)— pero el worker precachea
-**exactamente esos mismos ficheros** en `install`, así que la pereza no llega a existir: se paga todo
-en la primera visita, que es cuando el usuario todavía no ha mostrado ninguna intención.
+Lo mide y lo vigila `tests/sw-niveles.spec.ts`. Los 5,95 MB del título eran el tamaño de la lista en
+la `v181`, no lo que salía por la red: los módulos propios se bajaban dos veces (página y worker).
 
-**Qué hacer.** Precache en dos niveles: el shell (HTML, CSS, módulos propios) en `install`; los vendor
-pesados a una caché de runtime, calentada al primer uso de cada formato. Versionar el shell y **no**
-la de descargas: perder un fichero que el usuario pidió «Preparar para sin conexión» (OFF1) por subir
-un string es el fallo caro de este rediseño. Además hay un test que vigila la coherencia
-(`sw-precache.spec.ts`), así que el cambio tiene red.
-
-**Esto no es TEC11.** Aquella revisión mide las cuatro piezas críticas; aquí se habla del coste de
-instalación y de la primera visita. Comparten la regla, eso sí: **contrato EV5 antes de tocar**
-(baseline medido + métrica primaria + time-box) — [`npm run perf`](tests/perf.spec.ts) (TEC3) es el
-arnés. Sin baseline no se «optimiza».
-
-**Y que no se confunda con lo archivado.** Esto **no** reabre el `modulepreload`: aquel veredicto
-medía el grafo de módulos ES en **155 ms** (TEC4) y sigue en pie. Aquí son bytes de red en la primera
-visita y el parseo de pdf.js y mermaid, que es otra cosa.
+**Lo que sigue sin cubrirse:**
+- Sin red, la primera fórmula o el primer diagrama de un dispositivo que nunca ha pintado ninguno se
+  ve como texto o código. «Preparar para sin conexión» lo evita.
+- Importar el primer libro sin red exige haber instalado la app o haber abierto antes uno del mismo
+  formato.
 
 ### TEC15 — View Transitions al abrir y cerrar libro · `S`
 

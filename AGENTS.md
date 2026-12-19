@@ -51,7 +51,9 @@ offline con un agente de IA (BYOK) que lee el libro completo según un objetivo.
 - `vendor/` — libs vendorizadas (jszip, epub.js, pdf.js + worker, temml, Mermaid recortado a
   secuencia/flujo/timeline para los diagramas del chat, ver ADR-052). **No se cargan en el
   arranque**: las pide `js/vendor-loader.js` al abrir un libro, y solo la del formato.
-- `sw.js` — service worker (precache + stale-while-revalidate). `manifest.json` — PWA.
+- `sw.js` — service worker en dos niveles: `ASSETS` (shell, al instalar) y `LIBRERIAS` (vendor/, por
+  grupos, al primer uso; las pide `js/vendor-cache.js`). Un módulo nuevo va a `ASSETS`; una librería,
+  a su grupo y con la versión en el nombre. `manifest.json` — PWA.
 - `docs-help/` — fuente de la ayuda pública. `help/` y `es/ayuda/` son el HTML **generado** y
   commiteado (el deploy sale de HEAD y no instala Python); no se edita a mano. `docs/` es
   documentación interna y NO se publica.
