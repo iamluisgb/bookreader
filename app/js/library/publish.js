@@ -682,7 +682,7 @@ async function publishOnline(btn, st, host) {
         cover_too_large: t('La foto es demasiado grande: quita algún libro y vuelve a probar.'),
         too_many_books: t('Son demasiados libros para una página (el tope es 300).'),
         too_many_shelves: t('Son demasiadas estanterías (el tope es 20).'),
-        bad_handle: t('Esa dirección no vale: de 3 a 30 letras minúsculas, números o guiones, sin guion al principio ni al final. Algunas, como «app», están reservadas.'),
+        bad_handle: t('Esa dirección no vale: de 3 a 30 letras minúsculas, números o guiones, sin guion al principio ni al final. No se dan las reservadas, como «app», ni las ofensivas.'),
         handle_taken: t('Esa dirección ya es de otra persona. Elige otra.'),
         read_only: t('Tu suscripción no está activa: el perfil no se puede publicar ahora.'),
         rate_limited: t('Demasiadas publicaciones seguidas. Espera un minuto.'),

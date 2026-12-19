@@ -13,13 +13,8 @@
 // una CSP que solo deja correr los scripts de la plantilla (hashes calculados al servir).
 
 import { sha256Hex } from './index.js';
+import { HANDLE_RE, RESERVED, blockedHandle } from './handles.js';
 
-export const HANDLE_RE = /^[a-z0-9](?:[a-z0-9-]{1,28}[a-z0-9])$/;   // 3-30, sin guion al borde
-// Rutas del sitio y nombres que no se dan: no se puede publicar como «app» ni como la marca.
-export const RESERVED = new Set(['app', 'api', 'assets', 'es', 'en', 'help', 'blog', 'docs', 'why', 'privacy',
-  'terms', 'samples', 'anki', 'admin', 'root', 'www', 'mail', 'support', 'soporte', 'hola', 'about', 'login',
-  'signup', 'settings', 'mcp', 'sync', 'static', 'perfil', 'profile', 'bookreader', 'raiatech', 'official',
-  'u', 's', 'null', 'undefined']);
 export const LIMITS = { books: 300, shelves: 20, coverBytes: 400 * 1024, avatarBytes: 200 * 1024, profileBytes: 16 * 1024 * 1024 };
 const PREFIX = (h) => `profiles/${h}/`;
 const SPINES = new Set(['plain', 'oreilly', 'arxiv', 'paper', 'packt', 'manning', 'nostarch', 'pragprog']);
@@ -168,6 +163,8 @@ export async function publishHosted(env, who, snap, { origin, now = Date.now() }
   if (!HANDLE_RE.test(handle) || RESERVED.has(handle)) return [400, { error: 'bad_handle' }];
   const taken = await env.DB.prepare('SELECT user FROM profiles WHERE handle = ?').bind(handle).first();
   if (taken && taken.user !== who.user) return [409, { error: 'handle_taken' }];
+  // Quien ya la tenía la conserva: la lista de bloqueadas solo cuenta al coger una dirección.
+  if (!taken && blockedHandle(handle)) return [400, { error: 'bad_handle' }];
   const built = await buildProfile(snap, handle, str(snap.profile?.name, 60));
   if (built.error) return [400, { error: built.error }];
   const v = now.toString(36);
@@ -226,8 +223,9 @@ async function template(env, origin, fetchImpl) {
 
 // Rellena la plantilla y le pone una CSP que solo deja los scripts de la plantilla.
 // `embed` (`?embed=1`): la estantería sola para incrustarla en otra web (la del dueño, un blog), así
-// que esa variante SÍ se deja meter en un iframe. La página es de solo lectura —enlaces y libros que
-// se abren, sin formularios ni sesión—, así que no hay acción que secuestrar con un clic.
+// que esa variante SÍ se deja meter en un iframe. Ahí es de solo lectura —enlaces y libros que se
+// abren, sin sesión, y sin el formulario de denunciar (denunciar.js no lo activa)—, así que no hay
+// acción que secuestrar con un clic.
 export async function renderPage(tpl, perfil, origin, { shelf = null, embed = false } = {}) {
   const es = perfil.profile?.lang === 'es';
   const name = perfil.owner;

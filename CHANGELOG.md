@@ -3,6 +3,31 @@
 Registro histórico de lo entregado. Lo **pendiente** vive en [`BACKLOG.md`](BACKLOG.md).
 Los IDs (`E*`, `F*`, `T*`, `B*`) se conservan para trazar con el histórico de git.
 
+## 2026-12-19 — Perfiles públicos: denunciar y direcciones bloqueadas (MON7)
+
+Hasta ahora, quien veía un perfil ofensivo no tenía dónde decirlo, y cualquier palabra valía como
+dirección.
+
+- **Denunciar** desde el pie de `/@handle/` (`assets/perfil/denunciar.js`): motivo de una lista de seis
+  y texto opcional de 500 caracteres, en el idioma del perfil. No sale en la versión incrustada ni en
+  la vista previa. **Ninguna denuncia retira nada**: se leen a mano.
+- **Worker** (`workers/sync/src/reports.js`, migración `0012_profile_reports.sql`): `POST
+  /@handle/report` solo desde la propia página (`Origin`), 4 KB como mucho, 3 por minuto y red (binding
+  `REPORTS`), 5 al día por red y 200 al día en total. La IP no va a D1: se guarda un hash con secreto
+  que cambia cada día y que la purga borra a los 2 días; la denuncia, a los 180, o con la cuenta
+  denunciada.
+- **Leerlas:** `GET /v1/reports` con el mismo token que `/v1/usage`, o `npm run sync:reports`.
+- **`/v1/usage` cuenta ahora los perfiles** (número y bytes) y las denuncias. Antes no: `storage` solo
+  suma el sync, aunque el backlog daba por hecho que los perfiles salían ahí.
+- **Direcciones bloqueadas** (`workers/sync/src/handles.js`), en español e inglés, quitando acentos,
+  guiones y dígitos por letras («put4», «p-u-t-a»), y las reservadas disfrazadas («b00k-reader»). Se
+  comparan palabras enteras: «computadora», «scunthorpe», «mari-consuelo» o «kike» siguen valiendo.
+  Quien ya tenía una dirección la conserva.
+- Privacidad (`/privacy/`, `/es/privacidad/`): qué se guarda al denunciar.
+- Tests: `workers/sync/test/reports.test.mjs` y `tests/perfil-denunciar.spec.ts` (la plantilla real,
+  servida por el Worker real con su CSP).
+- Publicar en este orden: migración de D1, Worker de sync, Pages.
+
 ## 2026-12-14 — «Añadir un dispositivo»: emparejado desde el principio y primera descarga que se reanuda
 
 Luis emparejó un Android nuevo por QR. En los logs del Worker y D1 salió bien (claim 200,
