@@ -5081,41 +5081,24 @@ carga fría sobre `bookreader-2h5.pages.dev` con la caché HTTP desactivada
 `ASSETS` en [`sw.js`](app/sw.js) a `v181`. El soporte de cada API está leído de
 `@mdn/browser-compat-data@8.1.4`, no de memoria._
 
-### TEC12 — El lector no retiene la pantalla encendida · `S` · **bug**
+### TEC12 — El lector no retiene la pantalla encendida · **✓ (2026-12-19)** `S` · **bug**
 
-**El caso.** No hay una sola llamada a `navigator.wakeLock` en `app/js/`. El lector espera el gesto y
-lo que dure el brillo, y nada más: al rato la pantalla se apaga **a mitad de capítulo**. Es la
-capacidad que más se echa en falta de las que faltan, y la más barata de todas.
+**Hecho** (ver CHANGELOG): [`ui/wake-lock.js`](app/js/ui/wake-lock.js) pide el bloqueo al abrir un
+EPUB o un PDF, lo suelta al cerrarlo y lo vuelve a pedir al volver a primer plano. Tests en
+[`tests/wake-lock.spec.ts`](tests/wake-lock.spec.ts). **Falta** verlo en un móvil real.
 
-**Qué hacer.** Pedir el lock al abrir el libro, liberarlo al cerrarlo, y **volver a pedirlo** en
-`visibilitychange === 'visible'`: el navegador suelta el lock solo al ocultar la pestaña, así que sin
-el re-pedido el lector se queda sin él en cuanto el usuario cambia de app una vez.
+### TEC13 — Un trabajo que termina con la app cerrada no deja señal · **✓ en escritorio (2026-12-19)** `S`
 
-El patrón ya está resuelto en el repo hermano `arete` — `js/ui/set-runner.js`, `js/ui/training-timer.js`
-y `js/ui/running-tracker.js` lo usan.
+**Hecho** (ver CHANGELOG): [`ai/job-badge.js`](app/js/ai/job-badge.js) suma 1 al badge de las tarjetas
+pendientes cuando un trabajo termina con la página oculta, y lo quita al volver.
 
-Soporte: Chrome 84 · Safari 16.4 · Firefox 126 · iOS Safari 18.4. Por debajo la API no existe y no
-pasa nada (`if ('wakeLock' in navigator)`).
-
-### TEC13 — Un trabajo que termina con la app cerrada no deja señal · `S`
-
-**El caso.** [`ai/jobs.js`](app/js/ai/jobs.js) promete (L2) "puedes seguir leyendo, y se le avisa al
-terminar", y el aviso **dentro** de la app está bien pensado: [`jobs-ui.js`](app/js/ai/jobs-ui.js)
-L25-26 — leyendo, ni chip ni toast, un **punto** al botón del agente (pulso → verde/rojo); fuera del
-lector, chip y toast.
-
-Lo que no existe es señal alguna **fuera** de la página. Un resumen map-reduce de libro entero es
-justo el trabajo que el usuario lanza y deja aparcado; si bloquea el móvil, termina en silencio.
-
-**La vía que encaja con lo que ya hay: el badge.** [`ai/study.js`](app/js/ai/study.js) L1458-1466 ya
-usa `setAppBadge` para las tarjetas pendientes, con un criterio explícito y bueno — *"el recordatorio
-que no necesita notificaciones"*. Extenderlo a "trabajo terminado" cubre el caso sin pedir permiso
-alguno y sin salir del patrón de la casa. `showNotification` desde el **service worker** es la
-alternativa más fuerte (Chrome 20 · iOS 16.4), a cambio de pedir permiso — y con una regla: pedirlo
-al arrancar el trabajo, no al abrir la app, o el usuario lo rechaza por reflejo y lo quema.
-
-**Ojo con quién lo lanza:** si el cliente ya no está, `new Notification()` desde la página no dispara;
-tiene que salir del worker.
+**Lo que el badge no cubre: el móvil**, que era el caso de partida. Chrome de Android no tiene
+`setAppBadge` (`@mdn/browser-compat-data@8.1.4`) e iOS solo lo enseña con el
+[permiso de notificaciones](https://webkit.org/blog/14112/badging-for-home-screen-web-apps/)
+concedido, que no pedimos. Y si el sistema mata la página antes de que acabe, el trabajo se pierde:
+vive en la página, no guarda lo parcial y hay que generarlo de nuevo. Cubrir el móvil exige
+`showNotification` desde el service worker con permiso, pedido al arrancar el trabajo y no al abrir la
+app; y para que el trabajo sobreviva, sacarlo de la página. Las dos son decisiones aparte.
 
 ### TEC14 — El precache son 5,95 MB y desactiva el lazy-load por formato · `M`
 
