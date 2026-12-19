@@ -614,7 +614,7 @@ async function _chatStream({ messages, onToken, onReasoning, onDone, signal, max
 }
 
 // Llamada NO-streaming con herramientas. nan/DeepSeek emite tool_calls de forma
-// fiable solo sin streaming (verificado en spike E5). Devuelve { content, toolCalls }.
+// fiable solo sin streaming (verificado en spike E5). Devuelve { content, toolCalls, finishReason }.
 async function _chatTools({ messages, tools, toolChoice = 'auto', maxTokens = 1024, signal, model }) {
   const key = getKey().trim();
   if (!key) throw new Error(t('Falta la API key.'));
@@ -643,7 +643,7 @@ async function _chatTools({ messages, tools, toolChoice = 'auto', maxTokens = 10
     try { args = JSON.parse(tc.function?.arguments || '{}'); } catch { /* args inválidos */ }
     return { name: tc.function?.name, args };
   });
-  return { content: msg.content || '', toolCalls };
+  return { content: msg.content || '', toolCalls, finishReason: json.choices?.[0]?.finish_reason || null };
 }
 
 // Llamada MULTIMODAL (texto + imagen) al MODELO DE VISIÓN. `messages` ya trae el contenido

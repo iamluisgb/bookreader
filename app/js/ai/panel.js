@@ -954,7 +954,7 @@ async function switchConvo(id) {
   if (!c) return;
   convo = c; template = getTemplate(c.templateId);
   history = [];
-  attenuationDone = false; clearChapterAttenuation();
+  resetAttenuation();
   await DB.touchConvo(id);
   await activateConvo();
   showView('chat');
@@ -1055,6 +1055,19 @@ function closeConvoMenu() { if (convoMenuEl) { convoMenuEl.remove(); convoMenuEl
 // Decora el #toc-list que renderiza app.js (sin tocar su código), emparejando
 // por etiqueta. Resultados cacheados por libro+objetivo.
 
+// Respuestas sin puntuaciones por conversación+objetivo. Cada intento manda el libro entero:
+// con un modelo que nunca usa la herramienta no se puede pagar otro en cada apertura.
+const MAX_ATTENUATION_MISSES = 2;
+const attenuationMisses = new Map();
+
+// Cambió el objetivo: fuera las marcas del anterior. Con el índice a la vista se vuelve a
+// puntuar ya, porque el disparo normal es ABRIRLO y aquí no va a volver a abrirse.
+function resetAttenuation() {
+  attenuationDone = false;
+  clearChapterAttenuation();
+  if (document.getElementById('sidebar')?.classList.contains('open')) maybeAttenuate();
+}
+
 async function maybeAttenuate() {
   if (attenuationDone || !convo || !template || !segReady) return;
   if (!LLM.hasKey()) return;
@@ -1064,19 +1077,34 @@ async function maybeAttenuate() {
   const toc = (book?.navigation?.toc?.length ? book.navigation.toc : null)
     || (tocLabels || []).map(l => ({ label: l }));
   if (!toc.length) return;
+  // La llamada tarda segundos y el lector puede cambiar de objetivo, de conversación o de
+  // libro entretanto (TEC9): se fija AQUÍ para quién se puntúa. Leyendo `convo` al volver,
+  // las puntuaciones del objetivo viejo se guardaban como si fueran del nuevo.
+  const { id, goal } = convo;
+  const missKey = `${id}|${goal}`;
+  if ((attenuationMisses.get(missKey) || 0) >= MAX_ATTENUATION_MISSES) return;
+  const current = () => convo?.id === id && convo.goal === goal;
   attenuationDone = true;
 
   try {
-    let cached = convo ? await DB.getRatings(convo.id) : null;
-    let scores = (cached && cached.goal === convo.goal) ? cached.scores : null;
+    const cached = await DB.getRatings(id);
+    let scores = (cached && cached.goal === goal) ? cached.scores : null;
     if (!scores) {
-      scores = await computeChapterRelevance(toc, annotatedText, convo.goal);
-      if (scores && convo) await DB.saveRatings(convo.id, convo.goal, scores);
+      scores = await computeChapterRelevance(toc, annotatedText, goal);
+      if (!scores) {
+        // El modelo contestó sin puntuar: se puede reintentar al volver a abrir el índice.
+        attenuationMisses.set(missKey, (attenuationMisses.get(missKey) || 0) + 1);
+        if (current()) attenuationDone = false;
+        return;
+      }
+      // Solo si la conversación sigue existiendo con ese objetivo: ni filas huérfanas de una
+      // borrada ni pisar lo ya puntuado para un objetivo nuevo.
+      if ((await DB.getConvo(id))?.goal === goal) await DB.saveRatings(id, goal, scores);
     }
-    if (scores) applyChapterAttenuation(scores);
+    if (current()) applyChapterAttenuation(scores);
   } catch (e) {
     console.warn('Atenuación de capítulos falló:', e);
-    attenuationDone = false; // permitir reintento en otra carga
+    if (current()) attenuationDone = false; // permitir reintento al volver a abrir el índice
   }
 }
 
@@ -1193,14 +1221,14 @@ function openOnboarding(opts = {}) {
           convo = (await DB.updateConvo(convo.id, { templateId: finalTemplate.id, goal })) || convo;
         } else { convo.templateId = finalTemplate.id; convo.goal = goal; }
         notes = convo ? await DB.getNotes(convo.id) : [];
-        attenuationDone = false; clearChapterAttenuation();
+        resetAttenuation();
         dismiss();
         renderConvoBar(); renderNotebook(); refreshStatus();   // el historial se conserva
       } else {
         convo = bookId
           ? await DB.createConvo(bookId, finalTemplate.id, goal)
           : { id: 'tmp', bookId: null, templateId: finalTemplate.id, goal };
-        history = []; notes = []; attenuationDone = false; clearChapterAttenuation();
+        history = []; notes = []; resetAttenuation();
         dismiss();
         await activateConvo();
       }
@@ -1219,7 +1247,7 @@ async function startQuickChat() {
   convo = bookId
     ? await DB.createConvo(bookId, null, '')
     : { id: 'tmp', bookId: null, templateId: null, goal: '' };
-  history = []; notes = []; attenuationDone = false; clearChapterAttenuation();
+  history = []; notes = []; resetAttenuation();
   await activateConvo();
   setOpen(true);
 }

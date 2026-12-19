@@ -4734,35 +4734,29 @@ devuelve el texto de la biblioteca que hay debajo.
 saltó al commitear porque `sw-precache.spec.ts` mira `git ls-files` y el fichero aún no estaba
 seguido. Añadidos los dos módulos y subido `CACHE_NAME` a v116.
 
-### TEC9 — Las ratings de la atenuación desaparecen a mitad de sesión · `S` · **sin clasificar**
+### TEC9 — Las ratings de la atenuación desaparecen a mitad de sesión · `S` · **✓ (2026-12-19)**
 
-Lo destapó la valla de EV5 en el run `2026-09-12`: `attenuation_separation` salió **sin dato**
-en P4 (Pedro Páramo), y sin dato cuenta como presupuesto roto justo para esto.
+**Nadie las borraba: no habían llegado a existir.** La evidencia de partida («el runner las
+encuentra a los 680 ms») era falsa. El runner esperaba con `page.waitForFunction(async …)`, y
+Playwright no espera a la promesa del predicado: la toma por un valor verdadero y vuelve a la
+primera. En los siete runs guardados de octubre a diciembre esa «espera» dura 96–265 ms también con
+45 capítulos, menos de lo que tarda cualquier llamada al modelo. P4 acabó en 0 el 12-sep porque la
+llamada falló o volvió sin puntuaciones; cuál de las dos no se puede saber, porque nada lo anotaba.
 
-**La evidencia, que es lo raro:** el runner espera a que el store `ratings` de IndexedDB tenga
-algo tras abrir el sidebar, y **lo encuentra a los 680 ms** — no imprimió su aviso de "sin
-atenuación (¿sin TOC?)", así que las ratings *existían*. Pero el volcado final de la batería,
-minutos después, trae `ratings: 0`. En `f2-deepseek` ese mismo fixture traía 8 capítulos
-puntuados. Algo las borra entre medias, o el volcado lee otro ámbito de ids (eco de TEC5).
+**Descartado, leyendo todo lo que toca el store `ratings`:** solo lo borra `DB.deleteConvo` (borrar
+la conversación a mano); el sync y la copia de seguridad solo escriben (`put`); borrar un libro, la
+limpieza de huérfanos y las migraciones de ids no lo tocan, y la clave es el id de la conversación,
+no el del libro (no es un eco de TEC5). El volcado lee el store entero, sin filtrar por ids.
 
-**Por qué importa más que un hueco en una tabla:** si es producto, el lector pierde la atenuación
-del TOC —el índice deja de resaltar lo relevante para su objetivo— **sin ningún error visible**.
+**Pero el síntoma que preocupaba sí era del producto**, por otras causas, y están arregladas: el
+índice no se resaltaba aunque hubiera ratings, un fallo del modelo no se reintentaba ni se anotaba,
+y una puntuación lenta se guardaba con el objetivo equivocado. Detalle en
+[`CHANGELOG.md`](CHANGELOG.md) (2026-12-19) y pruebas en `tests/attenuation.spec.ts`.
 
-**Contrato (antes de implementar)** — [`docs/EVALS.md` § EV5](docs/EVALS.md):
-- **Métrica primaria:** `ratings.length > 0` en el volcado final de P1 **y** P4. **Determinista**,
-  sin juez.
-- **Baseline:** P4 = 0 y P1 = 8 capítulos en el run `2026-09-12`; P4 = 8 en `f2-deepseek`.
-- **Primer paso:** clasificar arnés vs producto sin gastar API — reproducir en local con
-  `@eval` sobre `tests/test.epub` volcando `ratings` en tres momentos (tras el sidebar, tras el
-  mapa, al final). Que P1 sí las conserve y P4 no es la pista: lo que cambia entre ambas es el
-  libro y el número de pasajes (1495 vs 485).
-- **Time-box:** 1 ciclo para clasificar. El arreglo se planifica después, ya con el culpable.
-
-**No reproduce (run `2026-09-13`):** P4 trajo su atenuación con normalidad (Δ+0.47, ratings
-presentes), con el mismo fixture y el mismo código. Es **intermitente**, no determinista, lo que
-apunta más a una carrera —el volcado leyendo mientras algo reescribe el store— que a un borrado
-sistemático. Baja de prioridad pero NO se cierra: un fallo intermitente que se traga una feature
-sin error visible es peor de diagnosticar cuanto más se tarda. Dos datos: falla 1 de 2 veces.
+**Queda por ver** en el próximo `npm run eval` (cuesta API): `meta.attenuation` trae ahora cuántas
+ratings hay tras el índice, tras el mapa y al final, y los avisos de la app. Si vuelve a faltar,
+dirá por qué; un `finish_reason: length` señalaría al tope de tokens, que en P4 (8 capítulos) es el
+más justo de las baterías.
 
 ### TEC8 — Selección táctil propia en el PDF, con ajuste por líneas · **✓ (2026-08-20)** `L`
 

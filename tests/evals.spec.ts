@@ -4,6 +4,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { execSync } from 'child_process';
 import { openFromStudio } from './studio-nav';
+import { countRatings, waitForRatings } from './eval-ratings';
 
 // EV1 · Runner de GENERACIÓN de las baterías de evals (docs/EVALS.md). Tag @eval:
 // fuera del `npm test` determinista y del `test:ai` (@live) — se lanza con
@@ -80,12 +81,16 @@ test.describe('EV1 · generación de artefactos @eval', () => {
       // índice). Corre con el modelo LITE (ADR-022). Best-effort: sin TOC (PDF plano)
       // no hay ratings y no es fallo.
       const tAtt = Date.now();
+      // Cuántas hay en cada momento y qué avisó la app: si faltan al final, el volcado dice si
+      // no llegaron nunca o si algo las borró (TEC9).
+      const attenuation = { trasIndice: 0, trasMapa: 0, alFinal: 0, avisos: [] as string[] };
+      page.on('console', (m) => { if (m.text().startsWith('Atenuación')) attenuation.avisos.push(m.text().slice(0, 300)); });
       if (!SMOKE) {
         await page.click('#sidebar-toggle');
-        await page.waitForFunction(async () => {
-          const DB = await import('/js/ai/db.js');
-          return (await DB.getAll('ratings')).length > 0;
-        }, undefined, { timeout: 120000 }).catch(() => console.warn(`[eval] ${battery.id}: sin atenuación (¿sin TOC?)`));
+        if (!await waitForRatings(page, 120000)) {
+          console.warn(`[eval] ${battery.id}: sin atenuación — ${attenuation.avisos.join(' · ') || '¿sin TOC?'}`);
+        }
+        attenuation.trasIndice = await countRatings(page);
         await page.click('#sidebar-toggle');   // cerrar: que no tape el panel
       }
       timings.attenuation = Date.now() - tAtt;
@@ -138,6 +143,7 @@ test.describe('EV1 · generación de artefactos @eval', () => {
         await page.click('#ai-mindmap .ai-ob-close');   // cerrar: el overlay taparía el chat
       }
       timings.mindmap = Date.now() - tMm;
+      attenuation.trasMapa = await countRatings(page);
 
       // Infografía (P29), mismo trato tolerante que resumen y mindmap.
       const tIg = Date.now();
@@ -211,6 +217,7 @@ test.describe('EV1 · generación de artefactos @eval', () => {
         const passages = Retrieval.allPassages().map((p: any) => ({ id: p.id, chapter: p.chapter, text: p.text }));
         return { decks, artifacts, ratings, passages };
       });
+      attenuation.alFinal = data.ratings.length;
       expect(data.decks.length, 'debe haber un mazo generado').toBeGreaterThan(0);
       if (!summaryError) expect(data.artifacts.some((a: any) => a.kind === 'summary'), 'debe haber un resumen').toBe(true);
       expect(data.passages.length, 'el índice de pasajes debe estar poblado').toBeGreaterThan(10);
@@ -231,6 +238,7 @@ test.describe('EV1 · generación de artefactos @eval', () => {
           // Smoke = evalVersion 1: solo tarjetas+resumen, los gates de F2 no aplican.
           uiLang: 'es', evalVersion: SMOKE ? 1 : 3, smoke: SMOKE || undefined,
           summaryError: summaryError || undefined, mindmapError: mindmapError || undefined,
+          attenuation: SMOKE ? undefined : attenuation,
           infographic: infographicDims || undefined, infographicError: infographicError || undefined,
         },
         chat,
