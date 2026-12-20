@@ -946,9 +946,18 @@ export const ALL_TOOLS = [
  * responder NO se anuncia (y no se ejecuta aunque se la llame a mano): una tool que siempre
  * responde «no hay datos» es peor que una tool que no existe — el modelo no la llama.
  */
+// Anotaciones MCP: `readOnlyHint: true` en las tools que no tocan nada — el cliente las pinta
+// como lectura y se ahorra la confirmación. Sale del verbo del nombre (list_/get_/search_/read_,
+// y `reading_stats`, `next_cards`) para no repetir un campo en cuarenta definiciones; una tool
+// de escritura no lleva la anotación (por defecto, una tool puede cambiar datos).
+const SOLO_LECTURA = /^(?:list|get|search|read)_|^(?:reading_stats|next_cards)$/;
+
 export function toolsFor(source) {
   return ALL_TOOLS.filter((t) => !t.capability || source[t.capability]).map(
-    ({ name, title, description, inputSchema }) => ({ name, title, description, inputSchema }),
+    ({ name, title, description, inputSchema }) => ({
+      name, title, description, inputSchema,
+      ...(SOLO_LECTURA.test(name) ? { annotations: { readOnlyHint: true } } : {}),
+    }),
   );
 }
 
