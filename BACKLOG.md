@@ -2048,6 +2048,44 @@ depende de la app arrancada y de las fixtures.
 
 ---
 
+### P62 — La documentación para agentes: `llms.txt`, gemelas `.md` y las tools del MCP · `S`–`M` · **pendiente (20-dic-2026)**
+
+**El caso.** Auditoría de la doc con consumidor-agente (20-dic-2026; método en la skill
+`agent-facing-docs`, datos en `~/workspace/docs/docu-para-agentes-2026-12-20.md`). Con la ayuda
+publicada (P57) y el MCP (P28) ya hechos, falta la capa que usa un agente: un índice, gemelas
+`.md` y la descripción de las tools.
+
+**Medido hoy (20-dic).** `/llms.txt` → 404. `/es/ayuda/guias/<x>.md` → 404 (y el HTML no lleva
+`<link rel="alternate" type="text/markdown">`). El servidor MCP no declara `readOnlyHint` en
+ninguna tool (`grep annotations mcp/` = 0) y las descripciones son funcionales: dicen qué hace,
+no «cuándo usarla» ni «cuándo no». La guía pública de MCP (`connect-an-agent`) da como URL
+`bookreader-sync.luisgonzalezb93.workers.dev/mcp` (host de workers, en pruebas de Plus).
+
+**Lo que sí está.** `AGENTS.md`, `mcp/README.md` (tools con ejemplos, OAuth, skills, prompts),
+la guía pública de MCP, `referencia/formats-and-limits`, y robots con `Content-Signal:
+search=yes, ai-train=no` que deja pasar a los asistentes (Claude-User, Claude-SearchBot,
+ChatGPT-User, OAI-SearchBot, PerplexityBot) mientras bloquea a los de entrenamiento.
+
+**Qué hacer.**
+- `llms.txt` en la raíz (patrón del de FnF): qué es BookReader y para quién, la ayuda ES/EN,
+  la guía de conectar un agente **con los datos de conexión**, `formats-and-limits` y la
+  política de bots en una línea. Por la v2.1, también `/es/ayuda/llms.txt` y `/help/llms.txt`.
+- Gemelas `.md`: hook de MkDocs que copie cada `page.md` junto al HTML en el `site_dir`
+  (layout en `docs-help/`), y `<link rel="alternate" type="text/markdown">` en `overrides/`.
+  La fuente sigue siendo el Markdown de `docs-help/`: una sola verdad.
+- MCP: `readOnlyHint: true` en las tools de lectura (hoy son todas de lectura), descripciones al
+  patrón «… Es la herramienta para “…”» y frase de «cuándo no usarla» en las que se pisan
+  (`next_cards` vs `get_deck`, `search_book` vs `search_library`).
+- URL pública del MCP con dominio propio (p. ej. `mcp.bookreader.raiatech.com`) cuando salga de
+  la prueba de Plus — y mientras siga en pruebas, que la página lo diga (ya lo dice).
+- Test de drift: recorrer los enlaces del `llms.txt` y comprobar 200; que la lista de tools del
+  README y la del servidor coincidan.
+
+**Fuera.** Un `llms-full.txt` con todo volcado: la v2.1 pide índice + gemelas `.md`, y las
+guidance de tools piden paginado.
+
+---
+
 ### P31 — Análisis con historia: escope y rangos · señal-driven · `S` · **✓ (2026-10-18, con P44 y P45)**
 
 *Entregados:* el tope de 5 libros con «Ver todos» y el filtro por libro (P44); Año y Todo, y el
