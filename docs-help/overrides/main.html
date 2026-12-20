@@ -20,6 +20,7 @@
   <meta property="og:title" content="{{ page.title }} · {{ config.site_name }}">
   <meta property="og:description" content="{{ page.meta.description if page.meta and page.meta.description else config.site_description }}">
   <meta property="og:url" content="{{ page.canonical_url }}">
+  <link rel="alternate" type="text/markdown" href="{{ page.canonical_url }}index.md">
   {% if config.extra.og_image %}
   <meta property="og:image" content="{{ config.extra.og_image }}">
   <meta name="twitter:card" content="summary_large_image">

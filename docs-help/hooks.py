@@ -12,6 +12,8 @@ anidados. Este hook hace dos cosas:
    URL) ya relleno.
 """
 
+import shutil
+from pathlib import Path
 from urllib.parse import quote
 
 MONTHS_ES = [
@@ -75,3 +77,27 @@ def on_page_content(html, page, config, files):
     # Material cambia content.html, esto sigue funcionando.
     footer = _footer(page, config)
     return html + footer if footer else html
+
+def on_post_build(config, **kwargs):
+    """Las gemelas `.md` (llms.txt v2.1): cada página, en la misma URL + `index.md`.
+
+    /es/ayuda/guias/read-a-book/ → /es/ayuda/guias/read-a-book/index.md
+    /es/ayuda/ → /es/ayuda/index.md
+
+    Salen del mismo Markdown que el HTML (una sola verdad) y las anuncia el
+    `<link rel="alternate" type="text/markdown">` de overrides/main.html.
+    """
+    base = Path(config.get('config_file_path') or '.').parent
+    docs = Path(config['docs_dir']); docs = docs if docs.is_absolute() else base / docs
+    site = Path(config['site_dir']); site = site if site.is_absolute() else base / site
+    n = 0
+    for src in sorted(docs.rglob('*.md')):
+        rel = src.relative_to(docs)
+        if rel.name.startswith('_'):
+            continue
+        dst = site / rel if rel.name == 'index.md' else site / rel.with_suffix('') / 'index.md'
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(src, dst)
+        n += 1
+    if not n:
+        raise RuntimeError('gemelas: no ha salido ninguna gemela .md')

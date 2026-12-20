@@ -2048,36 +2048,40 @@ depende de la app arrancada y de las fixtures.
 
 ---
 
-### P62 — La documentación para agentes: `llms.txt`, gemelas `.md` y las tools del MCP · `S`–`M` · **pendiente (20-dic-2026)**
+### P62 — La documentación para agentes: `llms.txt`, gemelas `.md` y las tools del MCP · `S`–`M` · **en marcha (20-dic-2026): gemelas y anotaciones hechas; el `llms.txt` lo lleva el agente de Orca**
 
 **El caso.** Auditoría de la doc con consumidor-agente (20-dic-2026; método en la skill
 `agent-facing-docs`, datos en `~/workspace/docs/docu-para-agentes-2026-12-20.md`). Con la ayuda
-publicada (P57) y el MCP (P28) ya hechos, falta la capa que usa un agente: un índice, gemelas
+publicada (P57) y el MCP (P28) ya hechos, faltaba la capa que usa un agente: un índice, gemelas
 `.md` y la descripción de las tools.
 
-**Medido hoy (20-dic).** `/llms.txt` → 404. `/es/ayuda/guias/<x>.md` → 404 (y el HTML no lleva
-`<link rel="alternate" type="text/markdown">`). El servidor MCP no declara `readOnlyHint` en
-ninguna tool (`grep annotations mcp/` = 0) y las descripciones son funcionales: dicen qué hace,
-no «cuándo usarla» ni «cuándo no». La guía pública de MCP (`connect-an-agent`) da como URL
+**Medido el 20-dic (antes).** `/llms.txt` → 404. `/es/ayuda/guias/<x>.md` → 404 (y el HTML no
+llevaba `<link rel="alternate" type="text/markdown">`). El servidor MCP no declaraba
+`readOnlyHint` en ninguna tool. La guía pública de MCP (`connect-an-agent`) da como URL
 `bookreader-sync.luisgonzalezb93.workers.dev/mcp` (host de workers, en pruebas de Plus).
 
-**Lo que sí está.** `AGENTS.md`, `mcp/README.md` (tools con ejemplos, OAuth, skills, prompts),
-la guía pública de MCP, `referencia/formats-and-limits`, y robots con `Content-Signal:
+**Lo que sí estaba.** `AGENTS.md`, `mcp/README.md` (tools con ejemplos, OAuth, skills, prompts),
+la guía pública de MCP, `referencia/formats-and-limits`, robots con `Content-Signal:
 search=yes, ai-train=no` que deja pasar a los asistentes (Claude-User, Claude-SearchBot,
-ChatGPT-User, OAI-SearchBot, PerplexityBot) mientras bloquea a los de entrenamiento.
+ChatGPT-User, OAI-SearchBot, PerplexityBot) mientras bloquea a los de entrenamiento, y
+descripciones de tools que ya decían cuándo usarlas y cuándo no (`list_decks` manda a `get_deck`
+y `next_cards`; `review_cards`, «sólo cuando el LECTOR ha repasado»).
 
-**Qué hacer.**
-- `llms.txt` en la raíz (patrón del de FnF): qué es BookReader y para quién, la ayuda ES/EN,
-  la guía de conectar un agente **con los datos de conexión**, `formats-and-limits` y la
-  política de bots en una línea. Por la v2.1, también `/es/ayuda/llms.txt` y `/help/llms.txt`.
-- Gemelas `.md`: hook de MkDocs que copie cada `page.md` junto al HTML en el `site_dir`
-  (layout en `docs-help/`), y `<link rel="alternate" type="text/markdown">` en `overrides/`.
-  La fuente sigue siendo el Markdown de `docs-help/`: una sola verdad.
-- MCP: `readOnlyHint: true` en las tools de lectura (hoy son todas de lectura), descripciones al
-  patrón «… Es la herramienta para “…”» y frase de «cuándo no usarla» en las que se pisan
-  (`next_cards` vs `get_deck`, `search_book` vs `search_library`).
+**Hecho el 20-dic.**
+- **Gemelas `.md`**: `on_post_build` en `docs-help/hooks.py` copia cada página a `<url>/index.md`
+  (`/es/ayuda/guias/read-a-book/index.md`) y `overrides/main.html` la anuncia con
+  `<link rel="alternate" type="text/markdown">`. `node scripts/build-help.mjs` regenera `help/`
+  y `es/ayuda/` — HTML y gemelas se commitean, como el resto de la ayuda.
+- **MCP**: `readOnlyHint: true` en las 19 tools de lectura (`toolsFor` en `mcp/src/tools.mjs`,
+  por el verbo del nombre: `list_|get_|search_|read_` y `reading_stats`, `next_cards`; las de
+  escritura van sin anotación) y test en `mcp/test/tools.test.mjs` (132 en verde). El cambio
+  vale para el MCP local y el del Worker: los dos llaman a `toolsFor`.
+
+**Falta.**
+- `llms.txt` en la raíz (patrón del de FnF) y, por la v2.1, `/es/ayuda/llms.txt` y
+  `/help/llms.txt` — **lo lleva el agente de Orca** (20-dic).
 - URL pública del MCP con dominio propio (p. ej. `mcp.bookreader.raiatech.com`) cuando salga de
-  la prueba de Plus — y mientras siga en pruebas, que la página lo diga (ya lo dice).
+  la prueba de Plus; mientras tanto la página ya dice que está en pruebas ([Luis]).
 - Test de drift: recorrer los enlaces del `llms.txt` y comprobar 200; que la lista de tools del
   README y la del servidor coincidan.
 

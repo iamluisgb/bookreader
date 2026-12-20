@@ -152,3 +152,19 @@ test('get_highlights y get_notes: aceptan el título del libro (book) además de
   assert.equal(payload(await callTool(source, 'get_highlights', { bookId: 'b3' })).bookId, 'b3');
   assert.ok(!calls.includes('titles'));
 });
+
+// Anotaciones MCP: las de lectura llevan readOnlyHint; las de escritura no.
+test('toolsFor: readOnlyHint en las de lectura, ninguna en las que cambian datos', () => {
+  const source = {
+    hasAgentData: true, canWrite: true, canOrganize: true, canReadText: true,
+    hasAttempts: true, hasReadingStats: true, canDelete: true, canEditProfile: true, canUpload: true,
+  };
+  const tools = toolsFor(source);
+  const porNombre = Object.fromEntries(tools.map((t) => [t.name, t]));
+  for (const n of ['list_books', 'get_deck', 'search_library', 'read_chapter', 'next_cards', 'reading_stats']) {
+    assert.equal(porNombre[n]?.annotations?.readOnlyHint, true, n);
+  }
+  for (const n of ['add_cards', 'move_books', 'delete_shelf', 'update_books', 'review_cards', 'create_book_upload']) {
+    assert.equal(porNombre[n]?.annotations, undefined, n);
+  }
+});
