@@ -165,6 +165,9 @@
     var p = Math.log(1 + (b.pop || 0));
     if (b.lang === LANG) p += 1.5;
     if (b.src === 'se') p += 0.5; // edición revisada: a igual demanda, primero
+    // El espejo de Gutenberg sirve a ~74 KB/s: el Quijote (1,1 MB) tardaba 14 s en abrirse y era el
+    // primero de la lista. A igual demanda, delante lo que abre en 2 s (medido el 2026-12-20).
+    if (b.src === 'pg') p -= 0.5;
     return p;
   }
 

@@ -6,6 +6,7 @@ import * as Shelves from './shelves.js';
 import * as Study from '../ai/study.js';
 import * as Blobs from '../sync/blobs.js';
 import * as SyncProvider from '../sync/provider.js';
+import * as Samples from '../samples.js';
 import { icon, markIcon } from '../ui/icons.js';
 import { brandMark, brandLockup, cargar } from '../ui/brand.js';
 import { editBookMeta, withoutSubtitle } from './book-meta.js';
@@ -210,6 +211,11 @@ export function init(opts = {}) {
   // fichas (o desaparezcan las que se borraron allí).
   window.addEventListener('bookreader:library-changed', () => { if (isOpen()) render(); });
   window.addEventListener('bookreader:blob-progress', onBlobProgress);
+  // Con sync, «vacía» no se sabe hasta que acaba el primer ciclo (ver emptyState).
+  window.addEventListener('bookreader:sync-status', (e) => {
+    if (e.detail !== 'syncing') firstSync = e.detail;
+    if (!allBooks.length && emptyState() !== paintedEmpty && isOpen()) render();
+  });
 }
 
 // Progreso de una transferencia. Se actualiza SOLO la tarjeta afectada: un
@@ -380,7 +386,7 @@ export async function render() {
         ${await firstStepsHtml(books)}
         ${focus ? '' : `<div class="lib-top">${continueHtml(books)}<div class="lib-today-slot"></div><span class="lib-streak-slot"></span></div>`}
         ${filterChipsHtml()}
-        <div class="lib-toolbar">
+        <div class="lib-toolbar"${books.length || filtering() ? '' : ' hidden'}>
           <div class="lib-search-box">
             ${icon('search', { size: 'md' })}
             <input type="search" class="lib-search" placeholder="${t('Buscar libro…')}" value="${escapeHtml(query)}"
@@ -1242,13 +1248,15 @@ function cardHtml(b) {
 //   1. hay algún libro importado (Store)
 //   2. hay alguna conversación con objetivo de lectura (IDB del agente)
 // Cuando los dos están, la tarjeta ni se renderiza: ya no hay nada que enseñar.
+// Sin ningún libro tampoco: ahí manda la biblioteca vacía (emptyHtml), y la tarjeta repetía
+// «sube un libro» encima y ofrecía «Abrir un libro» sin tener ninguno (P40).
 //
 // «Configura tu clave de IA» era el paso del medio y ya no lo es: sin clave, el agente
 // arranca con la demo, que se pide sola al usarlo (llm.js · ensureKey). Un paso que
 // mandaba a Ajustes a pegar una API key era el peor primer contacto posible. Sin clave,
 // la tarjeta solo lo dice, para que nadie lo busque.
 async function firstStepsHtml(books) {
-  const hasBooks = books.length > 0;
+  if (!books.length) return '';
   let hasKey = false;
   try { hasKey = (Storage.get('ai_key', '') || '').trim().length > 0; } catch (e) { /* sin storage: como sin clave */ }
   let hasGoal = false;
@@ -1256,7 +1264,7 @@ async function firstStepsHtml(books) {
     const convos = await AiDB.getAll('convos');
     hasGoal = (convos || []).some((c) => c && c.goal);
   } catch (e) { /* IDB no disponible: se muestra pendiente */ }
-  if (hasBooks && hasGoal) return '';
+  if (hasGoal) return '';
 
   const step = (done, label, act, cta) => `
     <li class="lib-step${done ? ' done' : ''}">
@@ -1267,18 +1275,50 @@ async function firstStepsHtml(books) {
     <div class="lib-steps">
       <div class="lib-steps-head">${t('Primeros pasos')}</div>
       <ol>
-        ${step(hasBooks, t('Importa un libro'), 'add', t('Subir archivos'))}
+        ${step(true, t('Importa un libro'))}
         ${step(hasGoal, t('Dale un objetivo a tu primer libro'), 'openbook', t('Abrir un libro'))}
       </ol>
       ${hasKey ? '' : `<p class="lib-steps-note">${t('No hace falta configurar nada: el agente arranca con una demo gratuita. Tu propia API key, cuando quieras, en Ajustes.')}</p>`}
     </div>`;
 }
 
+// ---- Biblioteca vacía (P40) -------------------------------------------------
+// Qué se sabe de una biblioteca sin libros:
+//   'start'   vacía de verdad → ofrece libros del catálogo listos para leer
+//   'syncing' hay sync y aún no ha acabado el primer ciclo: puede que estén al llegar
+//   'plain'   el sync falla (no se sabe qué hay al otro lado) → solo subir un libro
+let firstSync = 'off';        // último resultado del sync; 'off' = aún ninguno
+let paintedEmpty = '';        // lo que hay pintado, para repintar solo si cambia
+function emptyState() {
+  if (!SyncProvider.isConnected()) return 'start';
+  return firstSync === 'ok' ? 'start' : firstSync === 'off' ? 'syncing' : 'plain';
+}
+const filtering = () => selection.size > 0 || filterProgress !== 'all' || query.trim() !== '';
+
 function emptyHtml(noBooksAtAll) {
-  return `<div class="lib-empty">
-    <div class="lib-empty-icon">${icon('library', { size: 'hero' })}</div>
-    <p>${noBooksAtAll ? t('Tu biblioteca está vacía.') : t('No hay libros aquí.')}</p>
-    ${noBooksAtAll ? `<button class="btn btn--primary lib-upload" data-act="add">${icon('upload', { size: 'lg' })}<span>${t('Subir tu primer libro')}</span></button>` : ''}
+  const mark = `<div class="lib-empty-icon">${icon('library', { size: 'hero' })}</div>`;
+  if (!noBooksAtAll) return `<div class="lib-empty">${mark}<p>${t('No hay libros aquí.')}</p></div>`;
+  const upload = `<button class="btn btn--primary lib-upload" data-act="add">${icon('upload', { size: 'lg' })}<span>${t('Subir tu primer libro')}</span></button>`;
+  const state = paintedEmpty = emptyState();
+  if (filtering() || state !== 'start') {
+    return `<div class="lib-empty">${mark}
+      <p role="status">${state === 'syncing' ? t('Buscando tus libros en el sync…') : t('Tu biblioteca está vacía.')}</p>${upload}</div>`;
+  }
+  return `<div class="lib-empty lib-start">
+    ${mark}
+    <p>${t('Tu biblioteca está vacía.')}</p>
+    ${upload}
+    <section class="lib-start-picks" aria-labelledby="lib-start-h">
+      <h2 id="lib-start-h">${t('O empieza con uno gratis')}</h2>
+      <ul>${Samples.primeros().map((b) => `
+        <li><a class="lib-start-book" data-sample="${escapeHtml(b.id)}" href="${escapeHtml(Samples.sampleHref(b))}">
+          <span class="lib-start-title">${escapeHtml(b.title)}</span>
+          <span class="lib-start-meta">${escapeHtml(b.author)} · ${t(b.tema)}</span>
+          ${icon('chevron-right', { size: 'md' })}
+        </a></li>`).join('')}
+      </ul>
+      <a class="lib-start-all" href="${Samples.catalogUrl()}">${t('Ver los 48.000 libros gratis del catálogo')}</a>
+    </section>
   </div>`;
 }
 
@@ -1400,6 +1440,16 @@ async function onClick(e) {
   const heroBtn = e.target.closest('[data-act^="shelf-"]');
   if (heroBtn) { await onShelfHero(heroBtn); return; }
   if (e.target.closest('.lib-upload, [data-act="add"]')) { onAddBook(); return; }
+  // Libro del catálogo: es un enlace de verdad (`?sample=`), pero sin recargar la app. Con
+  // Ctrl/⌘ o el botón central, que lo abra el navegador.
+  const sample = e.target.closest('[data-sample]');
+  if (sample) {
+    if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+    e.preventDefault();
+    const b = Samples.primeros().find((x) => x.id === sample.dataset.sample);
+    Samples.open(b.id, b.title);
+    return;
+  }
 
   // Desplegables (orden / progreso)
   const ddBtn = e.target.closest('.lib-dd-btn');
