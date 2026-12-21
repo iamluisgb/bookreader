@@ -10,6 +10,8 @@
 // exponen como globales. pdf.js no: desde la 4 solo se publica como módulo ES y se carga
 // con `import()`. La CSP `script-src 'self'` permite las dos cosas (mismo origen).
 
+import { guardarLibrerias } from './vendor-cache.js';
+
 const cargando = new Map();
 
 // Inyecta un <script> de mismo origen una sola vez. La promesa se cachea por src, así
@@ -40,6 +42,7 @@ export async function loadEpubJs() {
   if (window.ePub) return window.ePub;
   await loadJsZip();
   await loadScript('vendor/epub-0.3.93.min.js');
+  void guardarLibrerias('epub');
   return window.ePub;
 }
 
@@ -60,6 +63,7 @@ export async function loadPdfJs() {
       lib.GlobalWorkerOptions.workerSrc = new URL(`${PDFJS_DIR}pdf.worker.min.mjs`, document.baseURI).href;
     }
     window.pdfjsLib = lib;
+    void guardarLibrerias('pdf');
     return lib;
   }).catch((e) => { pdfjsCargando = null; throw e; });
   return pdfjsCargando;

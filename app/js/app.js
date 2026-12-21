@@ -39,6 +39,7 @@ import * as WakeLock from './ui/wake-lock.js';
 import { t, translateDom, getLang } from './i18n.js';
 import * as Hints from './ui/hints.js';
 import { prefetchVendor } from './vendor-loader.js';
+import { guardarLibrerias } from './vendor-cache.js';
 import { loadAgentCss } from './css-loader.js';
 import { restoreSheetSnap, sheetReservedPx } from './ai/sheet-height.js';
 import { repairGatewayConfig } from './ai/gateway-repair.js';
@@ -270,6 +271,11 @@ function registerServiceWorker() {
     timeout: 0,
   }));
   if (!('serviceWorker' in navigator)) return;
+  // Instalarla como app ya dice que se va a usar sin red: se guardan los dos lectores aunque no
+  // haya ningún libro, para poder importar el primero sin cobertura.
+  const lectores = () => void guardarLibrerias('epub', 'pdf');
+  window.addEventListener('appinstalled', lectores);
+  if (matchMedia('(display-mode: standalone)').matches) lectores();
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('sw.js').then((reg) => {
       // El navegador busca un sw.js nuevo al navegar, como mucho una vez al día y en silencio:

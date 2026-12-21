@@ -1569,6 +1569,7 @@ const EN = {
     'The whole-book summary will be generated now so you can read it offline. It takes a couple of minutes and uses calls to your model.',
   'Preparando el libro para sin conexión…': 'Preparing the book for offline…',
   'Listo para volar: el libro y su resumen están en este dispositivo.': 'Ready to fly: the book and its summary are on this device.',
+  'no se han podido guardar los ficheros del lector. Inténtalo otra vez con conexión': 'the reader files could not be saved. Try again while online',
   'No se pudo preparar del todo: {msg}': 'Could not fully prepare it: {msg}',
   'Sin conexión: esto hay que prepararlo antes de perderla.': 'Offline: this has to be prepared before you lose the connection.',
   'Abre un libro para prepararlo.': 'Open a book to prepare it.',
