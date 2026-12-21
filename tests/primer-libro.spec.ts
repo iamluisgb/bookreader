@@ -9,15 +9,17 @@ const EPUB = path.join(__dirname, 'test.epub');
 const WORKER = 'https://bookreader-libros.luisgonzalezb93.workers.dev';
 const CORS = { 'Access-Control-Allow-Origin': '*' };
 
+// Rutas del CONTEXTO, no de la página: el service worker toma el control a mitad del test, y lo
+// que pide él (el reintento, p. ej.) no pasa por `page.route` y acababa en el servidor de pruebas.
 async function catalogo(page) {
-  await page.route('**/assets/muestra/*.json', (r) =>
+  await page.context().route('**/assets/muestra/*.json', (r) =>
     r.fulfill({ path: path.join(MUESTRA, new URL(r.request().url()).pathname.split('/').pop()!), contentType: 'application/json' }));
 }
 // Una descarga que espera a que el test la suelte.
 async function enPausa(page, url: string) {
   let soltar = () => {};
   const puerta = new Promise<void>((ok) => { soltar = ok; });
-  await page.route(url, async (r) => { await puerta; await r.fulfill({ path: EPUB, headers: CORS }).catch(() => {}); });
+  await page.context().route(url, async (r) => { await puerta; await r.fulfill({ path: EPUB, headers: CORS }).catch(() => {}); });
   return () => soltar();
 }
 
@@ -146,7 +148,7 @@ test('el título del enlace sale tal cual, como texto', async ({ page }) => {
 test('cancelar devuelve a la biblioteca y deja abrir otro', async ({ page }) => {
   await catalogo(page);
   await enPausa(page, `${WORKER}/libro/progit-es`);
-  await page.route('**/assets/muestra/niebla.epub', (r) => r.fulfill({ path: EPUB }));
+  await page.context().route('**/assets/muestra/niebla.epub', (r) => r.fulfill({ path: EPUB }));
   await page.goto('/index.html');
   await page.getByRole('link', { name: /Pro Git/ }).click();
   await page.keyboard.press('Escape');
@@ -160,7 +162,7 @@ test('cancelar devuelve a la biblioteca y deja abrir otro', async ({ page }) => 
 test('si la descarga falla, se dice y se puede reintentar', async ({ page }) => {
   await catalogo(page);
   let falla = true;
-  await page.route('**/assets/muestra/niebla.epub', (r) => (falla ? r.abort() : r.fulfill({ path: EPUB })));
+  await page.context().route('**/assets/muestra/niebla.epub', (r) => (falla ? r.abort() : r.fulfill({ path: EPUB })));
   await page.goto('/index.html');
   await page.getByRole('link', { name: /Niebla/ }).click();
   const aviso = page.locator('.dlg-overlay');
@@ -175,7 +177,7 @@ test('si la descarga falla, se dice y se puede reintentar', async ({ page }) => 
 // quedaba en blanco para siempre.
 test('una página web donde tocaba un libro no llega al lector', async ({ page }) => {
   await catalogo(page);
-  await page.route('https://standardebooks.org/**', (r) => r.fulfill({ status: 200, contentType: 'text/html', headers: CORS, body: '<!doctype html><p>Your Download Has Started!' }));
+  await page.context().route('https://standardebooks.org/**', (r) => r.fulfill({ status: 200, contentType: 'text/html', headers: CORS, body: '<!doctype html><p>Your Download Has Started!' }));
   await page.goto('/index.html?sample=' + encodeURIComponent('se:bram-stoker/dracula'));
   const aviso = page.locator('.dlg-overlay');
   await expect(aviso).toContainText('no ha entregado el fichero');

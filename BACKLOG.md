@@ -4625,6 +4625,10 @@ lint y `npm test` en cada PR y en cada push a `main`. Queda:
 - Los tests de los Workers y del MCP (`test:gateway`, `test:share`, `test:sync`, `test:mcp`…) siguen
   siendo solo locales.
 - 6 avisos de ESLint (`no-unused-vars`) que no rompen el lint.
+- `tests/study-interaction.spec.ts:182` (swipe táctil sobre el dorso) es inestable desde antes del CI:
+  en local, 1 de 5 en `a367329` y 2 de 5 con los PR 4 y 9; en el CI del PR 9 falló en 1 de 4 tandas
+  (21-dic-2026). Sin causa todavía: el `touchStart` va justo tras pulsar «Mostrar respuesta». Ni
+  desactivarlo ni reintentarlo.
 
 ### TEC22 — En móvil, un salto con las barras apareciendo cae una página antes · `S` · **bug**
 
