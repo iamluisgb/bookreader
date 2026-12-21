@@ -106,7 +106,7 @@ test('libro terminado: aparecen las preguntas del final', async ({ page }) => {
 test('HQ&A: tu respuesta pasa al mazo y editarla actualiza la misma tarjeta', async ({ page }) => {
   const { bookId } = await openNotebook(page, {
     tpl: 'hqa', goal: 'Memorizar',
-    notes: [{ f: 'hqa', c: '> Comala es un pueblo de muertos.\n\n**P:** ¿Qué es Comala?\n**R:** _(escribe tu respuesta)_', ch: 'CAPÍTULO 1' }],
+    notes: [{ f: 'hqa', c: '> Salamanca es un mundo de niebla.\n\n**P:** ¿Qué es Salamanca?\n**R:** _(escribe tu respuesta)_', ch: 'CAPÍTULO 1' }],
   });
   const group = nb(page).locator('.ai-nb-chapter[data-chapter="CAPÍTULO 1"]');
   // Único capítulo con notas (la «Cubierta» no cuenta): sale abierto.
@@ -115,8 +115,8 @@ test('HQ&A: tu respuesta pasa al mazo y editarla actualiza la misma tarjeta', as
   await expect(group.locator('.ai-nb-note-text')).not.toContainText('escribe tu respuesta');
   await group.locator('.ai-nb-answer-ph').click();
   // Solo se edita la respuesta: la pregunta queda a la vista.
-  await expect(nb(page).locator('.ai-nb-editor-q')).toContainText('¿Qué es Comala?');
-  await nb(page).locator('.ai-nb-input').fill('Un pueblo de ánimas');
+  await expect(nb(page).locator('.ai-nb-editor-q')).toContainText('¿Qué es Salamanca?');
+  await nb(page).locator('.ai-nb-input').fill('Un pueblo de sombras');
   await nb(page).locator('.ai-nb-save').click();
 
   const cards = async () => page.evaluate(async (bookId) => {
@@ -124,12 +124,12 @@ test('HQ&A: tu respuesta pasa al mazo y editarla actualiza la misma tarjeta', as
     const decks = await DB.getDecks(bookId);
     return decks.flatMap((d: any) => (d.cards || []).filter((c: any) => !c.deleted).map((c: any) => ({ front: c.front, back: c.back, chapter: c.chapter })));
   }, bookId);
-  await expect.poll(cards).toEqual([{ front: '¿Qué es Comala?', back: 'Un pueblo de ánimas', chapter: 'CAPÍTULO 1' }]);
+  await expect.poll(cards).toEqual([{ front: '¿Qué es Salamanca?', back: 'Un pueblo de sombras', chapter: 'CAPÍTULO 1' }]);
 
   await group.locator('.ai-nb-note-text').click();
-  await nb(page).locator('.ai-nb-input').fill('Un pueblo donde hablan los muertos');
+  await nb(page).locator('.ai-nb-input').fill('Un pueblo donde hablan las sombras');
   await nb(page).locator('.ai-nb-save').click();
-  await expect.poll(cards).toEqual([{ front: '¿Qué es Comala?', back: 'Un pueblo donde hablan los muertos', chapter: 'CAPÍTULO 1' }]);
+  await expect.poll(cards).toEqual([{ front: '¿Qué es Salamanca?', back: 'Un pueblo donde hablan las sombras', chapter: 'CAPÍTULO 1' }]);
 });
 
 test('plantilla por capítulos: notas agrupadas y el capítulo actual abierto', async ({ page }) => {
@@ -276,8 +276,8 @@ test('cabecera de capítulo con lo pendiente y ubicación a un toque', async ({ 
   await openNotebook(page, {
     tpl: 'hqa', goal: 'Memorizar',
     notes: [
-      { f: 'hqa', c: '> Comala.\n\n**P:** ¿Qué es Comala?\n**R:** _(escribe tu respuesta)_', ch: 'CAPÍTULO 1' },
-      { f: 'hqa', c: '> Pedro.\n\n**P:** ¿Quién es Pedro?\n**R:** El padre', ch: 'CAPÍTULO 1', cfi: 'epubcfi(/6/8!/4/2/1:0)' },
+      { f: 'hqa', c: '> Salamanca.\n\n**P:** ¿Qué es Salamanca?\n**R:** _(escribe tu respuesta)_', ch: 'CAPÍTULO 1' },
+      { f: 'hqa', c: '> Víctor.\n\n**P:** ¿Quién es Víctor?\n**R:** El amigo', ch: 'CAPÍTULO 1', cfi: 'epubcfi(/6/8!/4/2/1:0)' },
     ],
   });
   const c1 = nb(page).locator('.ai-nb-chapter[data-chapter="CAPÍTULO 1"]');
@@ -286,11 +286,11 @@ test('cabecera de capítulo con lo pendiente y ubicación a un toque', async ({ 
   await expect(c1).toHaveAttribute('open', '');
   // La nota con pasaje enseña UNA ubicación, a un toque, también dentro de su grupo; la del
   // capítulo no se repite.
-  const withCfi = c1.locator('.ai-nb-note', { hasText: '¿Quién es Pedro?' });
+  const withCfi = c1.locator('.ai-nb-note', { hasText: '¿Quién es Víctor?' });
   await expect(withCfi.locator('.ai-nb-loc')).toBeVisible();
   await expect(withCfi.locator('.ai-nb-chap')).toHaveCount(0);
   // Sin ubicación, la fila meta no ocupa línea: el ⋯ va a la esquina.
-  const bare = c1.locator('.ai-nb-note', { hasText: '¿Qué es Comala?' });
+  const bare = c1.locator('.ai-nb-note', { hasText: '¿Qué es Salamanca?' });
   await expect(bare.locator('.ai-nb-note-meta')).toHaveClass(/is-bare/);
 });
 
@@ -299,9 +299,9 @@ test('una cita sin ancla espera apagada mientras el libro se prepara; después, 
   const out = await page.evaluate(async () => {
     const { renderWithCitations }: any = await import('/js/ai/render.js');
     return {
-      pending: renderWithCitations('Comala [[a3]]', new Map(), { pending: true }),
-      invented: renderWithCitations('Comala [[a3]]', new Map([['a1', { chapter: 'C1' }]])),
-      ok: renderWithCitations('Comala [[a1]]', new Map([['a1', { chapter: 'C1' }]]), { pending: true }),
+      pending: renderWithCitations('Salamanca [[a3]]', new Map(), { pending: true }),
+      invented: renderWithCitations('Salamanca [[a3]]', new Map([['a1', { chapter: 'C1' }]])),
+      ok: renderWithCitations('Salamanca [[a1]]', new Map([['a1', { chapter: 'C1' }]]), { pending: true }),
     };
   });
   expect(out.pending).toContain('ai-cite is-pending');
@@ -315,8 +315,8 @@ async function stubModel(page: Page) {
   await page.route('**/chat/completions', (route) => {
     const sys = JSON.parse(route.request().postData() || '{}').messages?.[0]?.content || '';
     const out = /Rellenas el campo/.test(sys) ? '- Idempotencia del consumidor [[a1]]\n- Outbox transaccional [[a2]]'
-      : /Eliges frases/.test(sys) ? '[[a1]] Vine a Comala porque me dijeron que acá vivía mi padre.\n[[a2]] Un tal Pedro Páramo.'
-      : 'P: ¿Por qué vino Juan Preciado a Comala?';
+      : /Eliges frases/.test(sys) ? '[[a1]] Fue a Salamanca para hablar con el autor de su historia.\n[[a2]] Un tal Augusto Pérez.'
+      : 'P: ¿Por qué fue Augusto Pérez a Salamanca?';
     const body = 'data: ' + JSON.stringify({ choices: [{ delta: { content: out }, finish_reason: null }] }) + '\n\ndata: [DONE]\n\n';
     return route.fulfill({ status: 200, headers: { 'Content-Type': 'text/event-stream' }, body });
   });
@@ -347,7 +347,7 @@ test('HQ&A vacía enseña el gesto y propone frases del capítulo; elegir una cr
   await expect(cands).toHaveCount(2);
   await cands.first().click();
   // La pregunta aparece como nota HQ&A sin responder, y la tarjeta de ayuda se va.
-  await expect(nb(page).locator('.ai-nb-note.is-unanswered')).toContainText('¿Por qué vino Juan Preciado a Comala?');
+  await expect(nb(page).locator('.ai-nb-note.is-unanswered')).toContainText('¿Por qué fue Augusto Pérez a Salamanca?');
   await expect(nb(page).locator('.ai-nb-howto')).toHaveCount(0);
 });
 
@@ -368,7 +368,7 @@ test('notebookDigest: lo tuyo, primero el capítulo en curso, sin lo de la IA y 
       t1: NB.notebookDigest(t1, notes, { chapter: 'C2' }),
       hqa: NB.notebookDigest(hqa, [
         { fieldKey: 'hqa', content: '> x\n\n**P:** ¿Sin responder?\n**R:** _(escribe tu respuesta)_' },
-        { fieldKey: 'hqa', content: '> y\n\n**P:** ¿Qué es Comala?\n**R:** Un pueblo de ánimas' },
+        { fieldKey: 'hqa', content: '> y\n\n**P:** ¿Qué es Salamanca?\n**R:** Un pueblo de sombras' },
       ]),
       tight: NB.notebookDigest(t1, notes, { maxChars: 40 }),
       empty: NB.notebookDigest(t1, [{ fieldKey: 'conceptos_frameworks', content: 'solo IA' }]),
@@ -378,7 +378,7 @@ test('notebookDigest: lo tuyo, primero el capítulo en curso, sin lo de la IA y 
   expect(lines[0]).toContain('Del capítulo 2');          // el capítulo en curso, primero
   expect(out.t1).toContain('Viejo, capítulo 1');
   expect(out.t1).not.toContain('Esto es de la IA');       // lo de la IA no entra
-  expect(out.hqa).toBe('- [Preguntas y respuestas] P: ¿Qué es Comala? → R: Un pueblo de ánimas');
+  expect(out.hqa).toBe('- [Preguntas y respuestas] P: ¿Qué es Salamanca? → R: Un pueblo de sombras');
   expect(out.tight.split('\n')).toHaveLength(1);           // el presupuesto manda
   expect(out.empty).toBe('');
 });

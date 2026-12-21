@@ -56,8 +56,8 @@ test.describe('BookReader - Agente IA', () => {
     // El modelo no siempre cita inline a la primera (no determinista); reintentamos
     // con peticiones cada vez más explícitas antes de afirmar que las citas funcionan.
     const prompts = [
-      '¿Qué le promete Juan Preciado a su madre antes de ir a Comala? Termina tu respuesta con el marcador del pasaje en formato [[aN]] (obligatorio).',
-      'Indícame el marcador exacto del pasaje donde se lo promete, en formato [[aN]].',
+      '¿A quién va a ver Augusto Pérez a Salamanca? Termina tu respuesta con el marcador del pasaje en formato [[aN]] (obligatorio).',
+      'Indícame el marcador exacto del pasaje donde va a verlo, en formato [[aN]].',
       'Responde SOLO con el marcador del pasaje, p. ej. [[a12]], sin más texto.',
     ];
     for (const p of prompts) {

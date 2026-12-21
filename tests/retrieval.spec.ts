@@ -128,13 +128,13 @@ test('isBackMatter/isBoilerplate: licencias y promo fuera; capítulos y apéndic
       license: R.isBackMatter('THE FULL PROJECT GUTENBERG™ LICENSE'),
       licencia: R.isBackMatter('Licencia'),
       transcriber: R.isBackMatter("Transcriber's Notes"),
-      elogios: R.isBackMatter('Elogios para Pedro Páramo'),
+      elogios: R.isBackMatter('Elogios para Niebla'),
       acerca: R.isBackMatter('Acerca del autor'),
-      alsoBy: R.isBackMatter('Also by Juan Rulfo'),
+      alsoBy: R.isBackMatter('Also by Miguel de Unamuno'),
       // Contenido REAL que no debe vetarse (conservador a propósito):
       appendix: R.isBackMatter('APPENDIX III THE EXPERIMENTAL CONFIRMATION'),
       chapter: R.isBackMatter('XI. THE LORENTZ TRANSFORMATION'),
-      novela: R.isBackMatter('Pedro Páramo'),
+      novela: R.isBackMatter('Niebla'),
       // isBoilerplate = unión con el front matter existente:
       boilerCover: R.isBoilerplate('Cover'),
       boilerLicense: R.isBoilerplate('License'),

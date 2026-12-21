@@ -28,7 +28,7 @@ test('respuesta vacía por el tope: se repite sin razonar y la burbuja no queda 
       const body = JSON.parse(opts.body);
       const sys = (body.messages || []).find((m: any) => m.role === 'system')?.content || '';
       if (!body.stream) return new Response(JSON.stringify({ choices: [{ message: { content: 'LISTO' } }] }), { status: 200 });
-      if (/BÚSQUEDA por palabras clave/i.test(sys)) return sse([{ choices: [{ delta: { content: '{"terms":["Comala"],"hypothetical":"x"}' } }] }]);
+      if (/BÚSQUEDA por palabras clave/i.test(sys)) return sse([{ choices: [{ delta: { content: '{"terms":["Salamanca"],"hypothetical":"x"}' } }] }]);
       const isAnswer = (body.messages || []).some((m: any) => /^EXTRACTO DEL LIBRO/.test(m.content || ''));
       if (!isAnswer) return sse([{ choices: [{ delta: { content: 'ok' } }] }]);
       log.push({ max_tokens: body.max_tokens, thinking: body.thinking || null });

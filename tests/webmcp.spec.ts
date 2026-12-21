@@ -21,7 +21,7 @@ async function seed(page: Page) {
     const DB: any = await import('/js/ai/db.js');
     const A = 'a'.repeat(64), B = 'b'.repeat(64);
     await Store.putBook({ id: A, title: 'Designing Data-Intensive Applications', author: 'Martin Kleppmann', format: 'epub', progress: 37, status: 'reading', addedAt: Date.now(), shelfIds: [] });
-    await Store.putBook({ id: B, title: 'Pedro Páramo', author: 'Juan Rulfo', format: 'epub', progress: 0, status: 'unread', addedAt: Date.now(), shelfIds: [] });
+    await Store.putBook({ id: B, title: 'Pepita Jiménez', author: 'Juan Valera', format: 'epub', progress: 0, status: 'unread', addedAt: Date.now(), shelfIds: [] });
     Storage.set('highlights_' + A, [
       { uid: 'h1', id: 'h1', cfi: 'epubcfi(/6/4)', text: 'Replication means keeping a copy of the same data on multiple machines', note: 'clave para entender líderes', chapter: '5. Replication', color: '#ffeb3b', timestamp: 1 },
       { uid: 'h2', id: 'h2', cfi: 'epubcfi(/6/6)', text: 'borrado', deleted: true },
@@ -56,7 +56,7 @@ test('activado: las cinco herramientas responden con los datos del dispositivo',
   expect(await page.evaluate(() => (window as any).__tools.get_highlights.annotations)).toEqual({ readOnlyHint: true });
 
   const list = await call(page, 'list_books');
-  expect(list.map((b: any) => [b.title, b.highlights])).toEqual(expect.arrayContaining([['Designing Data-Intensive Applications', 1], ['Pedro Páramo', 0]]));
+  expect(list.map((b: any) => [b.title, b.highlights])).toEqual(expect.arrayContaining([['Designing Data-Intensive Applications', 1], ['Pepita Jiménez', 0]]));
 
   // Por parte del título, sin tildes ni mayúsculas.
   const hl = await call(page, 'get_highlights', { book: 'designing data' });
@@ -72,7 +72,7 @@ test('activado: las cinco herramientas responden con los datos del dispositivo',
 
   const s = await call(page, 'search_book', { book: 'Designing', query: 'leader replication' });
   expect(s.passages[0]).toEqual({ chapter: '5. Replication', text: 'Leader-based replication is the most common approach.' });
-  const sinPreparar = await call(page, 'search_book', { book: 'Páramo', query: 'Comala' });
+  const sinPreparar = await call(page, 'search_book', { book: 'Jiménez', query: 'Pepita' });
   expect(sinPreparar.error).toBe('not_prepared');
 
   const md = await call(page, 'export_markdown', { book: 'Designing' });

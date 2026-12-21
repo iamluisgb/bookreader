@@ -471,7 +471,7 @@ Drive, un test de paridad entre las dos fuentes y las comprobaciones de que los 
 ## Por título
 
 `get_highlights` y `get_notes` aceptan `book` (título o parte, sin tildes ni mayúsculas) en vez de
-`bookId`: `node mcp/cli.mjs --backup backup.json get_highlights '{"book":"pedro paramo"}'`. Si casa
+`bookId`: `node mcp/cli.mjs --backup backup.json get_highlights '{"book":"pepita jimenez"}'`. Si casa
 con varios libros, el error trae los candidatos con su id.
 
 ## Skills y prompts (solo el MCP remoto)

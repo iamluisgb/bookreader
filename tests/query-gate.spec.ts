@@ -75,7 +75,7 @@ test('sin libro indexado el gate cae al criterio de siempre (no rompe)', async (
 
 // ---- IA7 F3 · Caché por pregunta y gate agéntico sobre el union ------------
 
-const EPUB = path.join(__dirname, 'test.epub');   // Pedro Páramo (ES): cross-lingüe = pregunta EN
+const EPUB = path.join(__dirname, 'test.epub');   // Niebla (ES): cross-lingüe = pregunta EN
 
 // Endpoint fingido OpenAI-compatible: la expansión va por streaming (SSE), el agéntico es
 // no-streaming con `tools`, la respuesta final es streaming. `log` registra qué fases pidió
@@ -120,13 +120,13 @@ async function preguntarEnLibro(page: any, q: string) {
   await expect(page.locator('.ai-msg-assistant .ai-bubble-text').last()).toContainText('Respuesta mock', { timeout: 30000 });
 }
 
-const EN_Q = 'Why did Juan Preciado go to the town and what did he find there?';
+const EN_Q = 'Why did Augusto Pérez go to the city and what did he find there?';
 
 test('con expansión buena el turno cross-lingüe NO dispara la ronda agéntica', async ({ page }) => {
   const log: string[] = [];
   // Términos que SÍ están en el libro (ES): el union recupera de sobra y el gate —que mide
   // el crudo ∪ expansión, no el crudo— deja el turno ir directo a streaming.
-  await mockLLM(page, JSON.stringify({ terms: ['Pedro Páramo', 'Comala', 'los muertos', 'madre'], hypothetical: 'El pueblo está habitado por los muertos.' }), log);
+  await mockLLM(page, JSON.stringify({ terms: ['Augusto Pérez', 'Salamanca', 'el autor', 'muerte'], hypothetical: 'El personaje viaja para hablar con su autor.' }), log);
   await preguntarEnLibro(page, EN_Q);
   expect(log).toEqual(['expansion', 'answer']);
 });
@@ -136,7 +136,7 @@ test('con expansión rota el fallback conserva la ronda agéntica', async ({ pag
   // Respuesta sin JSON → parseExpansion null → pregunta cruda → el gate abre la ronda
   // agéntica, como antes de IA7. Es la red de seguridad intacta. La pregunta va en un
   // idioma sin NINGÚN solapamiento léxico (CJK) para forzar crudo ≈ 0 aciertos — una EN
-  // con nombres propios ("Juan Preciado") matchea el libro igual cruzando idiomas.
+  // con nombres propios ("Augusto Pérez") matchea el libro igual cruzando idiomas.
   await mockLLM(page, 'Lo siento, no puedo ayudarte con eso.', log);
   await preguntarEnLibro(page, '他为什么去了那个村子？他在那里发现了什么？');
   expect(log[0]).toBe('expansion');
@@ -157,18 +157,18 @@ test('la caché: misma pregunta, una sola llamada; el null no se cachea', async 
       await route.fulfill({ status: 400, body: 'kaput' });
       return;
     }
-    const json = JSON.stringify({ terms: ['Comala', 'los muertos'], hypothetical: 'El pueblo de los muertos.' });
+    const json = JSON.stringify({ terms: ['Salamanca', 'los personajes'], hypothetical: 'El pueblo de los personajes.' });
     const payload = `data: ${JSON.stringify({ choices: [{ delta: { content: json } }] })}\n\ndata: [DONE]\n\n`;
     await route.fulfill({ status: 200, contentType: 'text/event-stream', body: payload });
   });
   const r = await page.evaluate(async () => {
     const Q: any = await import('/js/ai/query-expand.js');
-    const a1 = await Q.expandQuery('¿Por qué los muertos de Comala no descansan?', { signal: null });
-    const a2 = await Q.expandQuery('  ¿por qué los muertos de COMALA no descansan?  ', { signal: null });  // misma, normalizada
+    const a1 = await Q.expandQuery('¿Por qué los personajes de Salamanca no descansan?', { signal: null });
+    const a2 = await Q.expandQuery('  ¿por qué los personajes de SALAMANCA no descansan?  ', { signal: null });  // misma, normalizada
     const b  = await Q.expandQuery('¿Quién busca a su hijo en el pueblo?', { signal: null });              // distinta → llamada
-    const a3 = await Q.expandQuery('¿Por qué los muertos de Comala no descansan?', { signal: null });      // sigue en caché
-    const c  = await Q.expandQuery('¿Qué pasa con el padre Rentería?', { signal: null });                  // 400 → null
-    const c2 = await Q.expandQuery('¿Qué pasa con el padre Rentería?', { signal: null });                  // el null NO se cachea → reintenta
+    const a3 = await Q.expandQuery('¿Por qué los personajes de Salamanca no descansan?', { signal: null });      // sigue en caché
+    const c  = await Q.expandQuery('¿Qué pasa con el perro Orfeo?', { signal: null });                  // 400 → null
+    const c2 = await Q.expandQuery('¿Qué pasa con el perro Orfeo?', { signal: null });                  // el null NO se cachea → reintenta
     return { a1, a2, b, a3, c, c2 };
   });
   expect(calls).toBe(4);   // a1, b, c(400), c2 — a2 y a3 salieron de caché

@@ -51,7 +51,7 @@ test.describe('BookReader - EPUB Loading', () => {
     ]);
     await fileChooser.setFiles(EPUB_PATH);
 
-    await expect(page.locator('#reader-title')).toHaveText('Pedro Páramo', { timeout: 10000 });
+    await expect(page.locator('#reader-title')).toHaveText('Niebla', { timeout: 10000 });
     await expect(page.locator('#reader-footer')).toBeVisible();
     await expect(page.locator('#epub-container')).toBeVisible();
     await expect(page.locator('#library')).not.toBeVisible();
