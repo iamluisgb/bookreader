@@ -8,7 +8,7 @@ const EPUB_PATH = path.join(__dirname, 'test.epub');
 
 async function openWithHqa(page: Page) {
   await page.route('**/chat/completions', (route) => {
-    const body = 'data: ' + JSON.stringify({ choices: [{ delta: { content: 'Repaso — ¿Qué promete Juan Preciado a su madre? [[a1]]' }, finish_reason: null }] }) + '\n\ndata: [DONE]\n\n';
+    const body = 'data: ' + JSON.stringify({ choices: [{ delta: { content: 'Repaso — ¿Qué promete Augusto Pérez a Eugenia? [[a1]]' }, finish_reason: null }] }) + '\n\ndata: [DONE]\n\n';
     return route.fulfill({ status: 200, headers: { 'Content-Type': 'text/event-stream' }, body });
   });
   await page.goto('/index.html');
@@ -24,7 +24,7 @@ async function openWithHqa(page: Page) {
     const Store: any = await import('/js/library/store.js');
     let books: any[] = [];
     for (let i = 0; i < 100 && !books.length; i++) { books = await Store.getAllBooks(); if (!books.length) await new Promise(r => setTimeout(r, 100)); }
-    await DB.createConvo(books[0].id, 'hqa', 'Entender Comala');
+    await DB.createConvo(books[0].id, 'hqa', 'Entender Salamanca');
   });
   await page.reload();
   const cover = page.locator('.lib-cover').first();
@@ -47,11 +47,11 @@ test('con el agente cerrado, el repaso llega con su pregunta y «Responder» abr
   }, [labels[1], labels[2]]);
   const pop = page.locator('.recap-pop');
   await expect(pop).toBeVisible({ timeout: 20000 });
-  await expect(pop.locator('.recap-pop-q')).toHaveText('¿Qué promete Juan Preciado a su madre?');
+  await expect(pop.locator('.recap-pop-q')).toHaveText('¿Qué promete Augusto Pérez a Eugenia?');
   await expect(pop).toContainText('Repaso del capítulo');
   await pop.locator('.recap-pop-go').click();
   await expect(page.locator('body')).toHaveClass(/ai-open/);
-  await expect(page.locator('#ai-messages')).toContainText('¿Qué promete Juan Preciado');
+  await expect(page.locator('#ai-messages')).toContainText('¿Qué promete Augusto Pérez');
   await expect(page.locator('#ai-input')).toBeFocused();
   await expect(page.locator('.recap-pop')).toHaveCount(0);
 });

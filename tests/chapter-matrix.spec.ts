@@ -34,7 +34,7 @@ async function openWithAgent(page: Page) {
     const Store: any = await import('/js/library/store.js');
     let books: any[] = [];
     for (let i = 0; i < 100 && !books.length; i++) { books = await Store.getAllBooks(); if (!books.length) await new Promise(r => setTimeout(r, 100)); }
-    await DB.createConvo(books[0].id, 'hqa', 'Entender Comala');
+    await DB.createConvo(books[0].id, 'hqa', 'Entender Salamanca');
   });
   await page.reload();
   const cover = page.locator('.lib-cover').first();
@@ -64,7 +64,7 @@ async function pickChapter(page: Page) {
 const specFor = (text: string) => {
   const q = (at: number) => text.slice(at, at + 60).trim();
   return {
-    title: 'Comala', prompt: 'Rellena',
+    title: 'Salamanca', prompt: 'Rellena',
     rows: [{ id: 'r1', label: 'Juan' }, { id: 'r2', label: 'Dolores' }],
     columns: [{ id: 'c1', label: 'Viaja', options: ['Sí', 'No'] }, { id: 'c2', label: 'Quién', options: ['Madre', 'Padre'] }],
     cells: [

@@ -180,12 +180,12 @@ test('el selector de idioma no rompe la fila de acciones', async ({ page }) => {
     page.getByRole('button', { name: 'Subir tu primer libro' }).click(),
   ]);
   await chooser.setFiles(path.join(__dirname, 'test.epub'));
-  await expect(page.locator('#reader-title')).toHaveText('Pedro Páramo', { timeout: 15000 });
+  await expect(page.locator('#reader-title')).toHaveText('Niebla', { timeout: 15000 });
   await page.evaluate(async () => {
     const F: any = await import('/js/ai/feynman.js');
-    F.open({ bookId: 'x', bookTitle: 'Pedro Páramo', tocLabels: [], ensureIndex: () => {}, anchors: new Map() });
-    F.__renderSessionForTest(F.newSession('la muerte en Comala', {
-      expectations: [{ id: 'e1', text: 'Comala está poblada de muertos', src: 'a1' }],
+    F.open({ bookId: 'x', bookTitle: 'Niebla', tocLabels: [], ensureIndex: () => {}, anchors: new Map() });
+    F.__renderSessionForTest(F.newSession('la muerte en Salamanca', {
+      expectations: [{ id: 'e1', text: 'Salamanca está poblada de sombras', src: 'a1' }],
       misconceptions: [],
     }), 'x');
   });
@@ -298,7 +298,7 @@ test('en Feynman la barra de grabación sustituye al textarea y el vúmetro va',
     page.getByRole('button', { name: 'Subir tu primer libro' }).click(),
   ]);
   await chooser.setFiles(path.join(__dirname, 'test.epub'));
-  await expect(page.locator('#reader-title')).toHaveText('Pedro Páramo', { timeout: 15000 });
+  await expect(page.locator('#reader-title')).toHaveText('Niebla', { timeout: 15000 });
 
   // Grabadora y medidor falsos: sin micro real, con nivel controlable.
   await page.evaluate(() => {
@@ -325,9 +325,9 @@ test('en Feynman la barra de grabación sustituye al textarea y el vúmetro va',
 
   await page.evaluate(async () => {
     const F: any = await import('/js/ai/feynman.js');
-    F.open({ bookId: 'x', bookTitle: 'Pedro Páramo', tocLabels: [], ensureIndex: () => {}, anchors: new Map() });
-    F.__renderSessionForTest(F.newSession('la muerte en Comala', {
-      expectations: [{ id: 'e1', text: 'Comala está poblada de muertos', src: 'a1' }],
+    F.open({ bookId: 'x', bookTitle: 'Niebla', tocLabels: [], ensureIndex: () => {}, anchors: new Map() });
+    F.__renderSessionForTest(F.newSession('la muerte en Salamanca', {
+      expectations: [{ id: 'e1', text: 'Salamanca está poblada de sombras', src: 'a1' }],
       misconceptions: [],
     }), 'x');
   });

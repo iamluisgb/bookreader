@@ -17,10 +17,10 @@ async function stubLLM(page) {
         const body = JSON.parse(opts.body);
         const sys = (body.messages || []).find((m: any) => m.role === 'system')?.content || '';
         const out = /PUNTOS CLAVE/.test(sys)
-          ? '- Juan Preciado llega a Comala buscando a su padre [[a0]]\n- El pueblo está poblado de ánimas [[a1]]'
+          ? '- Augusto Pérez llega a Salamanca buscando al autor [[a0]]\n- El pueblo está poblado de sombras [[a1]]'
           : /Ideas principales/.test(sys)
-            ? 'TL;DR: La novela retrata un pueblo de muertos que hablan.\n\n## Ideas principales\nComala es un pueblo de ánimas.\n\n## Qué llevarte\n- Los muertos hablan'
-            : 'La novela retrata un pueblo de muertos que hablan.';
+            ? 'TL;DR: La novela retrata un mundo de niebla donde todos hablan.\n\n## Ideas principales\nSalamanca es un pueblo de sombras.\n\n## Qué llevarte\n- Los personajes hablan'
+            : 'La novela retrata un mundo de niebla donde todos hablan.';
         await new Promise(r => setTimeout(r, 500));   // retardo: deja ver la vista "en curso"
         const chunks = [
           `data: ${JSON.stringify({ choices: [{ delta: { content: out }, finish_reason: null }] })}\n\n`,
@@ -88,13 +88,13 @@ test('seguir leyendo mientras genera, aviso al terminar y reabrir', async ({ pag
   await chip.click();
 
   // Reabre directo en el resultado (no en la configuración).
-  await expect(page.locator('#ai-summary .sum-doc')).toContainText('pueblo de muertos', { timeout: 5000 });
+  await expect(page.locator('#ai-summary .sum-doc')).toContainText('mundo de niebla', { timeout: 5000 });
 
   // Cerrar y reabrir desde su tarjeta del Studio → resultado desde caché, sin re-generar.
   await page.locator('#ai-summary .ai-ob-close').click();
   await expect(page.locator('#ai-summary')).toHaveCount(0);
   await openArtifactFromStudio(page, 'summary');
-  await expect(page.locator('#ai-summary .sum-doc')).toContainText('pueblo de muertos', { timeout: 3000 });
+  await expect(page.locator('#ai-summary .sum-doc')).toContainText('mundo de niebla', { timeout: 3000 });
   await expect(page.locator('#ai-summary #sum-generate')).toHaveCount(0);   // no es la vista de setup
 });
 
@@ -133,13 +133,13 @@ test('el resumen se persiste en IndexedDB y se restaura al reabrir el libro', as
   await openFromStudio(page, 'summary');
   await page.waitForSelector('#ai-summary', { timeout: 5000 });
   await page.click('#sum-generate');
-  await expect(page.locator('#ai-summary .sum-doc')).toContainText('pueblo de muertos', { timeout: 15000 });
+  await expect(page.locator('#ai-summary .sum-doc')).toContainText('mundo de niebla', { timeout: 15000 });
 
   // Está escrito en el store `artifacts` (sobrevive a recargas/cierres).
   const persisted = await page.evaluate(async () => {
     const DB: any = await import('/js/ai/db.js');
     const arts = await DB.getAll('artifacts');
-    return arts.map((a: any) => ({ kind: a.kind, has: String(a.result).includes('pueblo de muertos'), bookId: a.bookId }));
+    return arts.map((a: any) => ({ kind: a.kind, has: String(a.result).includes('mundo de niebla'), bookId: a.bookId }));
   });
   expect(persisted.some((a: any) => a.kind === 'summary' && a.has)).toBe(true);
 

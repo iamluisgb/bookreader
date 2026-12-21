@@ -19,7 +19,7 @@ async function stubLLM(page) {
         // ancla que NO viaja en los pasajes enviados, para comprobar que se descarta.
         if (/SUBCONCEPTOS/.test(sys)) {
           const body2 = JSON.stringify({ children: [
-            { label: 'Busca a su padre', src: 'a0' },
+            { label: 'Busca a Eugenia', src: 'a0' },
             { label: 'Dato inventado', src: 'a999' },
           ] });
           const cs = [
@@ -30,13 +30,13 @@ async function stubLLM(page) {
         }
         const out = /MAPA MENTAL/.test(sys)
           ? JSON.stringify({
-              title: 'Comala',
+              title: 'Salamanca',
               branches: [
-                { label: 'Personajes', children: [{ label: 'Juan Preciado', src: 'a0' }, { label: 'Pedro Páramo', src: 'a1' }] },
+                { label: 'Personajes', children: [{ label: 'Augusto Pérez', src: 'a0' }, { label: 'Eugenia', src: 'a1' }] },
                 { label: 'Temas', children: [{ label: 'La muerte', src: 'a0' }] },
               ],
             })
-          : '- Juan Preciado busca a su padre [[a0]]\n- El pueblo son ánimas [[a1]]';
+          : '- Augusto Pérez busca a Eugenia [[a0]]\n- El pueblo son sombras [[a1]]';
         const chunks = [
           `data: ${JSON.stringify({ choices: [{ delta: { content: out }, finish_reason: null }] })}\n\n`,
           'data: {"choices":[{"delta":{},"finish_reason":"stop"}]}\n\n',
@@ -75,9 +75,9 @@ test('genera un mapa radial SVG con ramas y hojas citadas', async ({ page }) => 
 
   await page.waitForSelector('.mm-canvas svg', { timeout: 20000 });
   // Nodo central + ramas + hojas.
-  await expect(page.locator('.mm-canvas')).toContainText('Comala');
+  await expect(page.locator('.mm-canvas')).toContainText('Salamanca');
   await expect(page.locator('.mm-canvas')).toContainText('Personajes');
-  await expect(page.locator('.mm-canvas')).toContainText('Juan Preciado');
+  await expect(page.locator('.mm-canvas')).toContainText('Augusto Pérez');
   // Las hojas con src mapeado a anclas reales (a0/a1) son citables (.mm-cite).
   const cites = page.locator('.mm-canvas .mm-cite');
   expect(await cites.count()).toBeGreaterThanOrEqual(1);
@@ -147,13 +147,13 @@ test('expandir añade subconceptos citados y descarta los que no lo están', asy
   await page.locator('.mm-node[data-id="r.0.0"]').click();
   await page.locator('.mm-pop .mm-pop-act[data-act="expand"]').click();
 
-  await expect(page.locator('.mm-canvas')).toContainText('Busca a su padre', { timeout: 20000 });
+  await expect(page.locator('.mm-canvas')).toContainText('Busca a Eugenia', { timeout: 20000 });
   await expect(page.locator('.mm-canvas')).not.toContainText('Dato inventado');
 
   // Persiste en el artefacto: al reabrirlo desde el Studio el nieto sigue ahí.
   await page.locator('#ai-mindmap .ai-ob-close').click();
   await openArtifactFromStudio(page, 'mindmap');
-  await expect(page.locator('.mm-canvas')).toContainText('Busca a su padre', { timeout: 20000 });
+  await expect(page.locator('.mm-canvas')).toContainText('Busca a Eugenia', { timeout: 20000 });
 });
 
 // F5 · Plegar una rama la convierte en hoja del árbol visible: sus hijos desaparecen del
@@ -164,20 +164,20 @@ test('plegar una rama esconde sus hijos', async ({ page }) => {
   await page.waitForSelector('#ai-mindmap', { timeout: 5000 });
   await page.click('#mm-generate');
   await page.waitForSelector('.mm-canvas svg', { timeout: 20000 });
-  await expect(page.locator('.mm-canvas')).toContainText('Juan Preciado');
+  await expect(page.locator('.mm-canvas')).toContainText('Augusto Pérez');
 
   await page.locator('.mm-node[data-id="r.0"]').click();
   await page.locator('.mm-pop .mm-pop-act[data-act="fold"]').click();
-  await expect(page.locator('.mm-canvas')).not.toContainText('Juan Preciado');
+  await expect(page.locator('.mm-canvas')).not.toContainText('Augusto Pérez');
   await expect(page.locator('.mm-canvas')).toContainText('Personajes');
 
   // Y el círculo vuelve a desplegarla. Cada repintado añadía OTRO juego de escuchadores al
   // lienzo, así que tras plegar una vez el clic llegaba dos veces: plegaba y desplegaba a la
   // vez y parecía no hacer nada.
   await page.locator('.mm-fold[data-id="r.0"]').click();
-  await expect(page.locator('.mm-canvas')).toContainText('Juan Preciado');
+  await expect(page.locator('.mm-canvas')).toContainText('Augusto Pérez');
   await page.locator('.mm-fold[data-id="r.0"]').click();
-  await expect(page.locator('.mm-canvas')).not.toContainText('Juan Preciado');
+  await expect(page.locator('.mm-canvas')).not.toContainText('Augusto Pérez');
 });
 
 // En el móvil el SVG se encajaba al ANCHO del lienzo con alto automático: el mapa entero en

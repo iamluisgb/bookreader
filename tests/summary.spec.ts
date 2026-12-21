@@ -19,10 +19,10 @@ async function stubLLM(page) {
         const body = JSON.parse(opts.body);
         const sys = (body.messages || []).find((m: any) => m.role === 'system')?.content || '';
         const out = /PUNTOS CLAVE/.test(sys)
-          ? '- Juan Preciado llega a Comala buscando a su padre [[a0]]\n- El pueblo está poblado de ánimas [[a1]]'
+          ? '- Augusto Pérez llega a Salamanca buscando al autor [[a0]]\n- El pueblo está poblado de sombras [[a1]]'
           : /Ideas principales/.test(sys)
-            ? 'TL;DR: La novela retrata un pueblo de muertos que hablan.\n\n## Ideas principales\nComala es un pueblo habitado por ánimas.\n\n## Qué llevarte\n- Los muertos también hablan'
-            : 'La novela retrata un pueblo de muertos que hablan.';
+            ? 'TL;DR: La novela retrata un mundo de niebla donde todos hablan.\n\n## Ideas principales\nSalamanca es un pueblo habitado por sombras.\n\n## Qué llevarte\n- Los personajes también hablan'
+            : 'La novela retrata un mundo de niebla donde todos hablan.';
         const chunks = [
           `data: ${JSON.stringify({ choices: [{ delta: { content: out }, finish_reason: null }] })}\n\n`,
           'data: {"choices":[{"delta":{},"finish_reason":"stop"}]}\n\n',
@@ -60,9 +60,9 @@ test('genera un resumen estructurado (TL;DR + marco + puntos citados y clicables
   await page.click('#sum-generate');   // profundidad por defecto: Estándar (estructurado)
 
   // El documento reúne portada (TL;DR), marco y secciones, todo bajo .sum-doc.
-  await expect(page.locator('.sum-doc')).toContainText('pueblo de muertos', { timeout: 20000 });
+  await expect(page.locator('.sum-doc')).toContainText('mundo de niebla', { timeout: 20000 });
   await expect(page.locator('.sum-doc')).toContainText('Ideas principales');   // del framing
-  await expect(page.locator('.sum-doc')).toContainText('Juan Preciado');       // de las secciones
+  await expect(page.locator('.sum-doc')).toContainText('Augusto Pérez');       // de las secciones
   const cites = page.locator('.sum-doc .ai-cite');
   expect(await cites.count()).toBeGreaterThanOrEqual(1);   // [[a0]]/[[a1]] existen → clicables
 
@@ -75,7 +75,7 @@ test('el modo Breve produce lista plana sin secciones de marco', async ({ page }
   await page.waitForSelector('#ai-summary', { timeout: 5000 });
   await page.selectOption('#sum-depth', 'breve');
   await page.click('#sum-generate');
-  await expect(page.locator('.sum-doc')).toContainText('pueblo de muertos', { timeout: 20000 });
+  await expect(page.locator('.sum-doc')).toContainText('mundo de niebla', { timeout: 20000 });
   await expect(page.locator('.sum-doc')).toContainText('Puntos clave');
   await expect(page.locator('.sum-doc')).not.toContainText('Ideas principales');   // Breve no usa framing
 });

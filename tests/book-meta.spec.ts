@@ -26,10 +26,10 @@ test('quitar subtítulo: utilidad', async ({ page }) => {
     return [
       M.withoutSubtitle('Designing Data-Intensive Applications: The Big Ideas Behind Reliable Systems'),
       M.withoutSubtitle('Sapiens — De animales a dioses'),
-      M.withoutSubtitle('Pedro Páramo'),
+      M.withoutSubtitle('Niebla'),
       M.withoutSubtitle('C: a reference'),
       M.naturalAuthor('Kleppmann, Martin'),
-      M.naturalAuthor('Juan Rulfo'),
+      M.naturalAuthor('Miguel de Unamuno'),
       M.naturalAuthor('Gamma, Erich; Helm, Richard'),
     ];
   });

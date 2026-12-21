@@ -89,16 +89,16 @@ test('matriz desde flashcards: solo con capítulo, se hace, guarda el intento y 
     const q = (at: number) => text.slice(at, at + 60).trim();
     (window as any).__matrix = {
       title: 'Personajes', prompt: '¿Qué hace cada uno?',
-      rows: [{ id: 'r1', label: 'Juan' }, { id: 'r2', label: 'Dolores' }],
+      rows: [{ id: 'r1', label: 'Augusto' }, { id: 'r2', label: 'Eugenia' }],
       columns: [
-        { id: 'c1', label: 'Viaja a Comala', options: ['Sí', 'No'] },
-        { id: 'c2', label: 'Quién lo pide', options: ['La madre', 'El padre'] },
+        { id: 'c1', label: 'Viaja a Salamanca', options: ['Sí', 'No'] },
+        { id: 'c2', label: 'Con quién habla', options: ['El autor', 'La tía'] },
       ],
       cells: [
-        { row: 'r1', col: 'c1', answer: 'Sí', why: 'Va a buscar a su padre.', cite: { quote: q(0) } },
-        { row: 'r2', col: 'c1', answer: 'No', why: 'Muere antes.', cite: { quote: q(100) } },
-        { row: 'r1', col: 'c2', answer: 'La madre', why: 'Se lo pide al morir.', cite: { quote: q(200) } },
-        { row: 'r2', col: 'c2', answer: 'La madre', why: 'Es ella quien lo pide.', cite: { quote: q(300) } },
+        { row: 'r1', col: 'c1', answer: 'Sí', why: 'Va a ver al autor.', cite: { quote: q(0) } },
+        { row: 'r2', col: 'c1', answer: 'No', why: 'Se queda en casa.', cite: { quote: q(100) } },
+        { row: 'r1', col: 'c2', answer: 'El autor', why: 'Discuten en su despacho.', cite: { quote: q(200) } },
+        { row: 'r2', col: 'c2', answer: 'El autor', why: 'Es a quien escribe.', cite: { quote: q(300) } },
       ],
     };
   }, chapter);
@@ -116,8 +116,8 @@ test('matriz desde flashcards: solo con capítulo, se hace, guarda el intento y 
   const pick = (k: string, v: string) => practice.locator(`.choice-btn[data-k="${k}"][data-v="${v}"]`).click();
   await pick('r1|c1', 'Sí');
   await pick('r2|c1', 'Sí');
-  await pick('r1|c2', 'La madre');
-  await pick('r2|c2', 'La madre');
+  await pick('r1|c2', 'El autor');
+  await pick('r2|c2', 'El autor');
   await practice.locator('.wgt-commit').click();
   await expect(practice.locator('.wgt-score')).toHaveText('3 de 4 bien');
   await expect(practice.locator('.wgt-practice-note')).toContainText('1 tarjetas al mazo');
@@ -133,7 +133,7 @@ test('matriz desde flashcards: solo con capítulo, se hace, guarda el intento y 
       attempts: attempts.map((a: any) => ({ mode: a.mode, verdict: a.verdict, widget: a.widget })),
     };
   });
-  expect(saved.cards).toEqual([{ type: 'basic', front: 'Dolores · Viaja a Comala (Sí / No)', uid: true }]);
+  expect(saved.cards).toEqual([{ type: 'basic', front: 'Eugenia · Viaja a Salamanca (Sí / No)', uid: true }]);
   expect(saved.ex).toEqual([{ uid: true, type: 'matrix', last: [3, 4] }]);
   expect(saved.attempts).toEqual([{ mode: 'widget', verdict: 'partial', widget: { type: 'matrix', correct: 3, total: 4, confidentMisses: 1 } }]);
 
@@ -184,12 +184,12 @@ test('preguntas con opciones: se generan para un capítulo, se responden eligien
     const text = R.passagesByChapter(chapter).map((p: any) => p.text).join('\n\n');
     const q = (at: number) => text.slice(at, at + 60).trim();
     const item = (id: string, at: number, stem: string) => ({ id, stem, cite: { quote: q(at) }, options: [
-      { id: 'a', text: 'Va a Comala a buscar a su padre', correct: true, feedback: 'Se lo prometió a su madre.' },
-      { id: 'b', text: 'Va a Comala a vender unas tierras', correct: false, feedback: 'No hay tierras que vender.' },
-      { id: 'c', text: 'Va a Comala a casarse', correct: false, feedback: 'Nadie lo espera para eso.' },
+      { id: 'a', text: 'Va a Salamanca a ver al autor', correct: true, feedback: 'Quiere consultarle su suicidio.' },
+      { id: 'b', text: 'Va a Salamanca a vender unas tierras', correct: false, feedback: 'No hay tierras que vender.' },
+      { id: 'c', text: 'Va a Salamanca a casarse', correct: false, feedback: 'Nadie lo espera para eso.' },
     ] });
-    (window as any).__mcq = { title: 'Juan', prompt: 'Elige', items: [
-      item('q1', 0, '¿Por qué viaja Juan Preciado?'),
+    (window as any).__mcq = { title: 'Augusto', prompt: 'Elige', items: [
+      item('q1', 0, '¿Por qué viaja Augusto Pérez?'),
       { ...item('q2', 100, 'Pregunta con una cita inventada'), cite: { quote: 'esta cita no está en el capítulo de ninguna forma' } },
     ] };
   }, chapter);
@@ -206,8 +206,8 @@ test('preguntas con opciones: se generan para un capítulo, se responden eligien
   await expect(study.locator('.study-mcq-opt')).toHaveCount(3);
   await expect(study.locator('.study-recall-input')).toHaveCount(0);   // se responde eligiendo
   await study.locator('.study-mcq-opt', { hasText: 'casarse' }).click();
-  await expect(study.locator('.study-mcq-fb.is-wrong')).toContainText('Va a Comala a casarse');
-  await expect(study.locator('.study-mcq-fb.is-right')).toContainText('Se lo prometió a su madre.');
+  await expect(study.locator('.study-mcq-fb.is-wrong')).toContainText('Va a Salamanca a casarse');
+  await expect(study.locator('.study-mcq-fb.is-right')).toContainText('Quiere consultarle su suicidio.');
   await expect(study.locator('.study-grade.is-again')).toHaveClass(/is-suggested/);
   await study.locator('.study-grade.is-again').click();
 

@@ -411,8 +411,8 @@ function titledSource() {
   return {
     kind: 'stub',
     hasAgentData: true,
-    titles: async () => ({ b1: 'Designing Data-Intensive Applications', b2: 'Pedro Páramo' }),
-    bookInfo: async (id) => ({ title: id === 'b1' ? 'Designing Data-Intensive Applications' : 'Pedro Páramo' }),
+    titles: async () => ({ b1: 'Designing Data-Intensive Applications', b2: 'Pepita Jiménez' }),
+    bookInfo: async (id) => ({ title: id === 'b1' ? 'Designing Data-Intensive Applications' : 'Pepita Jiménez' }),
     decks: async (id) => decks[id] || [],
     artifacts: async () => [],
   };
@@ -425,7 +425,7 @@ test('list_decks y get_deck aceptan el título del libro', async () => {
   const deck = JSON.parse((await callTool(source, 'get_deck', { book: 'Data-Intensive', deckUid: 'u1' })).content[0].text);
   assert.equal(deck.bookId, 'b1');
   assert.equal(deck.name, 'Transacciones');
-  const arts = JSON.parse((await callTool(source, 'list_artifacts', { book: 'paramo' })).content[0].text);
+  const arts = JSON.parse((await callTool(source, 'list_artifacts', { book: 'jimenez' })).content[0].text);
   assert.equal(arts.total, 0);
 });
 

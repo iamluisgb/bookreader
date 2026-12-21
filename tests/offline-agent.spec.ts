@@ -70,7 +70,7 @@ test.describe('El agente sin cobertura', () => {
     await page.evaluate(() => ((window as any).__llm.calls = []));
     await context.setOffline(true);
 
-    await ask(page, 'Comala Pedro Páramo madre pueblo muerte almas');
+    await ask(page, 'Augusto Eugenia madre pueblo muerte almas');
     await expect(lastAnswer(page)).toContainText('Sin conexión', { timeout: 15000 });
 
     // Lo que hace útil la respuesta: son pasajes REALES del libro, con sus anclas
@@ -87,7 +87,7 @@ test.describe('El agente sin cobertura', () => {
   test('al volver la conexión, la pregunta encolada se responde sola', async ({ page, context }) => {
     await setup(page);
     await context.setOffline(true);
-    await ask(page, 'Comala Pedro Páramo madre pueblo muerte almas');
+    await ask(page, 'Augusto Eugenia madre pueblo muerte almas');
     await expect(lastAnswer(page)).toContainText('Sin conexión', { timeout: 15000 });
 
     await context.setOffline(false);
@@ -100,7 +100,7 @@ test.describe('El agente sin cobertura', () => {
   test('los pasajes enseñados sin cobertura no se cuelan en la ventana del modelo', async ({ page, context }) => {
     await setup(page);
     await context.setOffline(true);
-    await ask(page, 'Comala Pedro Páramo madre pueblo muerte almas');
+    await ask(page, 'Augusto Eugenia madre pueblo muerte almas');
     await expect(lastAnswer(page)).toContainText('Sin conexión', { timeout: 15000 });
 
     await page.evaluate(() => ((window as any).__llm.calls = []));
@@ -123,7 +123,7 @@ test.describe('El agente sin cobertura', () => {
   test('la cola sobrevive a recargar la página sin conexión', async ({ page, context }) => {
     await setup(page);
     await context.setOffline(true);
-    await ask(page, 'Comala Pedro Páramo madre pueblo muerte almas');
+    await ask(page, 'Augusto Eugenia madre pueblo muerte almas');
     await expect(lastAnswer(page)).toContainText('Sin conexión', { timeout: 15000 });
 
     const contar = () => page.evaluate(async () => {
@@ -188,7 +188,7 @@ test('preparar para el vuelo deja el resumen del libro cacheado en el dispositiv
     window.fetch = async (url: any, opts: any) => {
       const u = typeof url === 'string' ? url : url?.url || '';
       if (u.includes('/chat/completions') && opts?.body) {
-        const puntos = '- Comala es un pueblo de muertos [[a1]]\n- El padre ausente organiza el relato [[a2]]\n';
+        const puntos = '- Salamanca es un mundo de niebla [[a1]]\n- El padre ausente organiza el relato [[a2]]\n';
         if (JSON.parse(opts.body).stream) {
           const chunks = [
             `data: ${JSON.stringify({ choices: [{ delta: { content: puntos }, finish_reason: null }] })}\n\n`,

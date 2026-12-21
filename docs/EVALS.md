@@ -63,7 +63,9 @@ declarado + artefactos generados + rúbrica ponderada para esa persona.
   página correcta del PDF, comportamiento con texto mal segmentado.
 
 ### P4 · Lector de no-ficción/ensayo (y literatura)
-- **Fixture:** `tests/test.epub` (Pedro Páramo) — ya es fixture del repo.
+- **Fixture:** `tests/test.epub` (*Niebla*, de Miguel de Unamuno; lo genera
+  `scripts/libro-pruebas.mjs`) — ya está en el repo. Los runs anteriores al 2026-12-20 usaron otra
+  novela: las notas de P4 de antes y de después **no son comparables**, hay que medir baseline nuevo.
 - **Objetivo:** "entender la estructura y los temas de la obra".
 - **Artefactos:** chat conceptual (aquí ya hay stub en `query-expand.spec.ts` — esta
   batería lo hace en vivo), mindmap temático, resumen.
@@ -179,7 +181,7 @@ empata en expansión/atenuación siendo 3-4x más rápido, (3) dónde queda mimo
 
 ## Fases
 
-- **F1** `S` — Fixtures P1+P4 (OpenStax + Pedro Páramo), runner `@eval` para flashcards
+- **F1** `S` — Fixtures P1+P4 (OpenStax + la novela de P4), runner `@eval` para flashcards
   y resumen, checks deterministas, juez simple, primer REPORT.
 - **F2** `M` — **implementada (2026-07-16)** — P2+P3 (Pro Git + Constitución PDF) y tres
   artefactos nuevos en el runner (`evalVersion: 2`): **chat** con 2 preguntas reales + 1
@@ -199,13 +201,13 @@ Todos los gates deterministas pasan (anclas 100% válidas, 0 duplicados, citas d
 100% resolubles). Lo accionable:
 
 1. **Anclaje de tarjetas, el fallo nº1.** Las anclas son *válidas* pero a veces apuntan a
-   un pasaje que NO respalda la tarjeta (p. ej. la tarjeta sobre Galileo/el cuñado en
-   Pedro Páramo ancla a un pasaje de otra escena). Es el fallback BM25 de
+   un pasaje que NO respalda la tarjeta (p. ej. una tarjeta de la novela de
+   P4 ancla a un pasaje de otra escena). Es el fallback BM25 de
    `attachSources` (P10 F2) eligiendo el mejor *léxico*, no el mejor *semántico*. Las
    fidelidades bajas del juez son en parte esto (ancla equivocada) y en parte
    extrapolación real del modelo — la taxonomía del bucle debe separar ambos.
 2. **Cobertura floja (5/9 y 4/8 conceptos dorados).** El muestreo por capítulos trata
-   igual el prólogo ("Asombro por Juan Rulfo") que el texto, y nada orienta las tarjetas
+   igual el prólogo que el texto, y nada orienta las tarjetas
    al objetivo declarado. Mejora candidata: pasar el objetivo/conceptos al prompt de
    flashcards y saltar front matter (`isFrontMatter` ya existe en retrieval.js).
 3. **Pertinencia de citas del resumen: 3-4/5.** Válidas pero no siempre respaldan *ese*
@@ -348,7 +350,7 @@ pasan en las dos:
   El **recorte del validador** hace su trabajo: el modelo propone y la plantilla apila sin desbordar.
 - **El juez aprueba con matiz.** Fidelidad de la tesis 4/4 (nada inventado); cobertura 3-4 sobre los 8
   conceptos dorados y utilidad 3-4. El fallo que señala en las DOS es el mismo: **cubre los fundamentos
-  pero omite lo que pide el objetivo** (en Git, merge/rebase y flujos; en Pedro Páramo, Susana San Juan
+  pero omite lo que pide el objetivo** (en Git, merge/rebase y flujos; en la novela de P4, un personaje central
   y la estructura no lineal). Es **cobertura, no fidelidad** — el material del siguiente ciclo.
 - **La latencia va sobrada**: 51 s y 80 s frente al límite de 120 s del contrato.
 - **Secundarias SIN valla todavía.** El contrato las marca como tendencia y pide **2 runs para
@@ -363,7 +365,7 @@ pasan en las dos:
 **Ciclo 1 (cobertura): cerrado con hallazgo — la cobertura no se mueve con el prompt.**
 
 *Hipótesis.* El póster se queda en **temas** y omite los conceptos con nombre del objetivo (en Git,
-`reset/checkout/revert` y `fetch vs pull`; en Comala, Susana San Juan). Dos palancas:
+`reset/checkout/revert` y `fetch vs pull`; en la novela, un personaje central). Dos palancas:
 (a) **sesgar la recuperación por el objetivo** (los scores de atenuación duplicando el cupo del
 capítulo relevante, como ya hace flashcards con IA8) y (b) **exigir cobertura concreta** en los
 dos prompts (ideas con nombre propio; «recorre el objetivo y comprueba que sus conceptos concretos
@@ -383,8 +385,8 @@ están en el póster»).
 *Clasificación del fallo (leyendo los pósters, no solo la nota).* El cambio sí movió el contenido —
 y ahí está el diagnóstico: en Git ganó **internals** (Blob/Tree/Commit, «non-fast-forward
 rechazado», «rebase para historia lineal») y **perdió la dimensión de flujos de equipo** que el
-objetivo nombra explícitamente; en Comala ganó **personajes menores** (Abundio, Eduviges Dyada,
-Dagoberto) en vez de Susana San Juan. Es decir: la instrucción de «lo que tiene nombre» empuja a
+objetivo nombra explícitamente; en la novela ganó **personajes menores** en vez
+del personaje central que pedía el objetivo. Es decir: la instrucción de «lo que tiene nombre» empuja a
 **concreción**, no a **la lista dorada**, y el sesgo por scores —pensado para un objetivo estrecho—
 **puede hambrear capítulos** cuando el objetivo es ancho («dominar Git»).
 
@@ -501,7 +503,7 @@ evitó la viñeta del prólogo y coincidió con el peor run: revertida. **Clasif
 retrieval/selección de contenido → insumo para IA5 Fase 2** (o un filtro de aparato
 crítico en la segmentación), no más prompt.
 
-**Ruido del juez, otra vez:** penalizó una cita porque "[[a453]] se refiere a Lola, no a
-Dolores" — la Lola ES Dolores Preciado. Y la cobertura del mazo smoke osciló 5/8 → 4/8 →
+**Ruido del juez, otra vez:** penalizó una cita porque "[[a453]] se refiere" al diminutivo
+de un personaje y no a su nombre — son la misma persona. Y la cobertura del mazo smoke osciló 5/8 → 4/8 →
 2/8 con el mismo prompt: en mazos de 10 tarjetas la cobertura dorada no es señal, solo
 tendencia.
