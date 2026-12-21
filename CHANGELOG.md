@@ -3,6 +3,24 @@
 Registro histórico de lo entregado. Lo **pendiente** vive en [`BACKLOG.md`](BACKLOG.md).
 Los IDs (`E*`, `F*`, `T*`, `B*`) se conservan para trazar con el histórico de git.
 
+## 2026-12-20 — Sync: registros sin IP ni rutas, y 4 GiB de espacio (MON4)
+
+- **Lo que dice `/privacy/` pasa a ser verdad en el sync.** Se apagan los registros de invocación de
+  Cloudflare, que guardaban 7 días la URL y la IP de cada petición. Y como cada `console.*` de una
+  petición también llevaba la URL pegada, el Worker escribe sus líneas desde un punto de entrada
+  interno (`workers/sync/src/registro.js`, [ADR-056](DECISIONS.md)).
+- **Una línea por petición:** operación, método, estado, duración y motivo del fallo, de listas cerradas.
+  Un QR que no funciona dice por qué (`usado`, `caducado`, `desconocido`, `id_mal_formado`); al cliente se
+  le sigue contestando `gone`. El MCP ya no apunta qué token llamó: `scripts/medir-semana.mjs` cuenta
+  los tokens distintos desde D1.
+- **Privacidad, en los dos idiomas:** se dice lo que sí se anota, y que la demo y los enlaces
+  compartidos sí dejan la IP en los registros de Cloudflare hasta 7 días (esos Workers no cambian aquí).
+- **Espacio:** tope de 4 GiB en `sync` (tenía 1 y llevaba 0,8) y 4 GiB en `share` (tenía 8 y está vacío).
+- **Aviso al 80 % del tope** en el cron de los dos, en `/v1/usage` (`alert`, `pctOfCap`) y en
+  `npm run sync:usage -- --aviso`. El de antes miraba el 50 % de lo gratis y no habría saltado nunca.
+- Tests: `workers/sync/test/registro.test.mjs` recorre todas las rutas y falla si una línea lleva IP, ruta
+  con id o token, o si alguien vuelve a usar `console.*` al atender una petición.
+
 ## 2026-12-19 — El índice vuelve a resaltar los capítulos que sirven a tu objetivo (TEC9)
 
 El ítem decía que las puntuaciones del índice (`ratings`) desaparecían a mitad de sesión. No

@@ -211,7 +211,7 @@
       <p class="product-name">Privacidad</p>
       <h1>Tus libros se quedan en tu dispositivo.</h1>
       <p class="support">BookReader funciona en tu navegador. Tus libros, subrayados, notas y tarjetas se guardan en tu dispositivo, <b>sin cuenta</b>. Esta página recoge todo lo que sí sale de él: cuándo, adónde va y qué guardamos.</p>
-      <p class="cta-note">Última actualización: 8 de noviembre de 2026.</p>
+      <p class="cta-note">Última actualización: 20 de diciembre de 2026.</p>
     </div>
   </div>
 </header>
@@ -236,7 +236,7 @@
     <div class="faq">
       <details open>
         <summary>Sin clave (la demo gratuita)</summary>
-        <p class="ans">Las peticiones pasan por nuestra pasarela, un Worker de Cloudflare, hasta el proveedor del modelo que usamos (hoy, NaN). La pasarela <b>no registra preguntas, pasajes ni respuestas</b>. Para dar una demo por red y día, guarda un hash con sal de tu red (no de tu IP completa) durante 30 días como máximo.</p>
+        <p class="ans">Las peticiones pasan por nuestra pasarela, un Worker de Cloudflare, hasta el proveedor del modelo que usamos (hoy, NaN). La pasarela <b>no registra preguntas, pasajes ni respuestas</b>. Para dar una demo por red y día, guarda un hash con sal de tu red (no de tu IP completa) durante 30 días como máximo. Los registros de peticiones de Cloudflare, donde está alojada la pasarela, sí guardan tu dirección IP hasta 7 días.</p>
       </details>
       <details>
         <summary>Con tu propia clave</summary>
@@ -263,15 +263,15 @@
       </details>
       <details>
         <summary>Sync de BookReader (Plus)</summary>
-        <p class="ans">Todo se <b>cifra en tu navegador</b> antes de salir, con una clave que nuestro servidor nunca recibe. Guardamos bytes que no podemos leer y no registramos rutas, nombres, contenidos ni direcciones IP. Si la suscripción termina, los datos quedan en solo lectura un tiempo para que puedas exportarlos, y después se borran.</p>
+        <p class="ans">Todo se <b>cifra en tu navegador</b> antes de salir, con una clave que nuestro servidor nunca recibe, salvo que conectes un agente (más abajo). Guardamos bytes que no podemos leer y no registramos rutas, nombres, contenidos ni direcciones IP. De cada petición solo anotamos qué tipo de operación fue, si salió bien y cuánto tardó, hasta 7 días y sin decir de quién era. Si la suscripción termina, los datos quedan en solo lectura un tiempo para que puedas exportarlos, y después se borran.</p>
       </details>
       <details>
         <summary>Conectar agentes de IA (MCP, Plus)</summary>
-        <p class="ans">Si creas un token para que un agente como Claude lea tu biblioteca, el servidor necesita tu clave del sync para responderle. La clave se guarda cifrada con ese token, y del token solo se guarda el hash. En cada petición se descifra en memoria, se responde y se olvida. <b>Mientras responde, el servidor ve esos datos en claro.</b> Es una conexión que creas a propósito y que puedes revocar en Ajustes → Datos → Agentes.</p>
+        <p class="ans">Si creas un token para que un agente como Claude lea tu biblioteca, el servidor necesita tu clave del sync para responderle. La clave se guarda cifrada con ese token, y del token solo se guarda el hash. En cada petición se descifra en memoria, se responde y se olvida. Anotamos qué herramientas se usaron y cuántos datos se leyeron, hasta 7 días, pero no las preguntas, las respuestas ni qué agente era. <b>Mientras responde, el servidor ve esos datos en claro.</b> Es una conexión que creas a propósito y que puedes revocar en Ajustes → Datos → Agentes.</p>
       </details>
       <details>
         <summary>Enlaces para compartir</summary>
-        <p class="ans">Lo que compartes se <b>cifra en tu navegador</b>. La clave va en la parte del enlace que sigue a <code>#</code>, que los navegadores nunca envían a los servidores, así que guardamos bytes que no podemos leer. Los enlaces caducan a los 7 días y puedes revocarlos antes. Tu IP solo se usa para limitar las subidas y no se guarda.</p>
+        <p class="ans">Lo que compartes se <b>cifra en tu navegador</b>. La clave va en la parte del enlace que sigue a <code>#</code>, que los navegadores nunca envían a los servidores, así que guardamos bytes que no podemos leer. Los enlaces caducan a los 7 días y puedes revocarlos antes. Usamos tu IP para limitar las subidas y no la guardamos con el enlace, pero los registros de peticiones de Cloudflare, donde está alojado el servicio, sí guardan la IP y el identificador del enlace (nunca la clave) hasta 7 días.</p>
       </details>
     </div>
   </div>

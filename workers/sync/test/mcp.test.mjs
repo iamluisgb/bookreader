@@ -156,18 +156,26 @@ test('más llamadas por minuto de las que deja MCP_CALLS: error que lee el agent
   assert.ok((await rpc(s.e, token, 'tools/list')).body.result.tools.length);
 });
 
-test('cada llamada deja en el log las tools y lo leído, sin argumentos ni rutas con ids', async () => {
+test('cada llamada deja en el registro las tools y lo leído, sin argumentos, ids ni token', async () => {
   const s = await seeded();
   const { token } = await (await createToken(s)).json();
   const lineas = [];
-  const log = console.log;
-  console.log = (x) => lineas.push(String(x));
-  try {
-    await rpc(s.e, token, 'tools/call', { name: 'get_highlights', arguments: { bookId: BOOK_1.id } });
-  } finally { console.log = log; }
+  const pend = [];
+  const ctx = { waitUntil: (p) => pend.push(p), exports: { registro: { fetch: async (_, init) => lineas.push(init.body) } } };
+  const pedir = (params) => worker.fetch(new Request('https://sync.test/mcp', {
+    method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params }),
+  }), s.e, ctx);
+  assert.equal((await pedir({ name: 'get_highlights', arguments: { bookId: BOOK_1.id } })).status, 200);
+  await Promise.all(pend);
   const [antes, despues] = lineas.map((l) => JSON.parse(l));
-  assert.deepEqual(antes.tools, ['get_highlights']);
-  assert.equal(despues.mcp, 'done');
-  assert.ok(despues.bytes > 0 && despues.reads.length > 0);
-  assert.ok(!lineas.join().includes(BOOK_1.id));
+  assert.deepEqual(antes, { op: 'mcp', mcp: 'call', tools: ['get_highlights'] });
+  assert.deepEqual([despues.op, despues.metodo, despues.estado, despues.tools], ['mcp', 'POST', 200, ['get_highlights']]);
+  assert.ok(despues.bytes > 0 && despues.leido.books > 0);
+  const { id } = s.e.DB._raw.prepare('SELECT id FROM mcp_tokens').get();
+  for (const x of [BOOK_1.id, id, token]) assert.ok(!lineas.join().includes(x));
+  // El nombre de la tool lo escribe el agente: lo que no es una tool nuestra no se copia.
+  await pedir({ name: 'mi-secreto-en-el-nombre', arguments: {} });
+  await Promise.all(pend);
+  assert.ok(!lineas.join().includes('mi-secreto') && lineas.at(-1).includes('desconocida'));
 });

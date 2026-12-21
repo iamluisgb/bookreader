@@ -15,9 +15,11 @@
     // Días que vive un enlace. La purga diaria (cron) borra lo caducado; además la descarga
     // de algo caducado responde 410 aunque la purga aún no haya pasado.
     "TTL_DAYS": "7",
-    // NUNCA PAGAR: topes al 80 % de lo gratis de R2 (10 GB, 1 M clase A/mes, 10 M clase B/mes).
+    // NUNCA PAGAR: lo gratis de R2 (10 GB, 1 M clase A/mes, 10 M clase B/mes) es POR CUENTA. El
+    // espacio se reparte: 4 GiB aquí, 4 GiB en `sync` y 0,5 GiB en `arete-sync` (otro repo). Suman
+    // 9,13 GB (decimales): antes de subir uno, baja otro. tests: workers/share/test/share.test.mjs.
     // Al llegar, el Worker se niega (507/503) y la app ofrece mandar el fichero. Ver src/index.js.
-    "CAP_STORAGE_BYTES": "8589934592",
+    "CAP_STORAGE_BYTES": "4294967296",
     "CAP_CLASS_A": "800000",
     "CAP_CLASS_B": "8000000"
   },

@@ -19,6 +19,7 @@ import * as C from '../../../app/js/sync/sync-crypto.js';
 import { ToolError } from '../../../mcp/src/errors.mjs';
 import { addBook, bookFile } from '../../../mcp/src/upload-tools.mjs';
 import { config, randomId, sha256Hex, writeStreamed } from './index.js';
+import { anotar } from './registro.js';
 import { r2Provider, wrap, unwrap } from './mcp.js';
 
 const MINUTE = 60 * 1000;
@@ -190,8 +191,8 @@ export async function uploadRoute(id, secret, request, env, now = Date.now()) {
   } catch (e) {
     const code = e instanceof UploadError ? e.code : e instanceof ToolError ? 'no_library' : 'unavailable';
     await env.DB.prepare(`UPDATE mcp_uploads SET state = 'failed', error = ? WHERE id = ?`).bind(code, id).run();
-    if (code === 'unavailable') console.error('upload:', e?.message || e);
-    return json({ error: code, message: FAIL_TEXT[code] }, e.status || (code === 'no_library' ? 409 : 503));
+    const res = json({ error: code, message: FAIL_TEXT[code] }, e.status || (code === 'no_library' ? 409 : 503));
+    return code === 'unavailable' ? anotar(res, { fallo: e }) : res;
   }
 }
 
