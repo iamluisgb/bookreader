@@ -81,36 +81,38 @@ test.describe('P30 · hints de descubrimiento', () => {
   });
 
   test('"Primeros pasos" en la estantería se marca con el estado real y desaparece al completar', async ({ page }) => {
-    // Estado recién estrenado: sin libros ni clave → dos pasos pendientes (importar y dar
-    // un objetivo). La clave YA NO es un paso: sin ella el agente arranca con la demo, y
-    // la tarjeta solo lo dice.
+    // Sin libros no sale: ahí manda la biblioteca vacía, que ya ofrece subir uno (P40).
     await page.goto('/index.html');
     const steps = page.locator('.lib-steps');
-    await expect(steps).toBeVisible();
+    await expect(page.locator('.lib-start')).toBeVisible();
+    await expect(steps).toHaveCount(0);
+
+    // Con un libro: importar está hecho y falta el objetivo. La clave NO es un paso: sin ella
+    // el agente arranca con la demo, y la tarjeta solo lo dice.
+    await page.setInputFiles('#file-input', EPUB_PATH);
+    await page.waitForSelector('#epub-container iframe', { timeout: 30000 });
+    // El lector se pinta antes de que el libro acabe de guardarse en la biblioteca.
+    await expect.poll(() => page.evaluate(async () => (await (await import('/js/library/store.js')).getAllBooks()).length)).toBe(1);
+    await page.goto('/index.html');
     await expect(steps.locator('.lib-step')).toHaveCount(2);
-    await expect(steps.locator('.lib-step.done')).toHaveCount(0);
+    await expect(steps.locator('.lib-step.done')).toHaveCount(1);
     await expect(steps.locator('.lib-steps-note')).toContainText('el agente arranca con una demo gratuita');
 
-    // Con clave propia, la nota sobra.
-    // Storage (bookreader_*) guarda JSON: la clave ha de serializarse como tal.
+    // Con clave propia, la nota sobra. Storage (bookreader_*) guarda JSON.
     await page.evaluate(() => localStorage.setItem('bookreader_ai_key', JSON.stringify('sk-test')));
     await page.reload();
     await expect(steps.locator('.lib-step')).toHaveCount(2);
     await expect(steps.locator('.lib-steps-note')).toHaveCount(0);
 
-    // Con un libro importado Y una conversación con objetivo: ya no hay nada que enseñar.
-    await page.setInputFiles('#file-input', EPUB_PATH);
-    await page.waitForSelector('#epub-container iframe', { timeout: 30000 });
-    // El lector se pinta antes de que el libro acabe de guardarse en la biblioteca.
-    await expect.poll(() => page.evaluate(async () => (await (await import('/js/library/store.js')).getAllBooks()).length)).toBe(1);
+    // Con una conversación con objetivo: ya no hay nada que enseñar.
     await page.evaluate(async () => {
       const { createConvo } = await import('/js/ai/db.js');
       const { getAllBooks } = await import('/js/library/store.js');
       const books = await getAllBooks();
       await createConvo(books[0].id, 'hqa', 'Entender el libro a fondo');
     });
-    await page.locator('#library-btn').click();
-    await page.locator('#library').waitFor({ state: 'visible' });
-    await expect(page.locator('.lib-steps')).toHaveCount(0);
+    await page.reload();
+    await expect(page.locator('.lib-grid .lib-card')).toHaveCount(1);
+    await expect(steps).toHaveCount(0);
   });
 });

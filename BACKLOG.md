@@ -2213,23 +2213,41 @@ la longitud dentro de cada modo (`WHY_MODE`: 120 palabras como mucho) y en el pr
 - **Contrato:** el eval mide la longitud media por nivel; *Breve* ≤ 60 % de *Normal*, sin que baje la
   pertinencia de citas por debajo de su valla en `evals/budgets.mjs`.
 
-### P40 — Biblioteca vacía con libros de ejemplo y preguntas listas · `S`–`M` · **activación**
+### P40 — Biblioteca vacía con libros de ejemplo y preguntas listas · `S`–`M` · **F1 ✓ (2026-12-21)** · **activación**
 
-Hoy la estantería vacía dice «Tu biblioteca está vacía.» (`emptyHtml` en
-[`library/view.js`](app/js/library/view.js)) y nada más. Gloss abre con una biblioteca de muestra de
-dominio público (Schopenhauer, Thoreau, Huxley…), y cada texto trae **3–4 preguntas preparadas** que
-se pulsan sin escribir («Is he being elitist?», «What has science learned since 1868?»). El usuario
-ve el producto funcionando en el primer minuto, antes de tener un libro propio a mano.
+**F1 ✓** — La biblioteca vacía ofrece cuatro libros del catálogo que se abren con un toque, en el
+idioma de la app, más el enlace al catálogo entero (ver [CHANGELOG](CHANGELOG.md)). Se reutiliza
+`?sample=` ([`samples.js`](app/js/samples.js)) en vez de servir EPUB aparte, y son libros normales: se
+quitan y viajan por el sync como cualquier otro (se descartó marcarlos `sample: true`).
 
-- **F1** `S`: 2 EPUB de dominio público y cortos (uno de ensayo y uno técnico o científico, en ES y
-  EN según el idioma), servidos desde el propio origen, con un botón «Probar con un libro de
-  ejemplo» en la estantería vacía. Se marcan como `sample: true` y se pueden quitar con un toque. No
-  viajan por el sync, para no ensuciar la biblioteca de otro dispositivo.
-- **F2** `S`: al abrir uno, las preguntas preparadas salen como chips en el panel del agente. Exige
-  clave: si no hay, la primera pulsación lleva al onboarding de la clave. Esta es la medida: cuántos
-  llegan a la clave desde aquí.
-- **Peso:** los EPUB no van al precache (TEC14 ya lo tiene en 5,95 MB). Se descargan al pulsar.
-- **Relación con P30:** «Primeros pasos» puede apuntar aquí en vez de a «sube un libro».
+**Pendiente:**
+
+- **F2** `S`: al abrir uno, 3–4 preguntas preparadas salen como chips en el panel del agente (idea de
+  Gloss: «Is he being elitist?»), para ver el producto funcionando en el primer minuto. Sin clave
+  arranca la demo. Medida: cuántos llegan al primer mensaje; el evento «First book» ya distingue
+  `sample` de `import`.
+- **Standard Ebooks, fuera del catálogo hasta que nos den acceso** (2026-12-21) · **decidir**: con
+  `?source=download` contesta su página de «gracias» con un 200 y un enlace de un solo uso, que no se
+  debe extraer sin su permiso. Sus 1.546 libros ya no se ofrecen; se quedan los 2 que servimos nosotros
+  (Frankenstein y The Time Machine). Las 571 obras que también están en Gutenberg salen ahora de allí;
+  para el resto no hay allí otra con el mismo título y autor entre las que ofrecemos. Los enlaces antiguos `?sample=se:…` lo dicen y llevan
+  a su web. **Para volver a ponerlos**: `OFRECER_SE = true` en
+  [`catalogo-libros.mjs`](scripts/catalogo-libros.mjs), regenerar con `--sin-red`, poner al día los
+  textos (los tests dicen cuáles) y desplegar el Worker `libros` antes que Pages. Queda decidir si se
+  les escribe para pedir acceso.
+- **Gutenberg es lento por su espejo** · `S` · **decidir**: `gutenberg.pglaf.org` da ~74 KB/s, igual con
+  el Worker que sin él, así que solo abre en menos de 4 s lo que pesa hasta ~150 KB.
+  - *Técnicamente, `www.gutenberg.org` sirve a un Worker* (2026-12-21, 2 peticiones desde una vista
+    previa de `wrangler dev --remote`, sin desplegar nada): el Quijote (1,1 MB) en 195 ms y The Prince
+    (368 KB) en 26 ms, los dos 200, EPUB y ya en su caché.
+  - *Sus condiciones van en contra*: la web es «for human users only» y el uso automatizado puede acabar
+    en bloqueo de la IP; piden no enlazar a ficheros concretos y no permiten «large-scale deep-linking to
+    eBook files», con reserva de medidas legales y técnicas
+    ([condiciones](https://www.gutenberg.org/policy/terms_of_use.html),
+    [acceso de robots](https://www.gutenberg.org/policy/robot_access.html)). Para lo automatizado remiten
+    a los espejos, y sugieren alojar copia propia.
+  - **Propuesta**: no cambiar la fuente sin su permiso. Alternativas: medir otro espejo de su lista o
+    guardar copia propia (R2) de los más pedidos.
 
 ---
 

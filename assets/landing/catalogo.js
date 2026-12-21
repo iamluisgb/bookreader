@@ -92,6 +92,7 @@
   var facetBox = root.querySelector('.lib-facets');
   var genBox = root.querySelector('.lib-genres');
   var all = [];
+  var portada = [];
   var filtro = { gen: '', lang: '', era: '', src: '' };
   var orden = '';
   var shown = PAGE;
@@ -162,9 +163,16 @@
   // Ebooks (scripts/catalogo-generos.mjs). El idioma de la página pesa: en /es/muestra/ un clásico
   // en español sale antes que otro igual de señalado en inglés.
   function peso(b) {
+    // La portada en inglés va elegida y medida (PORTADA_EN en scripts/catalogo-libros.mjs). Solo
+    // manda sin búsqueda: dentro de una, decide lo que mejor casa.
+    var i = !ES && !consulta.q ? portada.indexOf(b.id) : -1;
+    if (i !== -1) return 100 - i;
     var p = Math.log(1 + (b.pop || 0));
     if (b.lang === LANG) p += 1.5;
     if (b.src === 'se') p += 0.5; // edición revisada: a igual demanda, primero
+    // El espejo de Gutenberg sirve a ~74 KB/s: el Quijote (1,1 MB) tardaba 14 s en abrirse y era el
+    // primero de la lista. A igual demanda, delante lo que abre en 2 s (medido el 2026-12-20).
+    if (b.src === 'pg') p -= 0.5;
     return p;
   }
 
@@ -399,7 +407,7 @@
 
   function render() {
     prepararConsulta();
-    for (var i = 0; i < all.length; i++) all[i]._s = puntua(all[i]);
+    for (var i = 0; i < all.length; i++) { all[i]._s = puntua(all[i]); all[i]._p = peso(all[i]); }
     var hits = ordenar(all.filter(function (b) { return casa(b, null); }));
     pintarGeneros();
     pintarFacetas();
@@ -428,7 +436,6 @@
   function preparar(b) {
     ponerClave(b);
     b.era = epoca(b.year);
-    b._p = peso(b);
     return b;
   }
 
@@ -474,11 +481,12 @@
     .then(function (res) {
       var c = res[0];
       var curada = res[1];
+      portada = c.portada || [];
       var tec = c.tecnicos.map(function (b) {
         return { id: 'tec:' + b.id, kind: 'tec', title: b.title, author: b.author, lang: b.lang, format: b.format, license: b.license, home: b.home, src: 'tec', gen: 'pro', year: null, pop: 6, sourceName: new URL(b.home).hostname.replace(/^www\./, '') };
       });
       var se = c.se.map(function (b) {
-        return { id: 'se:' + b.p, kind: 'lit', title: b.t, author: b.a, lang: 'en', format: 'epub', license: ES ? 'Dominio público en EE. UU.' : 'Public domain in the US', home: 'https://standardebooks.org/ebooks/' + b.p, src: 'se', gen: b.g || 'nov', year: b.y === undefined ? null : b.y, pop: b.n || 0, sourceName: 'Standard Ebooks' };
+        return { id: b.id || 'se:' + b.p, kind: 'lit', title: b.t, author: b.a, lang: 'en', format: 'epub', license: ES ? 'Dominio público en EE. UU.' : 'Public domain in the US', home: 'https://standardebooks.org/ebooks/' + b.p, src: 'se', gen: b.g || 'nov', year: b.y === undefined ? null : b.y, pop: b.n || 0, sourceName: 'Standard Ebooks' };
       });
       // Ediciones de la misma obra (`work` en tecnicos.json) en una sola fila: el botón abre la del
       // idioma de la página y las demás salen como «También en…».
@@ -521,7 +529,7 @@
       pintarOrden();
       render();
       // El fondo se pide solo, en segundo plano: con los contadores por género, filtrar sobre 4.000
-      // de 48.000 daría números que no cuadran con la página. El botón queda por si no llega.
+      // de decenas de miles daría números que no cuadran con la página. El botón queda por si no llega.
       if (fondoPendiente > 0) {
         setTimeout(function () {
           var b = root.querySelector('.lib-fondo');

@@ -1,6 +1,6 @@
 // Verifica que las obras del catálogo siguen teniendo fichero en su fuente.
 //
-// El catálogo promete 48.000 obras y nadie comprobaba que los enlaces sigan vivos: Elejandría cambia
+// El catálogo promete decenas de miles de obras y nadie comprobaba que los enlaces sigan vivos: Elejandría cambia
 // el `fichaid` cuando republica una ficha, Gutenberg retira ids de vez en cuando y el espejo puede
 // caerse. Esto recorre las tres fuentes y deja `assets/muestra/verificacion.json` con lo que falla;
 // `catalogo-libros.mjs` lo lee y saca del catálogo lo que ya no se puede abrir.
