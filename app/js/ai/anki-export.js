@@ -16,6 +16,7 @@
 // `front` lleva el texto con huecos {{c1::...}} y `back` la nota extra (opcional).
 
 import { loadJsZip } from '../vendor-loader.js';
+import { guardarLibrerias } from '../vendor-cache.js';
 
 // Ids FIJOS de modelo (timestamp arbitrario reservado): estables entre exports.
 const MODEL_BASIC_ID = 1751800000001;
@@ -39,7 +40,7 @@ function loadSqlJs() {
     if (window.initSqlJs) { resolve(); return; }
     const s = document.createElement('script');
     s.src = 'vendor/sql-wasm-1.13.0.min.js';
-    s.onload = () => resolve();
+    s.onload = () => { void guardarLibrerias('anki'); resolve(); };
     s.onerror = () => reject(new Error('No se pudo cargar sql.js (vendor)'));
     document.head.appendChild(s);
   }).then(() => window.initSqlJs({ locateFile: () => 'vendor/sql-wasm-1.13.0.wasm' }));

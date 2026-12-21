@@ -15,6 +15,8 @@
 // queda con la fórmula en texto limpio —sin los `$` ni las barras invertidas más ruidosas—,
 // que es exactamente lo que se veía antes de todo esto. Nunca una respuesta vacía.
 
+import { guardarLibrerias } from '../vendor-cache.js';
+
 const SRC = 'vendor/temml-0.13.3.min.js';
 let loading = null;
 let scheduled = false;
@@ -78,7 +80,7 @@ function loadTemml() {
   loading = new Promise((resolve, reject) => {
     const el = document.createElement('script');
     el.src = SRC;                       // mismo origen: pasa la CSP `script-src 'self'`
-    el.onload = () => resolve(window.temml);
+    el.onload = () => { void guardarLibrerias('formulas'); resolve(window.temml); };
     el.onerror = () => reject(new Error('temml no disponible'));
     document.head.appendChild(el);
   }).catch((e) => { loading = null; throw e; });   // reintentar en la siguiente fórmula

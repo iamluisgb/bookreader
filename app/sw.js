@@ -1,6 +1,8 @@
 const CACHE_NAME = 'bookreader-v301';
 // Ficheros compartidos con la app (share target) a la espera de que la app los recoja.
 const INBOX = 'bookreader-inbox';
+// NIVEL 1 — el shell: HTML, CSS, fuentes y módulos propios. Se guarda al instalar. Aquí no entra
+// nada de vendor/: eso es el nivel 2 (LIBRERIAS, más abajo).
 const ASSETS = [
   './',
   './index.html',
@@ -68,6 +70,7 @@ const ASSETS = [
   './js/ui/minimap.js',
   './js/ui/command-palette.js',
   './js/vendor-loader.js',
+  './js/vendor-cache.js',
   './js/ai/sheet-height.js',
   './js/ai/gateway-repair.js',
   './js/i18n.js',
@@ -193,51 +196,6 @@ const ASSETS = [
   './js/library/cover-backfill.js',
   './js/library/publish.js',
   './js/library/shelves.js',
-  './vendor/jszip-3.10.1.min.js',
-  './vendor/epub-0.3.93.min.js',
-  './vendor/pdfjs-5.7.284/pdf.min.mjs',
-  './vendor/pdfjs-5.7.284/pdf.worker.min.mjs',
-  './vendor/sql-wasm-1.13.0.min.js',
-  './vendor/sql-wasm-1.13.0.wasm',
-  // Temml solo se carga cuando aparece una fórmula, pero se precachea para que ese momento
-  // también funcione sin red (es un lector offline: la primera fórmula puede ser en el metro).
-  './vendor/temml-0.13.3.min.js',
-  // QR de «Añadir un dispositivo» (ui/pair-dialog.js), cargado bajo demanda.
-  './vendor/qrcode-generator-1.4.4.min.js',
-  // Mermaid (diagramas del chat, js/ai/diagram.js): SOLO los módulos de sequenceDiagram,
-  // flowchart y timeline con layout dagre (~1 MB, ~300 KB gzip). Los demás tipos no se
-  // vendorizan a propósito: si el modelo pide otro, el bloque se queda como código.
-  './vendor/mermaid-12.1.0/mermaid.esm.min.mjs',
-  './vendor/mermaid-12.1.0/chunks/mermaid.esm.min/chunk-2Z4JPSLF.mjs',
-  './vendor/mermaid-12.1.0/chunks/mermaid.esm.min/chunk-7PWWD3R6.mjs',
-  './vendor/mermaid-12.1.0/chunks/mermaid.esm.min/chunk-AUG3JCRX.mjs',
-  './vendor/mermaid-12.1.0/chunks/mermaid.esm.min/chunk-BOZ75642.mjs',
-  './vendor/mermaid-12.1.0/chunks/mermaid.esm.min/chunk-BZANPUPN.mjs',
-  './vendor/mermaid-12.1.0/chunks/mermaid.esm.min/chunk-D36F7FYG.mjs',
-  './vendor/mermaid-12.1.0/chunks/mermaid.esm.min/chunk-D7X22Q6D.mjs',
-  './vendor/mermaid-12.1.0/chunks/mermaid.esm.min/chunk-F6PIGZHG.mjs',
-  './vendor/mermaid-12.1.0/chunks/mermaid.esm.min/chunk-FNR2RGIF.mjs',
-  './vendor/mermaid-12.1.0/chunks/mermaid.esm.min/chunk-GDOATIN3.mjs',
-  './vendor/mermaid-12.1.0/chunks/mermaid.esm.min/chunk-I2GRRCP3.mjs',
-  './vendor/mermaid-12.1.0/chunks/mermaid.esm.min/chunk-JRPEA5MG.mjs',
-  './vendor/mermaid-12.1.0/chunks/mermaid.esm.min/chunk-JUO4FS6R.mjs',
-  './vendor/mermaid-12.1.0/chunks/mermaid.esm.min/chunk-L2B47AAZ.mjs',
-  './vendor/mermaid-12.1.0/chunks/mermaid.esm.min/chunk-MFYRHTYG.mjs',
-  './vendor/mermaid-12.1.0/chunks/mermaid.esm.min/chunk-MIE3LDYP.mjs',
-  './vendor/mermaid-12.1.0/chunks/mermaid.esm.min/chunk-MOTMN5Z2.mjs',
-  './vendor/mermaid-12.1.0/chunks/mermaid.esm.min/chunk-QVIEFLGF.mjs',
-  './vendor/mermaid-12.1.0/chunks/mermaid.esm.min/chunk-SDIBIOXT.mjs',
-  './vendor/mermaid-12.1.0/chunks/mermaid.esm.min/chunk-SQW7XO2P.mjs',
-  './vendor/mermaid-12.1.0/chunks/mermaid.esm.min/chunk-VSAMGZVZ.mjs',
-  './vendor/mermaid-12.1.0/chunks/mermaid.esm.min/chunk-VZ26ENTH.mjs',
-  './vendor/mermaid-12.1.0/chunks/mermaid.esm.min/chunk-Y4VSPPCQ.mjs',
-  './vendor/mermaid-12.1.0/chunks/mermaid.esm.min/chunk-YF46JFGZ.mjs',
-  './vendor/mermaid-12.1.0/chunks/mermaid.esm.min/chunk-YGFIH6F6.mjs',
-  './vendor/mermaid-12.1.0/chunks/mermaid.esm.min/chunk-ZZ52EIBP.mjs',
-  './vendor/mermaid-12.1.0/chunks/mermaid.esm.min/dagre-HGIH6GME.mjs',
-  './vendor/mermaid-12.1.0/chunks/mermaid.esm.min/flowDiagram-RSBMJUOH.mjs',
-  './vendor/mermaid-12.1.0/chunks/mermaid.esm.min/sequenceDiagram-G32E472T.mjs',
-  './vendor/mermaid-12.1.0/chunks/mermaid.esm.min/timeline-definition-N4ULQHJO.mjs',
   './css/temml.css',
   './css/Temml.woff2',
   './manifest.json',
@@ -248,87 +206,255 @@ const ASSETS = [
   './icons/apple-touch-icon.png'
 ];
 
-// DOS cachés, a propósito:
+// NIVEL 2 — las librerías, por grupos (TEC14). Son más de la mitad de los bytes de la app y quien
+// entra por primera vez todavía no ha dicho ni si lee EPUB o PDF, así que NO se bajan al instalar.
+// Un grupo se guarda ENTERO la primera vez que hace falta: al importar o abrir un libro de ese
+// formato, al aparecer la primera fórmula o diagrama, o con «Preparar para sin conexión». Lo pide
+// la página (js/vendor-cache.js).
 //
-//   CACHE_NAME     versionada a mano por despliegue. Código de la app.
-//   STATIC_CACHE   permanente. SOLO vendor/, que va versionado EN EL NOMBRE del fichero
-//                  (pdf-3.11.174.min.js): dos versiones distintas nunca comparten URL,
-//                  así que no hay nada que invalidar y guardarlo para siempre es exacto.
+// `familia` reconoce CUALQUIER versión de la librería: sirve para saber si este dispositivo ya la
+// usaba (y entonces una actualización trae la nueva) y para retirar la vieja cuando la nueva está.
+// Los nombres llevan la versión, y tiene que seguir siendo así: es lo único que impide que la
+// copia vieja tape a la nueva (lo vigila tests/sw-precache.spec.ts).
+const LIBRERIAS = {
+  epub: {
+    familia: /\/vendor\/(?:epub|jszip)-/,
+    ficheros: [
+      './vendor/jszip-3.10.1.min.js',
+      './vendor/epub-0.3.93.min.js',
+    ],
+  },
+  // Con los wasm (JPEG 2000, JBIG2, color): sin ellos, un PDF escaneado se abre sin red pero con
+  // las páginas en blanco.
+  pdf: {
+    familia: /\/vendor\/(?:pdfjs-|pdf-|pdf\.worker-)/,
+    ficheros: [
+      './vendor/pdfjs-5.7.284/pdf.min.mjs',
+      './vendor/pdfjs-5.7.284/pdf.worker.min.mjs',
+      './vendor/pdfjs-5.7.284/wasm/jbig2.wasm',
+      './vendor/pdfjs-5.7.284/wasm/openjpeg.wasm',
+      './vendor/pdfjs-5.7.284/wasm/qcms_bg.wasm',
+    ],
+  },
+  formulas: {
+    familia: /\/vendor\/temml-/,
+    ficheros: ['./vendor/temml-0.13.3.min.js'],
+  },
+  // Mermaid (diagramas del chat, js/ai/diagram.js): SOLO los módulos de sequenceDiagram,
+  // flowchart y timeline con layout dagre (~1 MB, ~300 KB gzip). Los demás tipos no se
+  // vendorizan a propósito: si el modelo pide otro, el bloque se queda como código.
+  diagramas: {
+    familia: /\/vendor\/mermaid-/,
+    ficheros: [
+      './vendor/mermaid-12.1.0/mermaid.esm.min.mjs',
+      './vendor/mermaid-12.1.0/chunks/mermaid.esm.min/chunk-2Z4JPSLF.mjs',
+      './vendor/mermaid-12.1.0/chunks/mermaid.esm.min/chunk-7PWWD3R6.mjs',
+      './vendor/mermaid-12.1.0/chunks/mermaid.esm.min/chunk-AUG3JCRX.mjs',
+      './vendor/mermaid-12.1.0/chunks/mermaid.esm.min/chunk-BOZ75642.mjs',
+      './vendor/mermaid-12.1.0/chunks/mermaid.esm.min/chunk-BZANPUPN.mjs',
+      './vendor/mermaid-12.1.0/chunks/mermaid.esm.min/chunk-D36F7FYG.mjs',
+      './vendor/mermaid-12.1.0/chunks/mermaid.esm.min/chunk-D7X22Q6D.mjs',
+      './vendor/mermaid-12.1.0/chunks/mermaid.esm.min/chunk-F6PIGZHG.mjs',
+      './vendor/mermaid-12.1.0/chunks/mermaid.esm.min/chunk-FNR2RGIF.mjs',
+      './vendor/mermaid-12.1.0/chunks/mermaid.esm.min/chunk-GDOATIN3.mjs',
+      './vendor/mermaid-12.1.0/chunks/mermaid.esm.min/chunk-I2GRRCP3.mjs',
+      './vendor/mermaid-12.1.0/chunks/mermaid.esm.min/chunk-JRPEA5MG.mjs',
+      './vendor/mermaid-12.1.0/chunks/mermaid.esm.min/chunk-JUO4FS6R.mjs',
+      './vendor/mermaid-12.1.0/chunks/mermaid.esm.min/chunk-L2B47AAZ.mjs',
+      './vendor/mermaid-12.1.0/chunks/mermaid.esm.min/chunk-MFYRHTYG.mjs',
+      './vendor/mermaid-12.1.0/chunks/mermaid.esm.min/chunk-MIE3LDYP.mjs',
+      './vendor/mermaid-12.1.0/chunks/mermaid.esm.min/chunk-MOTMN5Z2.mjs',
+      './vendor/mermaid-12.1.0/chunks/mermaid.esm.min/chunk-QVIEFLGF.mjs',
+      './vendor/mermaid-12.1.0/chunks/mermaid.esm.min/chunk-SDIBIOXT.mjs',
+      './vendor/mermaid-12.1.0/chunks/mermaid.esm.min/chunk-SQW7XO2P.mjs',
+      './vendor/mermaid-12.1.0/chunks/mermaid.esm.min/chunk-VSAMGZVZ.mjs',
+      './vendor/mermaid-12.1.0/chunks/mermaid.esm.min/chunk-VZ26ENTH.mjs',
+      './vendor/mermaid-12.1.0/chunks/mermaid.esm.min/chunk-Y4VSPPCQ.mjs',
+      './vendor/mermaid-12.1.0/chunks/mermaid.esm.min/chunk-YF46JFGZ.mjs',
+      './vendor/mermaid-12.1.0/chunks/mermaid.esm.min/chunk-YGFIH6F6.mjs',
+      './vendor/mermaid-12.1.0/chunks/mermaid.esm.min/chunk-ZZ52EIBP.mjs',
+      './vendor/mermaid-12.1.0/chunks/mermaid.esm.min/dagre-HGIH6GME.mjs',
+      './vendor/mermaid-12.1.0/chunks/mermaid.esm.min/flowDiagram-RSBMJUOH.mjs',
+      './vendor/mermaid-12.1.0/chunks/mermaid.esm.min/sequenceDiagram-G32E472T.mjs',
+      './vendor/mermaid-12.1.0/chunks/mermaid.esm.min/timeline-definition-N4ULQHJO.mjs',
+    ],
+  },
+  // Exportar un mazo a Anki.
+  anki: {
+    familia: /\/vendor\/sql-wasm-/,
+    ficheros: [
+      './vendor/sql-wasm-1.13.0.min.js',
+      './vendor/sql-wasm-1.13.0.wasm',
+      './vendor/jszip-3.10.1.min.js',
+    ],
+  },
+  // QR de «Añadir un dispositivo» (ui/pair-dialog.js).
+  qr: {
+    familia: /\/vendor\/qrcode-generator-/,
+    ficheros: ['./vendor/qrcode-generator-1.4.4.min.js'],
+  },
+};
+
+// DOS cachés, una por nivel:
 //
-// Antes había una sola, y `activate` la purgaba entera en cada despliegue: cambiar una
-// línea de un .js obligaba a volver a bajar pdf.worker (1 MB), sql-wasm.wasm (648 KB) y
-// el resto de vendor. 2,5 MB reconstruidos para no cambiar ninguno de ellos.
+//   CACHE_NAME     versionada a mano por despliegue. El shell.
+//   STATIC_CACHE   permanente: un despliegue no la toca. SOLO vendor/, que va versionado EN EL
+//                  NOMBRE (pdfjs-5.7.284/): dos versiones distintas nunca comparten URL, así
+//                  que guardarla para siempre es exacto.
 //
 // Lo que NO entra en la permanente, y es deliberado: fuentes e iconos (sus nombres NO
 // llevan versión: cambiar icon-192.png reutiliza la URL, y en una caché permanente
 // cache-first el icono viejo se quedaría para siempre), y build.json/manifest.json, que
 // cambian sin cambiar de nombre —build.json lleva el commit desplegado, que es justo lo
 // que comprueba el humo—. Todo eso sigue en la caché versionada, que un despliegue
-// renueva; son 116 KB de fuentes y unos iconos, no los megas que costaba vendor. El
-// tráfico de esos sí se recorta, pero por cabeceras HTTP (ver `_headers`).
+// renueva. El tráfico de esos sí se recorta, pero por cabeceras HTTP (ver `_headers`).
 const STATIC_CACHE = 'bookreader-static';
 
 function esAssetVersionado(pathname) {
   return /\/vendor\//.test(pathname);
 }
 
+const absoluta = (u) => new URL(u, self.registration.scope).href;
+
 self.addEventListener('install', (event) => {
-  event.waitUntil(Promise.all([
-    caches.open(CACHE_NAME).then(c => precache(c, ASSETS.filter(u => !esAssetVersionado(u)))),
-    caches.open(STATIC_CACHE).then(c => precache(c, ASSETS.filter(esAssetVersionado), { soloSiFalta: true })),
-  ]));
+  event.waitUntil(instalar());
   self.skipWaiting();
 });
+
+async function instalar() {
+  // Antes que nada, y sin red: lo que ya esté en el dispositivo pasa a la caché permanente.
+  await rescatarLibrerias().catch(() => {});
+  let faltan = await bajarTodo(ASSETS);
+  // En la primera instalación vale con lo que haya llegado: no hay nada que perder.
+  if (!faltan.length || !self.registration.active) return;
+  // En una ACTUALIZACIÓN, si se ha ido la red a medias no se instala: activar esta versión borraría
+  // la anterior, que está entera, y dejaría una coja justo cuando no hay red para completarla. El
+  // navegador lo reintenta en la próxima visita. Si hay red y aun así falta algo (un 404, un
+  // bloqueador que corta analytics.js), esperar no lo arregla: se sigue sin ello.
+  if (await hayRed()) faltan = await bajarTodo(faltan);
+  if (faltan.length && !await hayRed()) throw new Error(`Actualización a medias: ${faltan.length} ficheros sin bajar`);
+}
+
+async function bajarTodo(shell) {
+  const r = await Promise.all([caches.open(CACHE_NAME).then((c) => precache(c, shell.filter((u) => !esAssetVersionado(u)))), renovarLibrerias()]);
+  return r.flat();
+}
+
+async function hayRed() {
+  try { await fetch('./manifest.json', { cache: 'no-store' }); return true; } catch { return false; }
+}
 
 // Uno a uno, no `addAll`. addAll es ATÓMICO: un solo recurso que falle —una entrada
 // que quedó obsoleta al renombrar un fichero, un 404 puntual— aborta el precache
 // ENTERO y deja al usuario sin NADA offline. En un lector offline eso es perder la
-// app por perder un icono. Aquí un fallo cuesta ese recurso y ya; los demás se
-// guardan igual, y lo que faltó se avisa en consola.
+// app por perder un icono. Aquí un 404 cuesta ese recurso y ya; los demás se guardan
+// igual, y lo que faltó se avisa en consola.
 //
 // Que la lista no se quede corta lo vigila tests/sw-precache.spec.ts: es a mano, y
 // ya se había desincronizado (tres módulos en uso sin precachear).
 //
-// `soloSiFalta` es lo que hace barato el despliegue en la caché permanente: lo que ya
-// está guardado bajo esa URL es, por definición, el mismo contenido, así que no se
-// vuelve a pedir. Sin esto, dos cachés no ahorrarían nada.
-async function precache(cache, urls, { soloSiFalta = false } = {}) {
+// Devuelve lo que no se pudo guardar.
+async function precache(cache, urls) {
   const fallidos = [];
   await Promise.all(urls.map(async (url) => {
     try {
-      if (soloSiFalta && await cache.match(url)) return;
-      // `reload`: descargar del servidor, no de la caché HTTP del navegador. Con el «Browser
-      // Cache TTL» de 4 h de la zona, una caché versionada NUEVA se llenaba con el JS VIEJO
-      // y subir CACHE_NAME no servía de nada.
-      await cache.add(new Request(url, { cache: 'reload' }));
+      // `no-cache`: preguntar siempre al servidor. Con el «Browser Cache TTL» de 4 h de la zona,
+      // fiarse de la caché HTTP llenaba una versión NUEVA con el JS VIEJO. Y no `reload`, que
+      // volvía a bajar entero lo que la página acaba de pedir: aquí eso es un 304.
+      await cache.add(new Request(url, { cache: 'no-cache' }));
     } catch { fallidos.push(url); }
   }));
   if (fallidos.length) console.warn('[sw] no se pudieron precachear:', fallidos);
+  return fallidos;
 }
 
-// Libs que ya no usa ninguna versión: la caché permanente no se poda sola (su contenido no
-// caduca), así que lo que se jubila se borra a mano al activar.
-const VENDOR_JUBILADO = [
-  './vendor/pdf-3.11.174.min.js',
-  './vendor/pdf.worker-3.11.174.min.js',
-];
+// Copia a la caché permanente las librerías que sigan en una caché de código antigua: hasta la
+// v113 iban juntas, y `activate` borra esas cachés enteras.
+async function rescatarLibrerias() {
+  const permanente = await caches.open(STATIC_CACHE);
+  for (const nombre of await caches.keys()) {
+    if (!/^bookreader-v\d+$/.test(nombre)) continue;
+    const vieja = await caches.open(nombre);
+    for (const req of await vieja.keys()) {
+      if (!esAssetVersionado(new URL(req.url).pathname) || await permanente.match(req)) continue;
+      const res = await vieja.match(req);
+      if (res) await permanente.put(req, res);
+    }
+  }
+}
+
+// Al actualizar: las librerías que este dispositivo YA usaba se traen en su versión de ahora,
+// para que quien leía PDF sin red los siga leyendo aunque pdf.js haya cambiado. Si la versión es
+// la misma no baja nada. Los grupos que nunca usó se quedan sin bajar.
+async function renovarLibrerias() {
+  const guardadas = (await (await caches.open(STATIC_CACHE)).keys()).map((r) => new URL(r.url).pathname);
+  const enUso = Object.keys(LIBRERIAS).filter((g) => guardadas.some((p) => LIBRERIAS[g].familia.test(p)));
+  return (await Promise.all(enUso.map(guardarGrupo))).flat();
+}
+
+// Guarda un grupo entero; lo que ya está no se vuelve a pedir. Devuelve lo que no se pudo bajar.
+async function guardarGrupo(grupo) {
+  const cache = await caches.open(STATIC_CACHE);
+  const faltan = [];
+  await Promise.all(LIBRERIAS[grupo].ficheros.map(async (url) => {
+    try {
+      if (await cache.match(url)) return;
+      // Sin `no-cache`: la versión va en la URL, y si la página acaba de usar la librería sale
+      // de la caché HTTP sin bajar nada.
+      const res = await fetch(url);
+      if (!sirveComoLibreria(res)) throw new Error(String(res.status));
+      await cache.put(url, res);
+    } catch { faltan.push(url); }
+  }));
+  return faltan;
+}
+
+// Lo que entra en la permanente no sale solo: una página de error servida con 200 en el sitio de
+// una librería se quedaría para siempre.
+function sirveComoLibreria(res) {
+  return !!res && res.ok && !/text\/html/.test(res.headers.get('content-type') || '');
+}
+
+// Retira las versiones viejas, y solo cuando la nueva está completa: si no lo está, sobran unos
+// KB; al revés, faltaría la librería.
+async function podarLibrerias() {
+  const cache = await caches.open(STATIC_CACHE);
+  const guardadas = await cache.keys();
+  const vigentes = new Set(Object.values(LIBRERIAS).flatMap((g) => g.ficheros.map(absoluta)));
+  for (const { familia, ficheros } of Object.values(LIBRERIAS)) {
+    const completo = (await Promise.all(ficheros.map((u) => cache.match(u)))).every(Boolean);
+    if (!completo) continue;
+    // La carpeta de la versión vigente también vale: ahí hay ficheros que se guardan al usarse.
+    const carpetas = ficheros.map((u) => absoluta(u).match(/^.*\/vendor\/[^/]+\//)?.[0]).filter(Boolean);
+    await Promise.all(guardadas
+      .filter((r) => familia.test(new URL(r.url).pathname) && !vigentes.has(r.url) && !carpetas.some((c) => r.url.startsWith(c)))
+      .map((r) => cache.delete(r)));
+  }
+}
 
 self.addEventListener('activate', (event) => {
-  event.waitUntil(
-    caches.open(STATIC_CACHE)
-      .then(c => Promise.all(VENDOR_JUBILADO.map(u => c.delete(new URL(u, self.registration.scope).href))))
-      .catch(() => {})
-      .then(() => caches.keys()).then(keys =>
-      // Se purgan las generaciones VIEJAS de la caché de código. La permanente
-      // (STATIC_CACHE) sobrevive: su contenido no puede quedar obsoleto sin cambiar
-      // de URL, y rehacerla era el grueso del coste de cada despliegue.
-      Promise.all(keys
-        // INBOX tampoco: puede tener un fichero compartido esperando a que la app arranque.
-        .filter(k => k !== CACHE_NAME && k !== STATIC_CACHE && k !== INBOX)
-        .map(k => caches.delete(k)))
-    )
-  );
+  event.waitUntil((async () => {
+    // Otra vez, por si la versión anterior guardó alguna mientras esta se instalaba. Si la copia
+    // falla (sin espacio), las cachés viejas se quedan hasta el próximo despliegue.
+    await rescatarLibrerias();
+    await podarLibrerias().catch(() => {});
+    // Se purgan las generaciones VIEJAS del shell. Sobreviven la permanente e INBOX, que puede
+    // tener un fichero compartido esperando a que la app arranque.
+    await Promise.all((await caches.keys())
+      .filter((k) => k !== CACHE_NAME && k !== STATIC_CACHE && k !== INBOX)
+      .map((k) => caches.delete(k)));
+  })());
   self.clients.claim();
+});
+
+// La página pide guardar grupos de librerías (js/vendor-cache.js) y espera la respuesta.
+self.addEventListener('message', (event) => {
+  const { type, grupos } = event.data || {};
+  if (type !== 'guardar-librerias') return;
+  const validos = (grupos || []).filter((g) => Object.hasOwn(LIBRERIAS, g));
+  event.waitUntil(Promise.all(validos.map(guardarGrupo))
+    .then((r) => r.flat(), () => validos)
+    .then((faltan) => event.ports[0]?.postMessage({ faltan })));
 });
 
 // Estrategia por tipo de recurso (solo GET http(s) del mismo origen; el POST al LLM, los
@@ -340,8 +466,7 @@ self.addEventListener('activate', (event) => {
 //    tras actualizar (p. ej. paginación/scroll sin responder). Network-first garantiza que,
 //    estando online, se sirve SIEMPRE la última versión y COHERENTE; offline sigue desde caché.
 //  - LIBS Y ASSETS INMUTABLES (vendor/, fuentes, iconos, wasm): CACHE-FIRST. Van versionados
-//    por nombre de archivo (p. ej. pdf-3.11.174.min.js): solo cambian al añadir uno nuevo, lo
-//    que ya obliga a bumpear CACHE_NAME. Cache-first = arranque rápido y offline.
+//    por nombre de archivo (p. ej. pdfjs-5.7.284/). Cache-first = arranque rápido y offline.
 function isImmutableAsset(pathname) {
   return /\/(?:vendor|fonts|icons)\//.test(pathname) || /\.(?:woff2?|wasm|png|svg|json)$/.test(pathname);
 }
@@ -367,7 +492,8 @@ async function cacheFirst(req, cache) {
   const cached = await cache.match(req);
   if (cached) return cached;
   const res = await fetch(req);
-  if (res && res.ok) cache.put(req, res.clone());
+  const guardable = esAssetVersionado(new URL(req.url).pathname) ? sirveComoLibreria(res) : res && res.ok;
+  if (guardable) cache.put(req, res.clone());
   return res;
 }
 
