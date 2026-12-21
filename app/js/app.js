@@ -9,6 +9,7 @@ import * as AiDB from './ai/db.js';
 import { hydrateIcons, icon } from './ui/icons.js';
 import { setSidebar, toggleSidebar, initSidebarState } from './ui/sidebar.js';
 import { initReadingPop, isReadingPopOpen } from './ui/reading-pop.js';
+import * as Samples from './samples.js';
 import { brandMark, startBookSplash, buildVersion, vigilarBuild } from './ui/brand.js';
 import { mergeFileMeta, editBookMeta } from './library/book-meta.js';
 import { countBookWords, countPdfWords, updateProgressDetail, getCurrentPct, WORDS_PER_LOCATION } from './progress.js';
@@ -167,7 +168,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // Ficheros compartidos desde otra app (Android) o abiertos con doble clic (PWA de escritorio).
   import('./inbox.js').then(m => m.init(loadFile)).catch(e => console.warn('inbox:', e));
   // Libros de la muestra pública: `/app/?sample=<id>` los pide y los abre (js/samples.js).
-  import('./samples.js').then(m => m.init(loadFile)).catch(e => console.warn('samples:', e));
+  void Samples.init(loadFile);
   registerServiceWorker();
   calentarModulosGrandes();
 });
@@ -1888,7 +1889,7 @@ async function explainDrm(kind) {
   }
 }
 
-async function loadFile(file) {
+async function loadFile(file, { source = 'import' } = {}) {
   // Por el contenido, no por el nombre: lo que llega por WhatsApp puede venir como .zip
   // o sin extensión (ver file-kind.js).
   const ext = await kindOf(file);
@@ -1916,6 +1917,7 @@ async function loadFile(file) {
     if (drm) { await explainDrm(drm); return; }
   }
 
+  const firstBook = Library.hasBooks().then((some) => !some, () => false);   // antes de guardarlo
   const fileBaseId = file.name.replace(/\.[^.]+$/, '');
   // Hash estable del contenido: id canónico para biblioteca, agente Y subrayados/marcadores.
   const id = await AiDB.hashBuffer(buffer);
@@ -1947,6 +1949,8 @@ async function loadFile(file) {
   if (!currentBook || currentBook.id !== id) return;   // salió durante la carga
   writeRoute(id, currentLoc());   // deep-link del libro recién abierto (pushState)
   window.brTrack?.('Book imported', { format: ext });   // embudo (analytics.js)
+  // ¿La entrada es un libro del catálogo o uno suyo? Solo el origen: ni título ni id.
+  if (await firstBook) window.brTrackOnce?.('first_book', 'First book', { source });
 }
 
 let totalWords = 0;

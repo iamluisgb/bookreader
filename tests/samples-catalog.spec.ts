@@ -19,6 +19,8 @@ async function fuentes(page) {
   // El servidor de los tests sirve `app/`, así que los assets de la biblioteca se enrutan a mano,
   // igual que el catálogo.
   const MUESTRA = path.join(__dirname, '..', 'assets', 'muestra');
+  for (const f of ['manifest.json', 'standard-ebooks.json']) await page.route('**/assets/muestra/' + f, (r) => r.fulfill({ path: path.join(MUESTRA, f), contentType: 'application/json' }));
+  await page.route('**/assets/muestra/frankenstein.epub', (r) => { pedidas.push('frankenstein'); return r.fulfill({ path: EPUB, contentType: 'application/epub+zip' }); });
   await page.route('**/assets/muestra/wikisource.json', (r) => r.fulfill({ path: path.join(MUESTRA, 'wikisource.json'), contentType: 'application/json' }));
   await page.route('**/assets/muestra/wikisource/*.epub', (r) => r.fulfill({ path: path.join(MUESTRA, 'wikisource', decodeURIComponent(new URL(r.request().url()).pathname.split('/').pop()!)), contentType: 'application/epub+zip' }));
   await page.route('https://standardebooks.org/**', (r) => { pedidas.push(r.request().url()); return r.fulfill({ path: EPUB, headers: CORS }); });
@@ -27,13 +29,21 @@ async function fuentes(page) {
   return pedidas;
 }
 
-test('un clásico de Standard Ebooks se baja de su web y se abre', async ({ page }) => {
+// Ya no se ofrecen, pero quedan enlaces antiguos: si su web vuelve a dar el fichero, se abren solos.
+test('un enlace antiguo de Standard Ebooks se sigue pidiendo a su web', async ({ page }) => {
+  const pedidas = await fuentes(page);
+  await page.goto('/index.html?sample=' + encodeURIComponent('se:bram-stoker/dracula'));
+  await expect(page.locator('body')).toHaveClass(/reading/, { timeout: 15000 });
+  expect(pedidas).toEqual(['https://standardebooks.org/ebooks/bram-stoker/dracula/downloads/bram-stoker_dracula.epub?source=download']);
+  // La marca se quita: recargar no vuelve a importar.
+  expect(new URL(page.url()).searchParams.get('sample')).toBeNull();
+});
+
+test('el enlace antiguo de una edición de Standard Ebooks que servimos nosotros abre la nuestra', async ({ page }) => {
   const pedidas = await fuentes(page);
   await page.goto('/index.html?sample=' + encodeURIComponent('se:mary-shelley/frankenstein'));
   await expect(page.locator('body')).toHaveClass(/reading/, { timeout: 15000 });
-  expect(pedidas).toEqual(['https://standardebooks.org/ebooks/mary-shelley/frankenstein/downloads/mary-shelley_frankenstein.epub?source=download']);
-  // La marca se quita: recargar no vuelve a importar.
-  expect(new URL(page.url()).searchParams.get('sample')).toBeNull();
+  expect(pedidas).toEqual(['frankenstein']);
 });
 
 test('un técnico sin CORS pasa por el Worker y un PDF se abre como PDF', async ({ page }) => {

@@ -3,6 +3,52 @@
 Registro histórico de lo entregado. Lo **pendiente** vive en [`BACKLOG.md`](BACKLOG.md).
 Los IDs (`E*`, `F*`, `T*`, `B*`) se conservan para trazar con el histórico de git.
 
+## 2026-12-21 — El catálogo solo ofrece libros que se abren (P40)
+
+Standard Ebooks contesta una página web en vez del EPUB: sus libros, que encabezaban `/samples/`, no se
+abrían.
+
+- **Fuera del catálogo sus 1.546 libros**: listas, buscador, géneros, filtros y recuentos. Un solo
+  interruptor los devuelve, `OFRECER_SE` en `scripts/catalogo-libros.mjs`. Se quedan Frankenstein y The
+  Time Machine, que servimos nosotros. El listado completo pasa a `assets/muestra/standard-ebooks.json`
+  y los enlaces antiguos `?sample=se:…` siguen avisando y llevando a su web.
+- **571 obras vuelven por Gutenberg** (Dracula, Pride and Prejudice, Sherlock Holmes…): se descartaban
+  por repetidas. Conservan la popularidad que tenían en Standard Ebooks para no hundirse en la lista.
+- **`/samples/` abre con diez títulos conocidos y rápidos** (`PORTADA_EN`), medidos en producción entre
+  0,9 y 3,2 s. Al buscar manda lo que mejor casa.
+- **Las cifras son las reales**: 47.711 obras, «47.000» en las dos páginas, sus metadatos y la biblioteca
+  vacía. `scripts/test/catalogo-ofrecido.test.mjs` falla si el texto y el catálogo dejan de cuadrar.
+- **`smoke:muestras` prueba todas las fuentes ofrecidas**: se suman la portada, los técnicos, los ficheros
+  propios y Standard Ebooks si vuelve. Falla si algo no es un EPUB o PDF, o si aparece una fuente sin
+  probar.
+- **Al publicar, el Worker `libros` va antes que Pages**: lleva dentro la lista de ids, y sin él las 571
+  obras recuperadas dan 404.
+
+## 2026-12-21 — La biblioteca vacía ofrece libros listos para leer (P40 F1)
+
+Quien abría la app por primera vez veía «Tu biblioteca está vacía» y un botón para subir un libro, sin
+ninguna mención al catálogo de 48.000 libros libres.
+
+- **Cuatro libros a un toque y el enlace al catálogo**, en el idioma de la app
+  (`emptyHtml` en `app/js/library/view.js`, lista en `app/js/samples.js`). En español: Pro Git,
+  Soliloquios, Los nueve libros de la historia y Niebla. En inglés: Eloquent JavaScript, Producing Open
+  Source Software, Frankenstein y The Time Machine. Medidos en producción en frío: entre 1,3 y 2,9 s.
+- **Solo si está vacía de verdad**: no en filtros ni búsquedas, ni antes de que acabe el primer ciclo
+  de sync, ni si el sync falla.
+- **Subir un libro se decía tres veces en móvil.** «Primeros pasos» y la barra de buscar y ordenar no
+  salen sin libros; la tarjeta aparece con el primero, con el objetivo pendiente.
+- **La espera dice qué libro es** y enseña una barra con los MB y un botón para cancelar, a pantalla
+  completa. Antes: «Descargando «Gutenberg #2000»…» sobre la biblioteca vacía. El título del enlace se
+  pinta siempre como texto.
+- **Si falla, hay salida**: reintentar, ir al catálogo o volver. Una página web donde tocaba un libro
+  se detecta por sus primeros bytes; antes el lector se quedaba en blanco. Hoy les pasa a los 1.548 de
+  Standard Ebooks (BACKLOG P40).
+- **El Quijote tardaba 14 s por su fuente**: el espejo de Gutenberg sirve a ~74 KB/s, con y sin nuestro
+  Worker. En el orden por defecto de `/samples/` y `/es/muestra/`, a igual demanda van antes las fuentes
+  rápidas (`assets/landing/catalogo.js`): `/es/muestra/` abre ahora con Noches blancas (2,3 s).
+- **Embudo**: evento «First book» con `source: sample | import`, sin título ni id.
+- Tests: `tests/primer-libro.spec.ts` (14), con la red simulada; `tests/p30-discovery.spec.ts` al día.
+
 ## 2026-12-20 — Sync: registros sin IP ni rutas, y 4 GiB de espacio (MON4)
 
 - **Lo que dice `/privacy/` pasa a ser verdad en el sync.** Se apagan los registros de invocación de
