@@ -33,8 +33,9 @@ export const catalogUrl = () => (getLang() === 'es' ? '../es/muestra/' : '../sam
 // Los que ofrece la biblioteca vacía (library/view.js). Elegidos midiendo en producción, en frío
 // (2026-12-20, BACKLOG P40): todos abren en menos de 4 s. Van en el idioma de la app, uno técnico
 // con licencia abierta y el resto en dominio público (autor y traductor). Salen de nuestro propio
-// sitio o de GitHub; nada de Gutenberg (su espejo da ~74 KB/s) ni de Standard Ebooks (desde
-// diciembre contesta una página en vez del fichero).
+// sitio o de GitHub. De Gutenberg solo pg:71, que pesa 104 KB (su espejo da ~74 KB/s), hasta que
+// The Time Machine sea de dominio público en España (1-ene-2027, BACKLOG P40). Nada de Standard
+// Ebooks: desde diciembre contesta una página en vez del fichero.
 const PRIMEROS = {
   es: [
     { id: 'tec:progit-es', title: 'Pro Git', author: 'Scott Chacon, Ben Straub', tema: 'Programación' },
@@ -46,7 +47,7 @@ const PRIMEROS = {
     { id: 'tec:eloquent-js', title: 'Eloquent JavaScript', author: 'Marijn Haverbeke', tema: 'Programación' },
     { id: 'tec:producing-oss', title: 'Producing Open Source Software', author: 'Karl Fogel', tema: 'Gestión de proyectos' },
     { id: 'frankenstein', title: 'Frankenstein', author: 'Mary Shelley', tema: 'Novela' },
-    { id: 'time-machine', title: 'The Time Machine', author: 'H. G. Wells', tema: 'Novela' },
+    { id: 'pg:71', title: 'Civil Disobedience', author: 'Henry David Thoreau', tema: 'Filosofía' },
   ],
 };
 export const primeros = () => PRIMEROS[getLang()];

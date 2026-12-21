@@ -1,7 +1,7 @@
 // Lo que la biblioteca libre dice de sí misma tiene que ser lo que ofrece.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 
 const leer = (f) => readFileSync(new URL(`../../${f}`, import.meta.url), 'utf8');
 const json = (f) => JSON.parse(leer(`assets/muestra/${f}`));
@@ -48,4 +48,14 @@ test('la portada solo lleva libros del catálogo', () => {
   const ids = new Set([...cat.se.map((b) => b.id), ...cat.tecnicos.map((b) => `tec:${b.id}`), ...cat.pgIds.map((n) => `pg:${n}`)]);
   assert.ok(cat.portada.length >= 8);
   for (const id of cat.portada) assert.ok(ids.has(id), id);
+});
+
+// Regla del sitio: dominio público en España, o sea, firmantes muertos antes de 1946. Wells murió en 1946,
+// así que hasta el 1-ene-2027 no se ofrece (BACKLOG P40). Al reponerlo, este test se borra.
+test('The Time Machine no se ofrece ni se publica todavía', () => {
+  assert.ok(!manifest.some((b) => /wells/i.test(b.author)));
+  assert.ok(!cat.se.some((b) => /h-g-wells/.test(b.p)));
+  assert.ok(!cat.portada.includes('time-machine'));
+  assert.ok(!existsSync(new URL('../../assets/muestra/time-machine.epub', import.meta.url)));
+  for (const f of ['samples/index.html', 'es/muestra/index.html', 'app/js/samples.js']) assert.doesNotMatch(leer(f), /sample=time-machine|id: 'time-machine'|time-machine\.epub/, f);
 });
