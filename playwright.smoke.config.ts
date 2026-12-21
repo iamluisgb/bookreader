@@ -5,5 +5,14 @@ import base from './playwright.config';
 export default {
   ...base,
   webServer: [],
-  use: { ...base.use, baseURL: undefined },
+  // `umami.disabled` lo respeta el propio tracker (u/s.js): sin esto cada despliegue deja en la
+  // analítica visitas que no son de nadie.
+  use: {
+    ...base.use,
+    baseURL: undefined,
+    storageState: {
+      cookies: [],
+      origins: [{ origin: 'https://bookreader.raiatech.com', localStorage: [{ name: 'umami.disabled', value: '1' }] }],
+    },
+  },
 };
