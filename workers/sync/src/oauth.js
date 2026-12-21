@@ -28,6 +28,7 @@
 
 import * as C from '../../../app/js/sync/sync-crypto.js';
 import { sha256Hex, randomId, userIdOf } from './index.js';
+import { anotar } from './registro.js';
 import { wrap, unwrap, storeToken, keyOpens, normScopes, SCOPES } from './mcp.js';
 
 const REQUEST_TTL_MS = 15 * 60 * 1000;
@@ -135,7 +136,8 @@ function isCimdId(id) {
   }
 }
 
-// Devuelve { client } o { reason } con el motivo legible: el error de /authorize lo enseña.
+// Devuelve { client } o { reason, motivo }: el texto legible, que enseña el error de /authorize, y
+// la palabra que va al registro (registro.js).
 // OJO: en Workers `redirect: 'error'` LANZA («won't be implemented … use "manual"»), así que
 // con él todos los clientes CIMD salían «desconocidos» en producción (claude.ai entre ellos).
 // Se pide con `manual` y un 3xx se rechaza: el documento tiene que estar en su propia URL.
@@ -144,26 +146,26 @@ async function cimdClient(id, fetchImpl) {
   try {
     res = await fetchImpl(id, { headers: { Accept: 'application/json' }, redirect: 'manual', signal: AbortSignal.timeout(CIMD_TIMEOUT_MS) });
   } catch (e) {
-    return { reason: 'no se pudo descargar su documento de metadatos (' + String(e?.message || e).slice(0, 120) + ')' };
+    return { motivo: 'cimd_inaccesible', reason: 'no se pudo descargar su documento de metadatos (' + String(e?.message || e).slice(0, 120) + ')' };
   }
-  if (res.status >= 300 && res.status < 400) return { reason: 'su documento de metadatos redirige (HTTP ' + res.status + '); tiene que servirse en la URL del client_id' };
-  if (!res.ok) return { reason: 'su documento de metadatos responde HTTP ' + res.status };
+  if (res.status >= 300 && res.status < 400) return { motivo: 'cimd_redirige', reason: 'su documento de metadatos redirige (HTTP ' + res.status + '); tiene que servirse en la URL del client_id' };
+  if (!res.ok) return { motivo: 'cimd_http', reason: 'su documento de metadatos responde HTTP ' + res.status };
   const text = await res.text();
-  if (text.length > CIMD_MAX_BYTES) return { reason: 'su documento de metadatos pasa de ' + CIMD_MAX_BYTES / 1024 + ' KB' };
+  if (text.length > CIMD_MAX_BYTES) return { motivo: 'cimd_grande', reason: 'su documento de metadatos pasa de ' + CIMD_MAX_BYTES / 1024 + ' KB' };
   let doc;
-  try { doc = JSON.parse(text); } catch { return { reason: 'su documento de metadatos no es JSON' }; }
-  if (!doc || doc.client_id !== id) return { reason: 'el client_id de su documento no es su URL' };
+  try { doc = JSON.parse(text); } catch { return { motivo: 'cimd_no_json', reason: 'su documento de metadatos no es JSON' }; }
+  if (!doc || doc.client_id !== id) return { motivo: 'cimd_id_distinto', reason: 'el client_id de su documento no es su URL' };
   const uris = Array.isArray(doc.redirect_uris) ? doc.redirect_uris.filter((u) => typeof u === 'string' && okRedirect(u)) : [];
-  if (!uris.length) return { reason: 'su documento no trae redirect_uris válidas (https, o http a localhost)' };
+  if (!uris.length) return { motivo: 'cimd_sin_redirect', reason: 'su documento no trae redirect_uris válidas (https, o http a localhost)' };
   const name = (typeof doc.client_name === 'string' && doc.client_name.trim().slice(0, 100)) || new URL(id).host;
   return { client: { id, name, redirect_uris: uris } };
 }
 
 async function clientOf(env, id, fetchImpl) {
-  if (!id) return { reason: 'falta client_id' };
+  if (!id) return { motivo: 'cliente_sin_id', reason: 'falta client_id' };
   if (isCimdId(id)) return cimdClient(id, fetchImpl);
   const row = await env.DB.prepare('SELECT id, name, redirect_uris FROM oauth_clients WHERE id = ?').bind(id).first();
-  if (!row) return { reason: 'no está registrado aquí (registro dinámico perdido o de otro servidor)' };
+  if (!row) return { motivo: 'cliente_no_registrado', reason: 'no está registrado aquí (registro dinámico perdido o de otro servidor)' };
   return { client: { id: row.id, name: row.name, redirect_uris: JSON.parse(row.redirect_uris) } };
 }
 
@@ -208,25 +210,24 @@ export async function authorize(request, env, now = Date.now(), fetchImpl = fetc
   const url = new URL(request.url);
   const q = url.searchParams;
   const issuer = url.origin;
-  if (await limited(env, request, 'authz')) return page(429, 'BookReader: demasiadas peticiones. Espera un minuto.');
-  const { client, reason } = await clientOf(env, q.get('client_id') || '', fetchImpl);
+  if (await limited(env, request, 'authz')) return anotar(page(429, 'BookReader: demasiadas peticiones. Espera un minuto.'), { motivo: 'rate_limited' });
+  const { client, reason, motivo } = await clientOf(env, q.get('client_id') || '', fetchImpl);
   const redirectUri = q.get('redirect_uri') || '';
   // Sin cliente o con una redirect URI que no es suya, NO se redirige a ningún sitio.
   if (!client) {
-    console.warn('oauth authorize: cliente desconocido:', String(q.get('client_id') || '').slice(0, 200), '—', reason);
-    return clientErrorPage(q.get('client_id'), reason, redirectUri, issuer);
+    return anotar(clientErrorPage(q.get('client_id'), reason, redirectUri, issuer), { motivo });
   }
   if (!client.redirect_uris.includes(redirectUri)) {
-    return page(400, 'BookReader: redirect_uri no registrada para este cliente.\n\nclient_id: ' + String(client.id).slice(0, 200)
+    return anotar(page(400, 'BookReader: redirect_uri no registrada para este cliente.\n\nclient_id: ' + String(client.id).slice(0, 200)
       + '\nredirect_uri pedida: ' + redirectUri.slice(0, 300) + '\nregistradas: ' + client.redirect_uris.join(', ')
-      + '\n\nQuita el conector y vuelve a añadirlo para que se registre con su redirect_uri actual.');
+      + '\n\nQuita el conector y vuelve a añadirlo para que se registre con su redirect_uri actual.'), { motivo: 'redirect_uri' });
   }
   const back = (error) => {
     const u = new URL(redirectUri);
     u.searchParams.set('error', error);
     if (q.get('state')) u.searchParams.set('state', q.get('state'));
     u.searchParams.set('iss', issuer);
-    return redirect(u.toString());
+    return anotar(redirect(u.toString()), { motivo: error });
   };
   if (q.get('response_type') !== 'code') return back('unsupported_response_type');
   const challenge = q.get('code_challenge') || '';

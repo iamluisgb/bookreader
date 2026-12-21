@@ -17,7 +17,7 @@ salen de un script. El agente solo escribe las dos últimas líneas.
 | Referentes (HN, Reddit, X, chatgpt.com, claude.ai) | Cloudflare Web Analytics: GraphQL `rumPageloadEventsAdaptiveGroups` por `refererHost` | Token de la API de Cloudflare, solo lectura |
 | Paso página → `/app/` | Umami: pageviews de `/app/` por referente interno | `UMAMI_USER`/`UMAMI_PASSWORD` en `~/workspace/.secrets` |
 | Altas | Filas de `waitlist` (`usage()` del Worker de sync, `npm run sync:usage`) | `SYNC_USAGE_TOKEN` |
-| Uso del MCP | Workers Logs: líneas `{"mcp":"call"}` del Worker de sync, contadas por día | Panel o API de Workers Observability. **[supuesto]** La retención es corta (días), así que se lee cada viernes; si no, se pierde la semana. |
+| Uso del MCP | Workers Logs: líneas `{"mcp":"call"}` del Worker de sync, contadas por día. Los tokens distintos, de D1 (`mcp_tokens.last_used_at`): el registro no dice qué token llamó | Panel o API de Workers Observability. **[supuesto]** La retención es corta (días), así que se lee cada viernes; si no, se pierde la semana. |
 | Activación | Umami: eventos del embudo `brTrack` (primer mazo, vuelta a los 7 días) | Ídem Umami |
 
 Las credenciales nunca se pegan en el chat ni en el informe.

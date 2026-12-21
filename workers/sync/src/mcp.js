@@ -29,6 +29,7 @@ import { createDriveSource } from '../../../mcp/src/sources/drive.mjs';
 import { toolsFor, callTool } from '../../../mcp/src/tools.mjs';
 import { SourceError } from '../../../mcp/src/errors.mjs';
 import { spend, refused, sha256Hex, randomId, config, checkLicense, userIdOf, writeBytes } from './index.js';
+import { anotar, registrarLlamada } from './registro.js';
 import { uploadsFor } from './upload.js';
 import { listSkills, getSkill, readSkillResource, skillResources, listPrompts, getPrompt } from '../../../mcp/src/skills.mjs';
 
@@ -498,7 +499,7 @@ async function dispatch(msg, p, source) {
 }
 
 // POST /mcp. `resourceMetadata` es la URL de los metadatos OAuth, para el WWW-Authenticate.
-export async function mcpRoute(request, env, { resourceMetadata = null } = {}) {
+export async function mcpRoute(request, env, { resourceMetadata = null, ctx = null } = {}) {
   const origin = request.headers.get('Origin');
   const allowed = String(env.ALLOWED_ORIGINS || '').split(',').map((s) => s.trim());
   // Protección contra DNS rebinding (la pide la especificación): un navegador en otra web no.
@@ -539,21 +540,18 @@ export async function mcpRoute(request, env, { resourceMetadata = null } = {}) {
     };
   }
   const batch = Array.isArray(body);
-  // Qué pidió el agente, para Workers Logs, que pone al lado la CPU de la petición. Una línea
-  // antes de trabajar (si Cloudflare la corta, es la que queda) y otra al acabar con lo leído.
-  // Ni argumentos ni contenido: solo nombres de tools y tamaños.
+  // Qué pidió el agente, para el registro: una línea antes de trabajar (si Cloudflare corta la
+  // petición por CPU, es la que queda) y, en la de la petición, lo leído. Ni argumentos, ni
+  // contenido, ni qué token: solo nombres de tools y tamaños (registro.js).
   const tools = (batch ? body : [body]).filter((m) => m?.method === 'tools/call').map((m) => String(m.params?.name || '?'));
-  if (tools.length) console.log(JSON.stringify({ mcp: 'call', token: who.tokenId, tools }));
+  if (tools.length) await registrarLlamada(ctx, tools);
+  const conDatos = (res) => (tools.length ? anotar(res, { mcp: { tools, limited, reads } }) : res);
   try {
     const out = (await Promise.all((batch ? body : [body]).map((m) => handleMessage(m, source, request.headers.get('MCP-Protocol-Version'))))).filter(Boolean);
-    if (!out.length) return new Response(null, { status: 202 });
-    return json(batch ? out : out[0], 200);
+    if (!out.length) return conDatos(new Response(null, { status: 202 }));
+    return conDatos(json(batch ? out : out[0], 200));
   } catch (e) {
-    if (e.capacity) return json({ error: 'capacity' }, 503);
+    if (e.capacity) return conDatos(json({ error: 'capacity' }, 503));
     throw e;
-  } finally {
-    if (tools.length) {
-      console.log(JSON.stringify({ mcp: 'done', token: who.tokenId, tools, limited, reads, bytes: reads.reduce((n, r) => n + (r.bytes || 0), 0) }));
-    }
   }
 }

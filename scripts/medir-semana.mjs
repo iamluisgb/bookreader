@@ -11,7 +11,8 @@
 //   - Altas: filas de `waitlist` en D1 con `wrangler d1 execute bookreader-sync --remote` desde
 //     workers/sync (necesita CLOUDFLARE_API_TOKEN en el entorno).
 //   - MCP: Workers Observability (CLOUDFLARE_API_TOKEN + CLOUDFLARE_ACCOUNT_ID), líneas
-//     {"mcp":"call"} del Worker bookreader-sync contadas por `token`. Si la consulta sale muestreada
+//     {"mcp":"call"} del Worker bookreader-sync. Los tokens distintos salen de D1 (`last_used_at` de
+//     `mcp_tokens`): el registro no dice qué token llamó (workers/sync/src/registro.js). Si la consulta sale muestreada
 //     (sampleInterval > 1) se repite por días y por tramos de 6 h; si aun así está muestreada, no se
 //     da la cifra.
 //   - Search Console: searchanalytics.query y URL Inspection con una cuenta de servicio cuya clave
@@ -222,7 +223,7 @@ export function lineas(d, prev = null) {
     : `7. Altas (waitlist): sin dato (${s.waitlist.motivo})`;
   // 8 · MCP y activación
   const mcp = s.mcp.ok
-    ? `${d.mcp_llamadas} llamadas en ${d.mcp_tokens} tokens distintos`
+    ? `${d.mcp_llamadas} llamadas en ${fmt(d.mcp_tokens)} tokens distintos`
     : `sin dato (${s.mcp.motivo})`;
   const act = s.umami.ok
     ? `primer mazo ${d.primer_mazo ?? `sin dato (${s.umami.motivo_activacion || 'sin evento'})`}, vuelta a 7 d ${d.vuelta_7d ?? `sin dato (${s.umami.motivo_vuelta || 'sin evento'})`}`
@@ -234,14 +235,14 @@ export function lineas(d, prev = null) {
 // Observability: suma por token y dice si algún grupo salió muestreado.
 export function resumirObservability(result) {
   const aggs = (result?.calculations || []).flatMap((c) => c.aggregates || []);
-  const porToken = {};
+  const porGrupo = {};
   let muestreo = 1;
   for (const a of aggs) {
     const k = a.groupKey ?? a.groups?.map((g) => g.value).join('|') ?? '?';
-    porToken[k] = (porToken[k] || 0) + Number(a.count ?? a.value ?? 0);
+    porGrupo[k] = (porGrupo[k] || 0) + Number(a.count ?? a.value ?? 0);
     muestreo = Math.max(muestreo, Number(a.sampleInterval || 1));
   }
-  return { porToken, muestreo };
+  return { porGrupo, muestreo };
 }
 
 // ── red ───────────────────────────────────────────────────────────────────────────────────────
@@ -300,17 +301,21 @@ function wrangler(args, cwd) {
   );
 }
 
+// Una fila de la D1 del sync. Los límites de las consultas son números calculados aquí, no entrada
+// del usuario: van en la SQL tal cual.
+async function filaD1(sql) {
+  const out = await wrangler(
+    ['d1', 'execute', 'bookreader-sync', '--remote', '--json', '--command', sql],
+    join(REPO, 'workers/sync'),
+  );
+  return JSON.parse(out.slice(out.indexOf('[')))[0]?.results?.[0];
+}
+
 async function medirWaitlist({ desdeMs, hastaMs }) {
   if (!process.env.CLOUDFLARE_API_TOKEN) return sinDato('falta CLOUDFLARE_API_TOKEN para wrangler');
-  // Los dos límites son números calculados aquí, no entrada del usuario: van en la SQL tal cual.
   const sql = `SELECT COUNT(*) AS total, COALESCE(SUM(CASE WHEN created_at >= ${desdeMs} AND created_at < ${hastaMs} THEN 1 ELSE 0 END), 0) AS semana FROM waitlist`;
   try {
-    const out = await wrangler(
-      ['d1', 'execute', 'bookreader-sync', '--remote', '--json', '--command', sql],
-      join(REPO, 'workers/sync'),
-    );
-    const j = JSON.parse(out.slice(out.indexOf('[')));
-    const r = j[0]?.results?.[0];
+    const r = await filaD1(sql);
     if (!r) return sinDato('D1 no devolvió filas');
     return { ok: true, total: Number(r.total), semana: Number(r.semana) };
   } catch (e) {
@@ -332,7 +337,6 @@ async function consultaMcp(c, from, to) {
         { key: 'mcp', operation: 'eq', value: 'call', type: 'string' },
       ],
       calculations: [{ operator: 'count' }],
-      groupBys: [{ type: 'string', value: 'token' }],
     },
   };
   const j = await pedirJson(
@@ -365,11 +369,11 @@ async function medirMcp({ desdeMs, hastaMs }, avisos) {
         `MCP: la consulta de la semana entera salió muestreada (sampleInterval ${r.muestreo}); se repite por tramos`,
       );
       for (const paso of [DIA, DIA / 4]) {
-        const total = { porToken: {}, muestreo: 1 };
+        const total = { porGrupo: {}, muestreo: 1 };
         for (let t = desde; t < hasta; t += paso) {
           const p = await consultaMcp(c, t, Math.min(t + paso, hasta));
-          for (const [k, v] of Object.entries(p.porToken))
-            total.porToken[k] = (total.porToken[k] || 0) + v;
+          for (const [k, v] of Object.entries(p.porGrupo))
+            total.porGrupo[k] = (total.porGrupo[k] || 0) + v;
           total.muestreo = Math.max(total.muestreo, p.muestreo);
         }
         r = total;
@@ -382,13 +386,21 @@ async function medirMcp({ desdeMs, hastaMs }, avisos) {
         return sinDato(`Workers Observability muestrea 1:${r.muestreo} incluso por tramos de 6 h`);
       }
     }
-    // Los ids de token no salen del script: solo cuántos hay y cuántas llamadas hizo cada uno.
-    const cuentas = Object.values(r.porToken).sort((a, b) => b - a);
+    // Tokens usados desde el principio del tramo. Aproximado: uno revocado ya no está en la tabla, y
+    // si el informe se hace tarde entra también quien llamó después de `hasta`.
+    let tokens = null;
+    try {
+      const f = await filaD1(
+        `SELECT COUNT(*) AS n FROM mcp_tokens WHERE last_used_at >= ${Math.floor(desde)} AND created_at < ${Math.floor(hasta)}`,
+      );
+      tokens = f ? Number(f.n) : null;
+    } catch (e) {
+      avisos.push(`MCP: sin dato de tokens distintos (${e.message})`);
+    }
     return {
       ok: true,
-      llamadas: cuentas.reduce((s, n) => s + n, 0),
-      tokens: cuentas.length,
-      por_token: cuentas,
+      llamadas: Object.values(r.porGrupo).reduce((s, n) => s + n, 0),
+      tokens,
       desde: new Date(desde).toISOString(),
     };
   } catch (e) {
@@ -718,7 +730,6 @@ export async function medir(o) {
     altas_total: waitlist.ok ? waitlist.total : null,
     mcp_llamadas: mcp.ok ? mcp.llamadas : null,
     mcp_tokens: mcp.ok ? mcp.tokens : null,
-    mcp_por_token: mcp.ok ? mcp.por_token : null,
   };
   if (rendimiento.ok) {
     const a = agregarRendimiento(rendimiento.filas, nuevas);

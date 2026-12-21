@@ -181,7 +181,7 @@ test('Observability: suma por token y detecta el muestreo', () => {
       },
     ],
   });
-  assert.deepEqual(r, { porToken: { a: 500, b: 31 }, muestreo: 1 });
+  assert.deepEqual(r, { porGrupo: { a: 500, b: 31 }, muestreo: 1 });
   assert.equal(
     resumirObservability({
       calculations: [
@@ -190,5 +190,5 @@ test('Observability: suma por token y detecta el muestreo', () => {
     }).muestreo,
     10,
   );
-  assert.deepEqual(resumirObservability({}), { porToken: {}, muestreo: 1 });
+  assert.deepEqual(resumirObservability({}), { porGrupo: {}, muestreo: 1 });
 });

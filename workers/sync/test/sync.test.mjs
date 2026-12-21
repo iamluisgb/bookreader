@@ -458,6 +458,28 @@ test('/v1/usage: solo con el token, y en % de lo gratis', async () => {
   assert.equal(u.classA.ops, 1);
 });
 
+test('aviso al 80 % del tope propio: /v1/usage y el cron', async () => {
+  const cron = async (e) => {
+    const orig = [console.log, console.error];
+    const out = [];
+    console.log = (x) => out.push(['log', JSON.parse(x)]);
+    console.error = (x) => out.push(['error', JSON.parse(x)]);
+    let p;
+    try { await worker.scheduled({}, e, { waitUntil: (x) => { p = x; } }); await p; } finally { [console.log, console.error] = orig; }
+    return out;
+  };
+  const e = env({ CAP_STORAGE_BYTES: '10' });
+  const { token } = await login(e);
+  await put(e, token, P1, 7);
+  assert.equal((await usage(e)).alert, false);
+  assert.equal((await cron(e))[0][0], 'log');
+  await put(e, token, P2, 1);
+  const u = await usage(e);
+  assert.deepEqual([u.alert, u.storage.pctOfCap], [true, 80]);
+  const [[nivel, linea]] = await cron(e);
+  assert.deepEqual([nivel, linea.alert], ['error', true]);
+});
+
 test('D1 caído: 503, nunca R2 a ciegas', async () => {
   const e = env();
   const { token } = await login(e);

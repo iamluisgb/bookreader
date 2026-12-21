@@ -15,6 +15,8 @@
 // usuario? Solo contesta sí/no, y solo a quien ya tiene la clave (el pid es su HMAC de 256 bits).
 // Sirve para decir «esta clave es de un sync abierto con otra licencia» en vez de «no hay nada».
 
+import { anotar } from './registro.js';
+
 const PAIR_TTL_MS = 10 * 60 * 1000;
 const MAX_LIVE = 5;
 const BLOB_MAX = 4096;
@@ -80,7 +82,12 @@ export async function claimPairRoute(id, request, env, cors, { json }, now = Dat
      WHERE id = ? AND claimed_at IS NULL AND expires_at > ? AND blob IS NOT NULL
      RETURNING blob`,
   ).bind(now, device || '?', id, now).first();
-  if (!row) return json({ error: 'gone' }, 410, cors);
+  if (!row) {
+    // Al cliente, siempre `gone`. Para el registro, por qué: es lo que se mira cuando alguien dice
+    // que el QR no le funcionó. `desconocido` = anulado al cerrar su ventana, purgado o inventado.
+    const was = await env.DB.prepare('SELECT claimed_at FROM pair_codes WHERE id = ?').bind(id).first();
+    return anotar(json({ error: 'gone' }, 410, cors), { motivo: !was ? 'desconocido' : was.claimed_at ? 'usado' : 'caducado' });
+  }
   await env.DB.prepare('UPDATE pair_codes SET blob = NULL WHERE id = ?').bind(id).run();
   return json({ blob: row.blob }, 200, cors);
 }
