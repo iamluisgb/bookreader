@@ -126,6 +126,34 @@ test('lo que no existe o caducó se contesta sin gastar una lectura de R2', asyn
   assert.equal((await usage(e)).classB.ops, 0);
 });
 
+test('aviso al 80 % del tope propio: /v1/usage y el cron', async () => {
+  const cron = async (e) => {
+    const orig = [console.log, console.error];
+    const out = [];
+    console.log = (x) => out.push(['log', JSON.parse(x)]);
+    console.error = (x) => out.push(['error', JSON.parse(x)]);
+    let p;
+    try { await worker.scheduled({}, e, { waitUntil: (x) => { p = x; } }); await p; } finally { [console.log, console.error] = orig; }
+    return out;
+  };
+  const e = env({ CAP_STORAGE_BYTES: '10' });
+  await subir(e, 7);
+  assert.equal((await usage(e)).alert, false);
+  assert.equal((await cron(e))[0][0], 'log');
+  await subir(e, 1);
+  const u = await usage(e);
+  assert.deepEqual([u.alert, u.storage.pctOfCap], [true, 80]);
+  const [[nivel, linea]] = await cron(e);
+  assert.deepEqual([nivel, linea.alert], ['error', true]);
+});
+
+// Lo gratis de R2 (10 GB) es por cuenta: los topes de todos los buckets, sumados, caben dentro.
+test('los topes de share y sync, más el de arete-sync, no pasan de lo gratis', () => {
+  const tope = (w) => Number(/"CAP_STORAGE_BYTES": "(\d+)"/.exec(readFileSync(new URL(`../../${w}/wrangler.jsonc`, import.meta.url), 'utf8'))[1]);
+  const ARETE = 536870912;   // Worker de otro repo: medido en la cuenta el 20-dic-2026
+  assert.ok(tope('share') + tope('sync') + ARETE < 10e9);
+});
+
 test('límite de subidas por IP', async () => {
   const e = env({ UPLOADS: { limit: async () => ({ success: false }) } });
   assert.equal((await subir(e)).status, 429);

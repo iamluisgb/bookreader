@@ -28,20 +28,25 @@
 // - Cuotas por usuario: DATA_QUOTA_BYTES para datos (y sus versiones), FILE_QUOTA_BYTES para
 //   ficheros de libro. Al tope de ficheros, los datos siguen; los libros dejan de subir (507).
 // - Privacidad: no se registran rutas, nombres, contenidos ni IP. El servidor guarda bytes
-//   cifrados con una clave que nunca le llega.
+//   cifrados con una clave que nunca le llega. Al atender una petición NO se usa console.*: cada
+//   línea llevaría la URL pegada. Lo que se registra y cómo, en registro.js.
 
 import { oauthRoute, requestInfo, answerRequest, purgeRequests, resourceMetadataUrl } from './oauth.js';
 import { mcpRoute, createTokenRoute, listTokensRoute, revokeTokenRoute, listChangesRoute, getUndoRoute, markUndoneRoute, purgeChanges } from './mcp.js';
 import { UPLOAD_RE, uploadRoute, purgeUploads } from './upload.js';
 import { publishRoute, PUBLIC_ORIGIN } from './publish.js';
 import { serveProfile, unpublishHosted } from './profiles.js';
+import { anotar, registrar, registro } from './registro.js';
 import { PAIR_ID_RE, createPairRoute, pairStatusRoute, cancelPairRoute, claimPairRoute, keyOwnerRoute, provesKey, purgePairs } from './pair.js';
+
+export { registro };   // punto de entrada interno: escribe la línea de registro (registro.js)
 
 const DAY = 24 * 60 * 60 * 1000;
 const PATH_RE = /^[A-Za-z0-9_-]{16,64}$/;
 const ID_RE = /^[A-Za-z0-9_-]{22}$/;
 const NAME_MAX = 2048;
 const TOKEN_PREFIX = 'br-sync-';
+const ALERT_PCT = 80;   // aviso al 80 % de cualquiera de los topes CAP_*
 const FREE = { storage: 10 * 1024 ** 3, classA: 1000000, classB: 10000000 };
 
 const b64url = (bytes) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -748,12 +753,19 @@ export async function usage(env, now = Date.now()) {
     || { class_a: 0, class_b: 0, refused: 0 };
   const c = config(env);
   const pct = (v, of) => Math.round((v / of) * 1000) / 10;
+  // `pctOfCap` es lo que avisa: al 100 % se deja de escribir (507) o de leer (503). Medir contra
+  // lo gratis de la cuenta no servía: con el tope por debajo de la mitad, nunca llegaba a saltar.
+  const gasto = (v, cap, free) => ({ cap, pctOfCap: pct(v, cap), pctOfFree: pct(v, free) });
+  const storage = { bytes: st.bytes, ...gasto(st.bytes, c.storage, FREE.storage) };
+  const classA = { ops: u.class_a, ...gasto(u.class_a, c.classA, FREE.classA) };
+  const classB = { ops: u.class_b, ...gasto(u.class_b, c.classB, FREE.classB) };
   return {
     month: monthOf(now),
+    alert: Math.max(storage.pctOfCap, classA.pctOfCap, classB.pctOfCap) >= ALERT_PCT,
     users: { active: active.n, withData: st.users },
-    storage: { bytes: st.bytes, cap: c.storage, pctOfFree: pct(st.bytes, FREE.storage) },
-    classA: { ops: u.class_a, cap: c.classA, pctOfFree: pct(u.class_a, FREE.classA) },
-    classB: { ops: u.class_b, cap: c.classB, pctOfFree: pct(u.class_b, FREE.classB) },
+    storage,
+    classA,
+    classB,
     refused: u.refused,
     waitlist: wl.n,
     waitlistWants: Object.fromEntries((wants.results || []).map(r => [r.want, r.n])),
@@ -762,121 +774,131 @@ export async function usage(env, now = Date.now()) {
 
 // ---- Router --------------------------------------------------------------------------------
 
-export default {
-  async fetch(request, env) {
-    const cors = corsHeaders(request, env);
-    // OAuth del MCP (descubrimiento, registro, autorizar, token, revocar): público, CORS abierto.
+async function atender(request, env, ctx) {
+  const cors = corsHeaders(request, env);
+  // OAuth del MCP (descubrimiento, registro, autorizar, token, revocar): público, CORS abierto.
+  try {
+    const o = await oauthRoute(request, env);
+    if (o) return o;
+  } catch (e) {
+    return anotar(json({ error: 'temporarily_unavailable' }, 503), { fallo: e });
+  }
+  if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
+  const { pathname, origin } = new URL(request.url);
+  // Perfiles públicos alojados (ruta bookreader.raiatech.com/@* → este Worker). Lo que no es un
+  // perfil alojado sigue a Pages (su 404); fuera del dominio público, 404 (un fetch a sí mismo en
+  // workers.dev sería un bucle).
+  if (pathname.startsWith('/@') || pathname.startsWith('/%40')) {
+    let nota = {};
     try {
-      const o = await oauthRoute(request, env);
-      if (o) return o;
-    } catch (e) {
-      console.error('oauth:', e?.message || e);
-      return json({ error: 'temporarily_unavailable' }, 503);
+      const page = await serveProfile(request, env);
+      if (page) return page;
+    } catch (e) { nota = { motivo: 'excepcion', fallo: e }; }
+    return anotar(origin === PUBLIC_ORIGIN ? await fetch(request) : new Response('Not found', { status: 404 }), nota);
+  }
+  const method = request.method;
+  try {
+    if (pathname === '/v1/sync-token' && method === 'POST') return await issueToken(request, env, cors);
+    // /api/waitlist es la misma, servida por la ruta del Worker en bookreader.raiatech.com (mismo
+    // origen que la landing; ver `routes` en wrangler.jsonc).
+    if ((pathname === '/v1/waitlist' || pathname === '/api/waitlist') && method === 'POST') return await joinWaitlist(request, env, cors);
+    if (pathname === '/v1/usage' && method === 'GET') {
+      const auth = request.headers.get('Authorization') || '';
+      if (!env.USAGE_TOKEN || auth !== `Bearer ${env.USAGE_TOKEN}`) return json({ error: 'forbidden' }, 403);
+      return json(await usage(env), 200);
     }
-    if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
-    const { pathname, origin } = new URL(request.url);
-    // Perfiles públicos alojados (ruta bookreader.raiatech.com/@* → este Worker). Lo que no es un
-    // perfil alojado sigue a Pages (su 404); fuera del dominio público, 404 (un fetch a sí mismo en
-    // workers.dev sería un bucle).
-    if (pathname.startsWith('/@') || pathname.startsWith('/%40')) {
-      try {
-        const page = await serveProfile(request, env);
-        if (page) return page;
-      } catch (e) { console.error('perfil', e); }
-      return origin === PUBLIC_ORIGIN ? fetch(request) : new Response('Not found', { status: 404 });
+    if (pathname === '/mcp') return await mcpRoute(request, env, { resourceMetadata: resourceMetadataUrl(origin), ctx });
+    // Reclamar un emparejamiento: sin token, el id del enlace es la credencial (pair.js).
+    const pc = pathname.match(/^\/v1\/pair\/([A-Za-z0-9_-]+)\/claim$/);
+    if (pc && method === 'POST') {
+      if (!PAIR_ID_RE.test(pc[1])) return anotar(json({ error: 'gone' }, 410, cors), { motivo: 'id_mal_formado' });
+      return await claimPairRoute(pc[1], request, env, cors, { json });
     }
-    const method = request.method;
-    try {
-      if (pathname === '/v1/sync-token' && method === 'POST') return await issueToken(request, env, cors);
-      // /api/waitlist es la misma, servida por la ruta del Worker en bookreader.raiatech.com (mismo
-      // origen que la landing; ver `routes` en wrangler.jsonc).
-      if ((pathname === '/v1/waitlist' || pathname === '/api/waitlist') && method === 'POST') return await joinWaitlist(request, env, cors);
-      if (pathname === '/v1/usage' && method === 'GET') {
-        const auth = request.headers.get('Authorization') || '';
-        if (!env.USAGE_TOKEN || auth !== `Bearer ${env.USAGE_TOKEN}`) return json({ error: 'forbidden' }, 403);
-        return json(await usage(env), 200);
-      }
-      if (pathname === '/mcp') return await mcpRoute(request, env, { resourceMetadata: resourceMetadataUrl(origin) });
-      // Reclamar un emparejamiento: sin token, el id del enlace es la credencial (pair.js).
-      const pc = pathname.match(/^\/v1\/pair\/([A-Za-z0-9_-]+)\/claim$/);
-      if (pc && method === 'POST') {
-        if (!PAIR_ID_RE.test(pc[1])) return json({ error: 'gone' }, 410, cors);
-        return await claimPairRoute(pc[1], request, env, cors, { json });
-      }
-      // La subida de un libro por MCP: sin token, la URL de un solo uso es la credencial.
-      const up = pathname.match(UPLOAD_RE);
-      if (up) return await uploadRoute(up[1], up[2], request, env);
-      if (!pathname.startsWith('/v1/')) return json({ error: 'not_found' }, 404, cors);
+    // La subida de un libro por MCP: sin token, la URL de un solo uso es la credencial.
+    const up = pathname.match(UPLOAD_RE);
+    if (up) return await uploadRoute(up[1], up[2], request, env);
+    if (!pathname.startsWith('/v1/')) return json({ error: 'not_found' }, 404, cors);
 
-      const who = await authenticate(request, env);
-      if (!who) return json({ error: 'unauthorized' }, 401, cors);
+    const who = await authenticate(request, env);
+    if (!who) return json({ error: 'unauthorized' }, 401, cors);
 
-      if (pathname === '/v1/status' && method === 'GET') return json(await status(env, who), 200, cors);
-      if (pathname === '/v1/profile/publish' && ['POST', 'GET', 'DELETE'].includes(method)) return await publishRoute(request, env, cors, who, json);
-      if (pathname === '/v1/list' && method === 'GET') return await listObjects(env, cors, who);
-      if (pathname === '/v1/all' && method === 'DELETE') return await wipeRoute(request, env, cors, who);
-      if (pathname === '/v1/all/cancel' && method === 'POST') return await cancelWipeRoute(request, env, cors, who);
-      if (pathname === '/v1/pair' && method === 'POST') return await createPairRoute(request, env, cors, who, { json, randomId });
-      const pr = pathname.match(/^\/v1\/pair\/([A-Za-z0-9_-]{22})$/);
-      if (pr && method === 'GET') return await pairStatusRoute(pr[1], env, cors, who, { json });
-      if (pr && method === 'DELETE') return await cancelPairRoute(pr[1], env, cors, who, { json });
-      if (pathname === '/v1/key-owner' && method === 'POST') return await keyOwnerRoute(request, env, cors, who, { json });
-      if (pathname === '/v1/mcp-tokens') {
-        if (method === 'GET') return await listTokensRoute(env, cors, who);
-        if (method === 'POST') return await createTokenRoute(request, env, cors, who);
-      }
-      // La app, con la sesión del sync, enseña y responde una petición OAuth (oauth.js).
-      const orq = pathname.match(/^\/v1\/oauth\/requests\/([A-Za-z0-9_-]{22})$/);
-      if (orq && method === 'GET') return await requestInfo(orq[1], env, cors, who);
-      if (orq && method === 'POST') return await answerRequest(orq[1], request, env, cors, who);
-      if (pathname === '/v1/mcp-changes' && method === 'GET') return await listChangesRoute(env, cors, who);
-      const mc = pathname.match(/^\/v1\/mcp-changes\/([A-Za-z0-9_-]{22})\/(undo|undone)$/);
-      if (mc && mc[2] === 'undo' && method === 'GET') return await getUndoRoute(mc[1], env, cors, who);
-      if (mc && mc[2] === 'undone' && method === 'POST') return await markUndoneRoute(mc[1], env, cors, who);
-      const mt = pathname.match(/^\/v1\/mcp-tokens\/([A-Za-z0-9_-]{22})$/);
-      if (mt && method === 'DELETE') return await revokeTokenRoute(mt[1], env, cors, who);
+    if (pathname === '/v1/status' && method === 'GET') return json(await status(env, who), 200, cors);
+    if (pathname === '/v1/profile/publish' && ['POST', 'GET', 'DELETE'].includes(method)) return await publishRoute(request, env, cors, who, json);
+    if (pathname === '/v1/list' && method === 'GET') return await listObjects(env, cors, who);
+    if (pathname === '/v1/all' && method === 'DELETE') return await wipeRoute(request, env, cors, who);
+    if (pathname === '/v1/all/cancel' && method === 'POST') return await cancelWipeRoute(request, env, cors, who);
+    if (pathname === '/v1/pair' && method === 'POST') return await createPairRoute(request, env, cors, who, { json, randomId });
+    const pr = pathname.match(/^\/v1\/pair\/([A-Za-z0-9_-]{22})$/);
+    if (pr && method === 'GET') return await pairStatusRoute(pr[1], env, cors, who, { json });
+    if (pr && method === 'DELETE') return await cancelPairRoute(pr[1], env, cors, who, { json });
+    if (pathname === '/v1/key-owner' && method === 'POST') return await keyOwnerRoute(request, env, cors, who, { json });
+    if (pathname === '/v1/mcp-tokens') {
+      if (method === 'GET') return await listTokensRoute(env, cors, who);
+      if (method === 'POST') return await createTokenRoute(request, env, cors, who);
+    }
+    // La app, con la sesión del sync, enseña y responde una petición OAuth (oauth.js).
+    const orq = pathname.match(/^\/v1\/oauth\/requests\/([A-Za-z0-9_-]{22})$/);
+    if (orq && method === 'GET') return await requestInfo(orq[1], env, cors, who);
+    if (orq && method === 'POST') return await answerRequest(orq[1], request, env, cors, who);
+    if (pathname === '/v1/mcp-changes' && method === 'GET') return await listChangesRoute(env, cors, who);
+    const mc = pathname.match(/^\/v1\/mcp-changes\/([A-Za-z0-9_-]{22})\/(undo|undone)$/);
+    if (mc && mc[2] === 'undo' && method === 'GET') return await getUndoRoute(mc[1], env, cors, who);
+    if (mc && mc[2] === 'undone' && method === 'POST') return await markUndoneRoute(mc[1], env, cors, who);
+    const mt = pathname.match(/^\/v1\/mcp-tokens\/([A-Za-z0-9_-]{22})$/);
+    if (mt && method === 'DELETE') return await revokeTokenRoute(mt[1], env, cors, who);
 
-      const mp = pathname.match(/^\/v1\/mp\/([^/]+)(?:\/([^/]+)(?:\/([^/]+))?)?$/);
-      if (mp && PATH_RE.test(mp[1])) {
-        const [, path, handle, step] = mp;
-        if (!handle && method === 'POST') return await mpStart(path, request, env, cors, who);
-        if (handle && ID_RE.test(handle)) {
-          if (!step && method === 'DELETE') return await mpAbort(path, handle, env, cors, who);
-          if (step === 'complete' && method === 'POST') return await mpComplete(path, handle, request, env, cors, who);
-          if (/^[1-9]\d{0,3}$/.test(step || '') && method === 'PUT') return await mpPart(path, handle, Number(step), request, env, cors, who);
-        }
-        return json({ error: 'not_found' }, 404, cors);
-      }
-
-      const m = pathname.match(/^\/v1\/(o|meta|versions)\/([^/]+)(?:\/([^/]+))?$/);
-      if (m && PATH_RE.test(m[2])) {
-        const [, kind, path, sub] = m;
-        if (kind === 'o' && !sub) {
-          if (method === 'GET') return await getObject(path, env, cors, who, request.headers.get('Range'));
-          if (method === 'PUT') return await putObject(path, request, env, cors, who);
-          if (method === 'DELETE') return await deleteObject(path, env, cors, who);
-        }
-        if (kind === 'meta' && !sub && method === 'GET') return await metaOf(path, env, cors, who);
-        if (kind === 'versions' && method === 'GET') {
-          if (!sub) return await listVersions(path, env, cors, who);
-          if (ID_RE.test(sub)) return await getVersion(path, sub, env, cors, who);
-        }
+    const mp = pathname.match(/^\/v1\/mp\/([^/]+)(?:\/([^/]+)(?:\/([^/]+))?)?$/);
+    if (mp && PATH_RE.test(mp[1])) {
+      const [, path, handle, step] = mp;
+      if (!handle && method === 'POST') return await mpStart(path, request, env, cors, who);
+      if (handle && ID_RE.test(handle)) {
+        if (!step && method === 'DELETE') return await mpAbort(path, handle, env, cors, who);
+        if (step === 'complete' && method === 'POST') return await mpComplete(path, handle, request, env, cors, who);
+        if (/^[1-9]\d{0,3}$/.test(step || '') && method === 'PUT') return await mpPart(path, handle, Number(step), request, env, cors, who);
       }
       return json({ error: 'not_found' }, 404, cors);
-    } catch (e) {
-      // D1 o R2 caídos o sin cuota del plan gratuito: un 503, nunca algo que cobre. Sin rutas
-      // ni nombres en el log: solo el mensaje del error.
-      console.error('sync:', e?.message || e);
-      return json({ error: 'unavailable' }, 503, cors);
     }
+
+    const m = pathname.match(/^\/v1\/(o|meta|versions)\/([^/]+)(?:\/([^/]+))?$/);
+    if (m && PATH_RE.test(m[2])) {
+      const [, kind, path, sub] = m;
+      if (kind === 'o' && !sub) {
+        if (method === 'GET') return await getObject(path, env, cors, who, request.headers.get('Range'));
+        if (method === 'PUT') return await putObject(path, request, env, cors, who);
+        if (method === 'DELETE') return await deleteObject(path, env, cors, who);
+      }
+      if (kind === 'meta' && !sub && method === 'GET') return await metaOf(path, env, cors, who);
+      if (kind === 'versions' && method === 'GET') {
+        if (!sub) return await listVersions(path, env, cors, who);
+        if (ID_RE.test(sub)) return await getVersion(path, sub, env, cors, who);
+      }
+    }
+    return json({ error: 'not_found' }, 404, cors);
+  } catch (e) {
+    // D1 o R2 caídos o sin cuota del plan gratuito: un 503, nunca algo que cobre. Del error solo
+    // se registra de qué clase es (registro.js · claseDeFallo).
+    return anotar(json({ error: 'unavailable' }, 503, cors), { fallo: e });
+  }
+}
+
+export default {
+  async fetch(request, env, ctx) {
+    const t0 = Date.now();
+    let res;
+    try { res = await atender(request, env, ctx); }
+    // Una excepción sin capturar la guardaría Cloudflare con la URL: aquí no sale ninguna.
+    catch (e) { res = anotar(new Response('Service unavailable', { status: 503 }), { motivo: 'excepcion', fallo: e }); }
+    const linea = registrar(request, res, Date.now() - t0, ctx);
+    ctx?.waitUntil?.(linea);
+    return res;
   },
   async scheduled(_event, env, ctx) {
     ctx.waitUntil((async () => {
       const removed = await purge(env);
       const u = await usage(env);
-      // Aviso en los logs (observability) desde el 50 % de lo gratis.
-      const worst = Math.max(u.storage.pctOfFree, u.classA.pctOfFree, u.classB.pctOfFree);
-      console.log(JSON.stringify({ purge: removed, ...u, alert: worst >= 50 }));
+      // El aviso diario (u.alert: 80 % de algún tope), a nivel de error para poder filtrarlo. Aquí sí
+      // vale console.*: el evento de un cron no lleva URL ni IP.
+      (u.alert ? console.error : console.log)(JSON.stringify({ purge: removed, ...u }));
     })());
   },
 };

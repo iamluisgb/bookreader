@@ -7,8 +7,8 @@
 // navegador no envía. Este Worker guarda y sirve bytes que no puede leer (ADR-053).
 //
 // NUNCA PAGAR. R2 cobra al pasar de 10 GB almacenados, 1 M de operaciones de clase A
-// (escrituras) o 10 M de clase B (lecturas) al mes. D1 lleva la cuenta (R2 no la da barata)
-// y el Worker se niega ANTES, con margen (CAP_*, al 80 %):
+// (escrituras) o 10 M de clase B (lecturas) al mes, POR CUENTA. D1 lleva la cuenta (R2 no la da
+// barata) y el Worker se niega ANTES, en los topes CAP_* (repartidos con el sync, wrangler.jsonc):
 //   - Subir: reserva el tamaño en D1 con un INSERT condicionado a que el almacenamiento vivo
 //     + este paquete no pase de CAP_STORAGE_BYTES, y cuenta una operación A. Si no cabe, 507.
 //   - Bajar: cuenta una operación B si no se ha llegado a CAP_CLASS_B. Si se ha llegado, 503.
@@ -190,14 +190,21 @@ export async function usage(env, now = Date.now()) {
   const u = await env.DB.prepare('SELECT class_a, class_b, refused FROM usage WHERE month = ?').bind(monthOf(now)).first()
     || { class_a: 0, class_b: 0, refused: 0 };
   const c = caps(env);
+  const ALERT_PCT = 80;   // aviso al 80 % de cualquiera de los topes CAP_*
   const FREE = { storage: 10 * 1024 ** 3, classA: 1000000, classB: 10000000 };
   const pct = (v, of) => Math.round((v / of) * 1000) / 10;
+  // Como workers/sync: avisa el % del tope propio, que es donde el Worker se niega.
+  const gasto = (v, cap, free) => ({ cap, pctOfCap: pct(v, cap), pctOfFree: pct(v, free) });
+  const storage = { bytes: st.bytes, ...gasto(st.bytes, c.storage, FREE.storage) };
+  const classA = { ops: u.class_a, ...gasto(u.class_a, c.classA, FREE.classA) };
+  const classB = { ops: u.class_b, ...gasto(u.class_b, c.classB, FREE.classB) };
   return {
     month: monthOf(now),
+    alert: Math.max(storage.pctOfCap, classA.pctOfCap, classB.pctOfCap) >= ALERT_PCT,
     links: st.n,
-    storage: { bytes: st.bytes, cap: c.storage, pctOfFree: pct(st.bytes, FREE.storage) },
-    classA: { ops: u.class_a, cap: c.classA, pctOfFree: pct(u.class_a, FREE.classA) },
-    classB: { ops: u.class_b, cap: c.classB, pctOfFree: pct(u.class_b, FREE.classB) },
+    storage,
+    classA,
+    classB,
     refused: u.refused,
   };
 }
@@ -232,9 +239,8 @@ export default {
     ctx.waitUntil((async () => {
       const removed = await purge(env);
       const u = await usage(env);
-      // Aviso en los logs (observability) desde el 50 % de lo gratis.
-      const worst = Math.max(u.storage.pctOfFree, u.classA.pctOfFree, u.classB.pctOfFree);
-      console.log(JSON.stringify({ purge: removed, ...u, alert: worst >= 50 }));
+      // El aviso diario (u.alert: 80 % de algún tope), a nivel de error para poder filtrarlo.
+      (u.alert ? console.error : console.log)(JSON.stringify({ purge: removed, ...u }));
     })());
   },
 };

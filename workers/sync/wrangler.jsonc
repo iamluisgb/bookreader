@@ -11,7 +11,13 @@
   "name": "bookreader-sync",
   "main": "src/index.js",
   "compatibility_date": "2026-07-01",
-  "observability": { "enabled": true, "head_sampling_rate": 1 },
+  // Los registros de invocación de Cloudflare guardan la URL, la IP y el país de cada petición:
+  // apagados, porque /privacy/ promete que no se registran. Quedan los nuestros (src/registro.js).
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 1,
+    "logs": { "enabled": true, "invocation_logs": false }
+  },
   "vars": {
     // Mismos orígenes que `share` y el gateway (igualdad exacta de string).
     "ALLOWED_ORIGINS": "http://localhost:8000,http://localhost:8888,https://bookreader.raiatech.com,https://bookreader-2h5.pages.dev",
@@ -21,14 +27,14 @@
     "POLAR_ORG_ID": "",
     "SYNC_BENEFIT_IDS": "",
     // ── ADR-056, la decisión A/B ──────────────────────────────────────────────────────────
-    // Topes GLOBALES, al 80 % de lo gratis de R2 (10 GB, 1 M clase A/mes, 10 M clase B/mes),
-    // como `share`. Con estos valores el sync NO COBRA NUNCA (opción B): al tope se niega
+    // Topes GLOBALES, dentro de lo gratis de R2 (10 GB, 1 M clase A/mes, 10 M clase B/mes). Con estos valores el sync NO COBRA NUNCA (opción B): al tope se niega
     // (507/503) y el cliente lo dice. La opción A es subirlos y dejar que manden las cuotas
     // por usuario: R2 cuesta ~0,015 $/GB-mes, 4,50 $/M escrituras, 0,36 $/M lecturas.
-    // Lo gratis es POR CUENTA y `share` ya se queda con su 80 % (8 GB, 800 k, 8 M): en prueba,
-    // el sync va con 1 GB, 100 k y 1 M para que los dos juntos no pasen de lo gratis. Al lanzar
-    // hay que repartir entre los dos (p. ej., 4 GB/400 k/4 M cada uno) y desplegar ambos.
-    "CAP_STORAGE_BYTES": "1073741824",
+    // Lo gratis es POR CUENTA. El espacio se reparte: 4 GiB aquí, 4 GiB en `share` y 0,5 GiB en
+    // `arete-sync` (otro repo). Suman 9,13 GB (decimales): antes de subir uno, baja otro. Las
+    // operaciones siguen como en la prueba (`share` tiene 800 k y 8 M); al lanzar hay que
+    // repartirlas también. El cron avisa al 80 % de cualquiera de estos topes.
+    "CAP_STORAGE_BYTES": "4294967296",
     "CAP_CLASS_A": "100000",
     "CAP_CLASS_B": "1000000",
     // Ficheros de libro en el sync gestionado (F4). "0" = solo datos (opción B: los libros
