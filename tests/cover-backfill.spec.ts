@@ -40,7 +40,7 @@ test('un libro que llega sin portada la saca del fichero remoto sin descargarlo'
     return out;
   }, [
     { b64: PDF.buffer.toString('base64'), title: 'Con índice', format: 'pdf', name: 'c.pdf' },
-    { b64: fs.readFileSync(EPUB).toString('base64'), title: 'Pedro Páramo', format: 'epub', name: 'pedro.epub' },
+    { b64: fs.readFileSync(EPUB).toString('base64'), title: 'Libro de pruebas', format: 'epub', name: 'pruebas.epub' },
   ]);
   await sync(a);
   await a.evaluate(async () => (await import('/js/sync/blobs.js')).flush());
