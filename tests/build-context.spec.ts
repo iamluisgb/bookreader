@@ -5,11 +5,11 @@ import path from 'path';
 
 // EV6 · Caracterización de `buildContext`: qué extracto del libro llega al modelo en un turno del chat.
 //
-// Los valores se tomaron con `buildContext` todavía DENTRO de panel.js (main 721a4cb), capturando la
+// Los valores se tomaron con `buildContext` todavía DENTRO de panel.js (main dbf0fdf), capturando la
 // petición real del panel, y el módulo extraído (js/ai/build-context.js) tiene que dar lo mismo. Si un
 // cambio del retrieval los mueve a propósito, se actualizan con su medida al lado (docs/EVALS.md § EV5).
 // Solo se guardan recuentos y huellas: el texto de un libro no se copia en el repo.
-const PEDRO = path.join(__dirname, 'test.epub');
+const NOVELA = path.join(__dirname, 'test.epub');   // Niebla, de Unamuno (dominio público)
 const OREILLY = path.join(__dirname, 'oreilly-like.epub');
 
 type Shape = { passages: number; chars: number; sha: string };
@@ -59,29 +59,29 @@ async function open(page: any, file: string, expansion: unknown) {
 }
 
 test('el extracto de cada pregunta no cambia (novela, sin capítulos nombrados)', async ({ page }) => {
-  const { ask } = await open(page, PEDRO, { terms: ['los muertos', 'murmullos'], hypothetical: 'El pueblo está habitado por ánimas.' });
+  const { ask } = await open(page, NOVELA, { terms: ['paraguas', 'perro Orfeo'], hypothetical: 'Augusto pasea sin rumbo por la ciudad.' });
   const out: Record<string, Shape> = {};
-  out.conceptual = await ask('¿Quién es Susana San Juan y qué le pasa?');
-  out.soloExpansion = await ask('他为什么去了那个村子？');
+  out.conceptual = await ask('¿Quién es Eugenia y qué siente Augusto por ella?');
+  out.soloExpansion = await ask('他为什么跟着那个女孩走？');
   // Fragmento adjunto: entra primero y sin expansión.
   await page.evaluate(async () => {
     const P: any = await import('/js/ai/panel.js');
-    P.quoteSelection('Vine a Comala porque me dijeron que acá vivía mi padre');
+    P.quoteSelection('El uso estropea y hasta destruye toda belleza.');
   });
   out.conFragmento = await ask('¿Qué significa esto?');
   // Capítulo del lector: la novela es un solo capítulo, así que entra casi entera.
   await page.evaluate(async () => {
     const R: any = await import('/js/epub-reader.js');
-    const ch = R.getNavigation().toc.filter((t: any) => t.label.trim() === 'Pedro Páramo').pop();
+    const ch = R.getNavigation().toc.filter((t: any) => t.label.trim() === 'Niebla').pop();
     await R.goTo(ch.href);
   });
-  await expect.poll(() => page.evaluate(async () => (await import('/js/epub-reader.js' as any)).getCurrentChapterLabel())).toBe('Pedro Páramo');
-  out.enElCapitulo = await ask('¿Qué hace el padre Rentería?');
+  await expect.poll(() => page.evaluate(async () => (await import('/js/epub-reader.js' as any)).getCurrentChapterLabel())).toBe('Niebla');
+  out.enElCapitulo = await ask('¿Qué hace Víctor Goti?');
   expect(out).toEqual({
-    conceptual: { passages: 285, chars: 54849, sha: 'e6051d38a2427be2' },
-    soloExpansion: { passages: 142, chars: 31922, sha: 'adac02134f4bedc1' },
-    conFragmento: { passages: 26, chars: 6082, sha: '0bd2758a102429c6' },
-    enElCapitulo: { passages: 1465, chars: 202653, sha: 'e76fcda869564c17' },
+    conceptual: { passages: 293, chars: 49398, sha: '4b89da0e8d0206ab' },
+    soloExpansion: { passages: 143, chars: 28513, sha: '07c9f06fdae6f7da' },
+    conFragmento: { passages: 30, chars: 6582, sha: 'e9b99c00485ef8cf' },
+    enElCapitulo: { passages: 1543, chars: 230471, sha: '91b10426d2afb5cf' },
   });
 });
 
