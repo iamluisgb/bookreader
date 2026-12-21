@@ -174,12 +174,10 @@ test.describe('MON4 F3 — sync de BookReader de punta a punta', () => {
     await addHighlight(b, 'libro-z', 'epubcfi(/6/8!/4/2)', 'después');
     const r = await syncNow(b);
     expect(r).toBe('error');
-    const st = await b.evaluate(async () => ({
-      status: (await import('/js/sync/engine.js')).getStatus(),
-      readOnly: (await import('/js/sync/bookreader-auth.js')).readOnlyInfo(),
-    }));
-    expect(st.status).toBe('reconnect');
-    expect(st.readOnly).not.toBeNull();
+    // La app sincroniza sola mientras tanto (la primera descarga del emparejado, el sync del
+    // arranque): un ciclo suyo puede estar en marcha justo ahora. También acaba en solo lectura.
+    await expect.poll(() => b.evaluate(async () => (await import('/js/sync/engine.js')).getStatus())).toBe('reconnect');
+    expect(await b.evaluate(async () => (await import('/js/sync/bookreader-auth.js')).readOnlyInfo())).not.toBeNull();
     // Lo del PC sí bajó al móvil antes de fallar la subida.
     expect(await highlights(b, 'libro-z')).toContain('antes de caducar');
     // Y lo del móvil no llegó al servidor.
@@ -194,7 +192,11 @@ test.describe('MON4 F3 — sync de BookReader de punta a punta', () => {
       s.checkedAt = Date.now() - 16 * 60 * 1000;
       localStorage.setItem('bookreader_sync_token', JSON.stringify(s));
     });
-    expect((await syncNow(b)).pushed).toBeGreaterThan(0);
+    // No se mira `pushed` de ESTA llamada: si un ciclo automático de la app salió justo antes,
+    // ese es el que sube, y esta llamada, que espera detrás, ya no tiene nada (forzado ese orden,
+    // pasa igual en a367329). Lo que importa: vuelve a escribir y lo del móvil llega.
+    expect(await syncNow(b)).toMatchObject({ pushed: expect.any(Number) });
+    expect(await b.evaluate(async () => (await import('/js/sync/bookreader-auth.js')).readOnlyInfo())).toBeNull();
     await syncNow(a);
     expect(await highlights(a, 'libro-z')).toEqual(['antes de caducar', 'después']);
     await pc.close();
