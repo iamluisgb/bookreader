@@ -743,7 +743,7 @@ export function anchorSupported(card, passageText) {
   const have = sigTerms(passageText);
   const hitsIn = (set) => { let n = 0; for (const t of set) if (have.has(t)) n++; return n; };
   if (hitsIn(want) >= (want.size >= 8 ? 3 : 2)) return true;
-  // Tarjetas cortas ("¿A qué pueblo viaja? → A Comala"): las palabras de la PREGUNTA no
+  // Tarjetas cortas ("¿A qué ciudad viaja? → A Salamanca"): las palabras de la PREGUNTA no
   // suelen estar literales en el texto, pero la RESPUESTA es el dato — si el pasaje
   // contiene todos sus términos, respalda la tarjeta.
   const back = sigTerms(card.back);

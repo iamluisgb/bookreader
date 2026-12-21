@@ -127,7 +127,7 @@ async function seedRecords(page: any, extra: Record<string, any> = {}) {
     const titles: any = {
       'bk-1': 'Designing Data-Intensive Applications', 'bk-2': 'El pez en el agua',
       'bk-3': 'Site Reliability Engineering', 'bk-4': 'La ciudad y los perros', 'bk-5': 'Rayuela',
-      'bk-6': 'Pedro Páramo',
+      'bk-6': 'Niebla',
     };
     for (const [id, title] of Object.entries(titles)) {
       await Store.putBook({ id, title, author: 'Autor', format: 'epub', file: null, size: 10,
@@ -231,14 +231,14 @@ test('con un libro elegido, «Abrir» lo abre en el lector', async ({ page }) =>
   await page.evaluate(async (b64: string) => {
     const Store: any = await import('/js/library/store.js');
     const buf = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
-    await Store.putBook({ id: 'bk-epub', title: 'Pedro Páramo (EPUB)', author: 'Juan Rulfo', format: 'epub',
+    await Store.putBook({ id: 'bk-epub', title: 'Niebla (EPUB)', author: 'Miguel de Unamuno', format: 'epub',
       fileName: 'test.epub', file: buf.buffer, size: buf.length, addedAt: Date.now(), progress: 0,
       status: 'reading', shelfIds: [] });
   }, b64);
   await seedRecords(page, { 0: { 'bk-epub': { ms: 600 * 60000, words: 90000, units: 50 } } });
   await page.click('[data-act="analysis"]');
   // Tocar la fila filtra la pantalla a ese libro (no lo abre); abrirlo es un botón aparte.
-  await page.locator('.anal-book', { hasText: 'Pedro Páramo (EPUB)' }).click();
+  await page.locator('.anal-book', { hasText: 'Niebla (EPUB)' }).click();
   const open = page.locator('.anal-scope-open[data-open-book="bk-epub"]');
   await expect(open).toBeVisible();
   await expect(page.locator('body')).not.toHaveClass(/(^|\s)reading(\s|$)/);

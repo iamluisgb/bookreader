@@ -195,18 +195,18 @@ test('al voltear se ve el pasaje del libro que respalda la tarjeta', async ({ pa
     // y ninguno tiene por qué estar abierto ni indexado.
     await DB.put('bookText', {
       bookId: 'bk-q', segVersion: 5, blockCount: 2, tokenEstimate: 20,
-      annotatedText: '## I\n[[a1]] Vine a Comala porque me dijeron que acá vivía mi padre.\n[[a2]] Otro pasaje.',
+      annotatedText: '## I\n[[a1]] Fue a Salamanca para hablar con el autor de su historia.\n[[a2]] Otro pasaje.',
     });
     await DB.addDeck({
       bookId: 'bk-q', name: 'Con cita', cardType: 'basic', scope: '',
-      cards: [{ type: 'basic', front: '¿Por qué va a Comala?', back: 'Por su padre', chapter: 'I', src: 'a1' }],
+      cards: [{ type: 'basic', front: '¿Por qué va a Salamanca?', back: 'Por el autor', chapter: 'I', src: 'a1' }],
     });
   });
   await page.evaluate(async () => (await import('/js/ai/study.js') as any).openToday());
   const overlay = page.locator('#ai-study');
   await overlay.locator('.study-flip').click();
   const quote = overlay.locator('.study-passage');
-  await expect(quote).toContainText('Vine a Comala');
+  await expect(quote).toContainText('Fue a Salamanca');
   await expect(quote).toContainText('I');            // el capítulo, como cabecera de la cita
   // El salto al libro sigue estando, pero ya como secundario.
   await expect(overlay.locator('.study-src')).toBeVisible();

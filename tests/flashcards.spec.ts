@@ -10,9 +10,9 @@ const EPUB_PATH = path.join(__dirname, 'test.epub');
 // generado se reabre con JSZip + sql.js y se consulta la SQLite de verdad).
 
 const CANNED_CARDS = [
-  { front: '¿Quién es el padre de Juan Preciado?', back: 'Pedro Páramo.', chapter: 'I' },
-  { front: '¿A qué pueblo viaja el narrador?', back: 'A Comala.', chapter: 'I' },
-  { front: '¿Qué promesa hace Juan a su madre?', back: 'Ir a Comala a reclamar lo suyo.', chapter: 'II' },
+  { front: '¿De quién se enamora Augusto Pérez?', back: 'De Eugenia.', chapter: 'I' },
+  { front: '¿A qué ciudad viaja Augusto?', back: 'A Salamanca.', chapter: 'I' },
+  { front: '¿Qué deuda compra Augusto?', back: 'La hipoteca de la casa de Eugenia.', chapter: 'II' },
 ];
 
 // Stub del endpoint del LLM. Simula los dos caminos de la generación por trozos, con una
@@ -100,7 +100,7 @@ test('generar muestra la revisión con las tarjetas del modelo (vía function ca
   await generate(page);
   await expect(page.locator('.fc-item')).toHaveCount(3);
   await expect(page.locator('#ai-flashcards h2')).toHaveText('3 tarjetas');
-  await expect(page.locator('.fc-front').first()).toContainText('Juan Preciado');
+  await expect(page.locator('.fc-front').first()).toContainText('Augusto Pérez');
   // El camino preferente es function calling: hubo tool_calls y CERO llamadas de texto.
   const fc = await page.evaluate(() => (window as any).__fc);
   expect(fc.tool).toBeGreaterThanOrEqual(1);
@@ -198,7 +198,7 @@ test('quitar una tarjeta y exportar .txt produce el formato de import de Anki', 
   const rows = txt.trim().split('\n').filter(l => !l.startsWith('#'));
   expect(rows.length).toBe(2);                       // la tarjeta quitada NO se exporta
   expect(rows[0].startsWith('Basic\t')).toBe(true);
-  expect(rows[0]).toContain('Comala');               // la primera fue eliminada
+  expect(rows[0]).toContain('Salamanca');               // la primera fue eliminada
   expect(rows[0]).toContain('bookreader');           // columna de tags
 });
 
@@ -424,24 +424,24 @@ test('anchorSupported y attachSources con textOf: vetan anclas que no respaldan 
   const r = await page.evaluate(async () => {
     const F: any = await import('/js/ai/flashcards.js');
     const P: Record<string, string> = {
-      a1: 'Pedro Páramo le dijo a Fulgor Sedano que la tierra de Galileo pronto sería suya, con deuda o sin ella.',
-      a2: 'Me volverás a ver, ya lo verás. Por mí no tengas cuidado; mi madre me curtió bien el pellejo.',
+      a1: 'Augusto Pérez le dijo a Ermelinda que la casa de Eugenia pronto quedaría libre, con hipoteca o sin ella.',
+      a2: 'Víctor movió el alfil y anunció jaque. La partida de ajedrez se alargó hasta que cerraron el Casino.',
     };
     const card = {
-      front: '¿Qué advertencia recibe Galileo sobre su tierra?',
-      back: 'Que aunque la crea suya, todo será de Pedro Páramo; Fulgor irá a cobrar.',
-      chapter: 'Pedro Páramo', src: 'a2',   // ancla VÁLIDA pero de otra escena
+      front: '¿Qué anuncio recibe Ermelinda sobre la casa?',
+      back: 'Que Eugenia la tendrá libre de hipoteca; Augusto Pérez pagará la deuda.',
+      chapter: 'Niebla', src: 'a2',   // ancla VÁLIDA pero de otra escena
     };
     const textOf = (id: string) => P[id];
     const attached = F.attachSources([card], {
       validIds: new Set(['a1', 'a2']),
       // BM25 stubbeado: devuelve primero la escena equivocada, luego la buena.
-      search: () => [{ id: 'a2', chapter: 'Pedro Páramo' }, { id: 'a1', chapter: 'Pedro Páramo' }],
+      search: () => [{ id: 'a2', chapter: 'Niebla' }, { id: 'a1', chapter: 'Niebla' }],
       textOf,
     });
     const none = F.attachSources([card], {
       validIds: new Set(['a2']),
-      search: () => [{ id: 'a2', chapter: 'Pedro Páramo' }],   // solo hay pasajes que NO respaldan
+      search: () => [{ id: 'a2', chapter: 'Niebla' }],   // solo hay pasajes que NO respaldan
       textOf,
     });
     return {

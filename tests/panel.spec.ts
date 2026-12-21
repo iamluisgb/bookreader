@@ -155,7 +155,7 @@ test('pedido explícito de guardado extrae aunque la auto-extracción esté apag
   await page.evaluate(() => localStorage.setItem('bookreader_ai_auto_extract', 'false'));
   await stubExtract(page, {
     fieldKey: 'mapa_global',
-    content: 'La tesis: los muertos condicionan a los vivos [[a1]].',
+    content: 'La tesis: los personajes condicionan al autor [[a1]].',
   });
 
   // Pregunta normal: sin auto-extracción NO hay llamada del extractor.
@@ -176,13 +176,13 @@ test('pedido explícito de guardado extrae aunque la auto-extracción esté apag
 
 test('onboarding deja la sesión lista y una pregunta obtiene respuesta', async ({ page }) => {
   await setup(page);
-  await ask(page, 'Comala Pedro Páramo madre pueblo muerte almas');
+  await ask(page, 'Augusto Eugenia madre pueblo muerte almas');
   await expect(answerBubble(page)).toBeVisible();
 });
 
 test('pregunta con buen match NO dispara retrieval agéntico', async ({ page }) => {
   await setup(page);
-  await ask(page, 'Comala Pedro Páramo madre padre pueblo muerte almas caballo');
+  await ask(page, 'Augusto Eugenia madre padre pueblo muerte almas caballo');
   const calls = await page.evaluate(() => (window as any).__llm.calls);
   const agentic = calls.filter((c: any) => (c.tools || []).includes('search_book'));
   expect(agentic.length).toBe(0);                            // sin recolección agéntica
@@ -273,7 +273,7 @@ test('el coach mark de flashcards aparece una vez y no reaparece', async ({ page
 // para localizar su pasaje anclado y meterlo primero en el contexto.
 test('el fragmento adjunto entra ANCLADO en el extracto aunque la pregunta sea deíctica', async ({ page }) => {
   await setup(page);
-  await ask(page, 'Comala Pedro Páramo pueblo');   // fuerza ensureIndex (el índice es perezoso)
+  await ask(page, 'Augusto Eugenia pueblo');   // fuerza ensureIndex (el índice es perezoso)
 
   // Fragmento literal de un pasaje "profundo" (fuera del capítulo actual del lector y sin
   // las palabras de la pregunta): antes del fix, nada lo recuperaba.

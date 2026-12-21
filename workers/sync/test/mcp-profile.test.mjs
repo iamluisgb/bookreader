@@ -24,7 +24,7 @@ const library = {
   schemaVersion: 1,
   books: {
     [BOOK_1.id]: { title: 'Diseño de datos intensivos', author: 'Kleppmann', format: 'epub', status: 'reading', progress: 30, shelfIds: ['sh_tec'], addedAt: 1, deleted: false, updatedAt: 10 },
-    [BOOK_2.id]: { title: 'Pedro Páramo', author: 'Juan Rulfo', format: 'epub', status: 'unread', progress: 0, shelfIds: [], addedAt: 2, deleted: false, updatedAt: 10 },
+    [BOOK_2.id]: { title: 'Pepita Jiménez', author: 'Juan Valera', format: 'epub', status: 'unread', progress: 0, shelfIds: [], addedAt: 2, deleted: false, updatedAt: 10 },
   },
   shelves: { sh_tec: { name: 'Técnico', createdAt: 1, order: null, rule: null, deleted: false, updatedAt: 1 } },
 };

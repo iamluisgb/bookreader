@@ -5,7 +5,7 @@ test.use({ locale: 'en-US' });
 const EPUB_PATH = path.join(__dirname, 'test.epub');
 
 // Palabras españolas que NO deben aparecer en la UI inglesa. Se excluye el contenido del
-// libro (iframe del EPUB) y los nombres propios (Pedro Páramo en #reader-title).
+// libro (iframe del EPUB) y los nombres propios (Niebla en #reader-title).
 const SPANISH = /(estanter|libro|biblioteca|aún|pág\.|página|tarjeta|mazo|repas|subray|marcador|ajuste|buscar|abrir|guardar|cancelar|enviar|nueva |nuevo |crear |elegir|objetivo|capítulo|plantilla|perfil|resumen|mapa mental|generando|preparando|leyendo|terminado|sin |ningún|todavía|vacía)/i;
 
 async function dumpUiText(page) {
@@ -29,7 +29,7 @@ async function dumpUiText(page) {
 }
 
 function leaks(parts: string[]) {
-  return parts.filter(p => SPANISH.test(p) && !/Pedro Páramo|Juan Rulfo|Página de título/.test(p));
+  return parts.filter(p => SPANISH.test(p) && !/Niebla|Miguel de Unamuno|Página de título/.test(p));
 }
 
 test('auditoría EN: lector + sidebar + biblioteca + panel + modales sin español', async ({ page }) => {
@@ -46,7 +46,7 @@ test('auditoría EN: lector + sidebar + biblioteca + panel + modales sin españo
     page.getByRole('button', { name: 'Upload your first book' }).click(),
   ]);
   await fc.setFiles(EPUB_PATH);
-  await expect(page.locator('#reader-title')).toHaveText('Pedro Páramo', { timeout: 10000 });
+  await expect(page.locator('#reader-title')).toHaveText('Niebla', { timeout: 10000 });
 
   // 3) sidebar: todas las pestañas
   await page.locator('#sidebar-toggle').click();

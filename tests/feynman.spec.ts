@@ -170,13 +170,13 @@ test('sin API key, la sesión no arranca y lo dice', async ({ page }) => {
     page.getByRole('button', { name: 'Subir tu primer libro' }).click(),
   ]);
   await chooser.setFiles(EPUB);
-  await expect(page.locator('#reader-title')).toHaveText('Pedro Páramo', { timeout: 15000 });
+  await expect(page.locator('#reader-title')).toHaveText('Niebla', { timeout: 15000 });
 
   await page.evaluate(async () => {
     const F: any = await import('/js/ai/feynman.js');
-    F.open({ bookId: 'x', bookTitle: 'Pedro Páramo', tocLabels: [], ensureIndex: () => {}, anchors: new Map() });
+    F.open({ bookId: 'x', bookTitle: 'Niebla', tocLabels: [], ensureIndex: () => {}, anchors: new Map() });
   });
-  await page.locator('#fey-concept').fill('la muerte en Comala');
+  await page.locator('#fey-concept').fill('la muerte en Salamanca');
   await page.locator('#fey-start').click();
   await expect(page.locator('#fey-error')).toContainText(/API key/);
 });

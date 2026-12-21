@@ -6,7 +6,7 @@ import path from 'path';
 // tras una respuesta larga queda por encima de la vista. Inspirado en la web de Hermes.
 
 const EPUB_PATH = path.join(__dirname, 'test.epub');
-const LONG = Array.from({ length: 30 }, (_, i) => `Párrafo ${i + 1} de una respuesta larga sobre Comala.`).join('\n\n');
+const LONG = Array.from({ length: 30 }, (_, i) => `Párrafo ${i + 1} de una respuesta larga sobre Salamanca.`).join('\n\n');
 
 async function setup(page: Page, { demo = false } = {}) {
   const models: string[] = [];
@@ -36,7 +36,7 @@ async function setup(page: Page, { demo = false } = {}) {
   await page.waitForSelector('#ai-toggle:not([disabled])');
   await page.locator('#ai-toggle').click();
   await page.locator('.ai-ob-tpl[data-tpl="t3-juicio"]').click();
-  await page.fill('#ai-ob-goal', 'Entender Comala');
+  await page.fill('#ai-ob-goal', 'Entender Salamanca');
   await page.locator('#ai-ob-start').click();
   await expect(page.locator('#ai-status')).toContainText('Listo', { timeout: 30000 });
   return { models };
@@ -59,7 +59,7 @@ test('el modelo se cambia en el composer y la siguiente pregunta ya lo usa', asy
   await expect(pick).toContainText('claude-haiku-4.5');
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('bookreader_ai_model')!))).toBe('anthropic/claude-haiku-4.5');
 
-  await ask(page, '¿Qué es Comala?');
+  await ask(page, '¿Qué es Salamanca?');
   expect(models).toContain('anthropic/claude-haiku-4.5');
   // Y sigue en la conversación: nadie ha ido a Ajustes.
   await expect(page.locator('#appset-provider')).toHaveCount(0);
@@ -97,7 +97,7 @@ test('en la demo, el menú del modelo ofrece la salida a tu propia API key', asy
 
 test('tras una respuesta larga, el botón redondo lleva a su inicio y desaparece', async ({ page }) => {
   await setup(page);
-  await ask(page, '¿Qué es Comala?');
+  await ask(page, '¿Qué es Salamanca?');
   const jump = page.locator('#ai-jump');
   await expect(jump).toBeVisible();
   await expect(jump).not.toHaveClass(/is-down/);                 // el inicio está ARRIBA

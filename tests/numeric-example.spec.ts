@@ -43,7 +43,7 @@ async function openWithAgent(page: Page) {
     page.getByRole('button', { name: 'Subir tu primer libro' }).click(),
   ]);
   await chooser.setFiles(EPUB);
-  await expect(page.locator('#reader-title')).toHaveText('Pedro Páramo', { timeout: 15000 });
+  await expect(page.locator('#reader-title')).toHaveText('Niebla', { timeout: 15000 });
   await page.locator('#ai-toggle').click();
   await page.locator('.ai-ob-quickchat').click().catch(() => { /* ya hay conversación */ });
   await expect(page.locator('#ai-status')).toContainText(/Listo para preguntar/, { timeout: 30000 });

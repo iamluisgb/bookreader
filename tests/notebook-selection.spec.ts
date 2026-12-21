@@ -16,7 +16,7 @@ async function stubModel(page: Page) {
   await page.route('**/chat/completions', (route) => {
     const sys = JSON.parse(route.request().postData() || '{}').messages?.[0]?.content || '';
     if (/método HQ&A/.test(sys)) calls++;
-    const body = 'data: ' + JSON.stringify({ choices: [{ delta: { content: 'P: ¿Qué busca Juan Preciado?' }, finish_reason: null }] }) + '\n\ndata: [DONE]\n\n';
+    const body = 'data: ' + JSON.stringify({ choices: [{ delta: { content: 'P: ¿Qué busca Augusto Pérez?' }, finish_reason: null }] }) + '\n\ndata: [DONE]\n\n';
     return route.fulfill({ status: 200, headers: { 'Content-Type': 'text/event-stream' }, body });
   });
   return () => calls;
@@ -37,7 +37,7 @@ async function openWithConvo(page: Page, tpl: string) {
     const Store: any = await import('/js/library/store.js');
     let books: any[] = [];
     for (let i = 0; i < 100 && !books.length; i++) { books = await Store.getAllBooks(); if (!books.length) await new Promise(r => setTimeout(r, 100)); }
-    await DB.createConvo(books[0].id, tpl, 'Entender Comala');
+    await DB.createConvo(books[0].id, tpl, 'Entender Salamanca');
   }, tpl);
   await page.reload();
   const cover = page.locator('.lib-cover').first();
@@ -125,7 +125,7 @@ test('HQ&A: seleccionar ya no crea notas sola; «Hazme la pregunta» sí', async
   await expect(btn).toContainText('Hazme la pregunta');
   await btn.click();
   const note = page.locator('#ai-view-notebook .ai-nb-note.is-unanswered');
-  await expect(note).toContainText('¿Qué busca Juan Preciado?');
+  await expect(note).toContainText('¿Qué busca Augusto Pérez?');
   const saved = await notes(page);
   expect(saved).toHaveLength(1);
   expect(saved[0].src.some((s: string) => s.startsWith('epubcfi('))).toBe(true);
@@ -190,7 +190,7 @@ test('el onboarding abierto por adelantarse a la conversación se cierra cuando 
     const ER: any = await import('/js/epub-reader.js');
     const panel: any = await import('/js/ai/panel.js');
     const books = await Store.getAllBooks();
-    await DB.createConvo(books[0].id, 't1-extraccion', 'Entender Comala');
+    await DB.createConvo(books[0].id, 't1-extraccion', 'Entender Salamanca');
     await panel.setBook(ER.getBook(), books[0].id, ER.getTitle(), { author: ER.getAuthor() });
   });
   await expect(page.locator('#ai-onboarding')).toHaveCount(0, { timeout: 15000 });

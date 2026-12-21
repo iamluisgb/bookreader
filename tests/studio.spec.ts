@@ -15,10 +15,10 @@ async function stubLLM(page) {
         const body = JSON.parse(opts.body);
         const sys = (body.messages || []).find((m: any) => m.role === 'system')?.content || '';
         const out = /PUNTOS CLAVE/.test(sys)
-          ? '- Juan Preciado llega a Comala [[a0]]\n- El pueblo está poblado de ánimas [[a1]]'
+          ? '- Augusto Pérez llega a Salamanca [[a0]]\n- El pueblo está poblado de sombras [[a1]]'
           : /Ideas principales/.test(sys)
-            ? 'TL;DR: Un pueblo de muertos que hablan.\n\n## Ideas principales\nComala es un pueblo de ánimas [[a0]].\n\n## Qué llevarte\n- Los muertos hablan [[a1]]'
-            : 'Un pueblo de muertos que hablan.';
+            ? 'TL;DR: Un mundo de niebla donde todos hablan.\n\n## Ideas principales\nSalamanca es un pueblo de sombras [[a0]].\n\n## Qué llevarte\n- Los personajes hablan [[a1]]'
+            : 'Un mundo de niebla donde todos hablan.';
         const chunks = [
           `data: ${JSON.stringify({ choices: [{ delta: { content: out }, finish_reason: null }] })}\n\n`,
           'data: {"choices":[{"delta":{},"finish_reason":"stop"}]}\n\n',
@@ -52,7 +52,7 @@ async function setup(page) {
 async function generateSummary(page) {
   await page.waitForSelector('#ai-summary #sum-generate', { timeout: 5000 });
   await page.click('#sum-generate');
-  await expect(page.locator('#ai-summary .sum-doc')).toContainText('pueblo de muertos', { timeout: 15000 });
+  await expect(page.locator('#ai-summary .sum-doc')).toContainText('mundo de niebla', { timeout: 15000 });
   await page.locator('#ai-summary .ai-ob-close').click();
   await expect(page.locator('#ai-summary')).toHaveCount(0);
 }
@@ -91,7 +91,7 @@ test('Studio conserva el historial: generar dos no sobrescribe; borrar uno deja 
 
   // Abrir uno → resultado cacheado directo (sin setup).
   await summaryCards.first().locator('[data-act="open"]').click();
-  await expect(page.locator('#ai-summary .sum-doc')).toContainText('pueblo de muertos', { timeout: 5000 });
+  await expect(page.locator('#ai-summary .sum-doc')).toContainText('mundo de niebla', { timeout: 5000 });
   await expect(page.locator('#ai-summary #sum-generate')).toHaveCount(0);
   await page.locator('#ai-summary .ai-ob-close').click();
 
@@ -305,7 +305,7 @@ test('Studio: «Estudiar todo · N» repasa lo vencido de TODOS los mazos del li
   await all.click();
   const study = page.locator('#ai-study');
   await expect(study).toBeVisible();
-  await expect(study.locator('.study-title')).toHaveText('Pedro Páramo');
+  await expect(study.locator('.study-title')).toHaveText('Niebla');
   await expect(study.locator('.study-left')).toHaveText('4 pendientes');
 
   // La cola mezcla los DOS mazos: recorriéndola entera aparecen ambos capítulos.

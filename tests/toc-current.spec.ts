@@ -56,8 +56,8 @@ test.describe('Índice — sección actual', () => {
     const target = links.nth(await links.count() - 1);
     // La ETIQUETA de la sección, sin el número de página: `fillTocPages` (app.js) le
     // cuelga un `<span class="toc-page">` a cada entrada en cuanto epub.js termina de
-    // generar las localizaciones. Leer el textContent entero comparaba "Pedro Páramo" de
-    // ANTES contra "Pedro Páramo13" de DESPUÉS, y que pasara o no dependía de si el libro
+    // generar las localizaciones. Leer el textContent entero comparaba "Capítulo" de
+    // ANTES contra "Capítulo13" de DESPUÉS, y que pasara o no dependía de si el libro
     // había cargado más rápido que el test. El número no es lo que se está probando aquí.
     const soloEtiqueta = (a: any) => a.evaluate((el: HTMLElement) => {
       const c = el.cloneNode(true) as HTMLElement;
