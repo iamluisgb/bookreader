@@ -193,6 +193,9 @@ const REDIRECTS = [
   '# Generado por scripts/build-pages.mjs, no editar a mano.',
   '/ayuda      /es/ayuda/  301',
   '/ayuda/*    /es/ayuda/:splat  301',
+  // Retirado hasta el 1-ene-2027 (BACKLOG P40). Quitar el fichero no basta: en el dominio propio la
+  // caché de Pages lo sigue sirviendo hasta 7 días, y las redirecciones se miran antes que ella.
+  '/assets/muestra/time-machine.epub  /samples/  302',
   '',
 ].join('\n');
 await writeFile(join(dist, '_redirects'), REDIRECTS);

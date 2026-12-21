@@ -2231,8 +2231,8 @@ quitan y viajan por el sync como cualquier otro (se descartó marcarlos `sample:
   biblioteca vacía en inglés (su sitio lo ocupa Civil Disobedience), de la portada, de los listados y
   del sitio (EPUB y cubierta); los enlaces antiguos acaban en el aviso con salida al catálogo. Para
   reponerlo: `git revert` del commit «The Time Machine no se ofrece hasta 2027» (conservando el
-  CHANGELOG), regenerar con `--sin-red`, subir `CACHE_NAME` y desplegar el Worker `libros` antes que
-  Pages. Con la misma fecha, la regla «muertos antes de 1946» del catálogo pasa a «antes de 1947»:
+  CHANGELOG), regenerar con `--sin-red`, subir `CACHE_NAME`, quitar su redirección de
+  `scripts/build-pages.mjs` y desplegar el Worker `libros` antes que Pages. Con la misma fecha, la regla «muertos antes de 1946» del catálogo pasa a «antes de 1947»:
   pide refrescar `pg-espana.json` (`--actualizar-gutenberg`) y los textos de las dos páginas.
 - **Standard Ebooks, fuera del catálogo hasta que nos den acceso** (2026-12-21) · **decidir**: con
   `?source=download` contesta su página de «gracias» con un 200 y un enlace de un solo uso, que no se
