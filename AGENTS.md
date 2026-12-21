@@ -109,3 +109,6 @@ offline con un agente de IA (BYOK) que lee el libro completo según un objetivo.
   (`tests/bookreader-sync-mock.ts`), no una imitación.
 - `npm run lint` (ESLint) · `npm run format` (Prettier).
 - El test "export after highlight" depende de que el epub de prueba se llame `test.epub` (bookId `test`).
+- `tests/test.epub` es una obra en dominio público y lo genera `node scripts/libro-pruebas.mjs` (sin red);
+  no se edita a mano ni se cambia por un libro comercial: el repo es público. Para casos sueltos, mejor
+  un EPUB generado en el propio test.

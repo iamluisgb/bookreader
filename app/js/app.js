@@ -1740,7 +1740,7 @@ function paintSidebarBook(meta) {
   const cover = document.getElementById('sidebar-book-cover');
   if (!title) return;
   title.textContent = meta.title || 'BookReader';
-  // F5: «Juan Rulfo · 37 % · ~2 h 10 min». El tiempo es el que ya calcula el pie.
+  // F5: «Miguel de Unamuno · 37 % · ~2 h 10 min». El tiempo es el que ya calcula el pie.
   const reading = bookPct != null && meta.title;
   const left = reading ? (document.getElementById('progress-time')?.textContent || '').trim() : '';
   sub.textContent = [meta.author, reading ? `${Math.round(bookPct)} %` : '', left].filter(Boolean).join(' · ');
@@ -1772,7 +1772,7 @@ function initBookHeader() {
   if (header && titleEl && typeof ResizeObserver === 'function') {
     const fit = () => {
       titleEl.classList.remove('is-cramped');
-      // Solo si además se recorta: un título corto («Pedro Páramo», 106 px) cabe entero.
+      // Solo si además se recorta: un título corto (unos 106 px) cabe entero.
       const clipped = titleEl.scrollWidth > titleEl.clientWidth + 1;
       titleEl.classList.toggle('is-cramped', clipped && titleEl.clientWidth < 120);
       titleEl.title = titleEl.textContent;

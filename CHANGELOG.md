@@ -3,6 +3,19 @@
 Registro histórico de lo entregado. Lo **pendiente** vive en [`BACKLOG.md`](BACKLOG.md).
 Los IDs (`E*`, `F*`, `T*`, `B*`) se conservan para trazar con el histórico de git.
 
+## 2026-12-20 — Libro de pruebas libre de derechos
+
+- `tests/test.epub` pasa a ser una obra en dominio público, también en España: *Niebla*, de Miguel de
+  Unamuno (1864-1936). Lo genera `scripts/libro-pruebas.mjs` a partir de `assets/muestra/niebla.epub`,
+  sin red y siempre con los mismos bytes; los preliminares, la hoja de estilo y las dos portadas
+  (`tests/libro-pruebas/`) son propios.
+- Conserva lo que ejercitan los tests: preliminares que el agente descarta, un fichero con la novela
+  entera en `/6/16`, marcas de página impresa, primeras palabras partidas en dos nodos y dos JPEG.
+- Los tests, los prototipos y la batería P4 de evals usan el libro nuevo. **Las notas de P4 de antes no
+  son comparables**: antes del próximo contrato hay que medir su baseline ([EVALS](docs/EVALS.md)).
+- Test: `tests/libro-pruebas.spec.ts` (el EPUB commiteado es el que sale del script).
+- No cambia nada para el lector.
+
 ## 2026-12-21 — El catálogo solo ofrece libros que se abren (P40)
 
 Standard Ebooks contesta una página web en vez del EPUB: sus libros, que encabezaban `/samples/`, no se

@@ -13,7 +13,7 @@ test('parseExpansion es tolerante y expansionQuery combina términos + hipótesi
   const r = await page.evaluate(async () => {
     const Q: any = await import('/js/ai/query-expand.js');
     const valid = Q.parseExpansion('{"terms":["Raft","consenso"],"hypothetical":"Raft elige un líder."}');
-    const fenced = Q.parseExpansion('```json\n{"terms":["Comala"],"hypothetical":"un pueblo de muertos"}\n```');
+    const fenced = Q.parseExpansion('```json\n{"terms":["Salamanca"],"hypothetical":"un mundo de niebla"}\n```');
     const noisy = Q.parseExpansion('Claro, aquí tienes: {"terms":["x"],"hypothetical":"y"} ¡listo!');
     // Modelo reasoning: razonamiento (con llaves) ANTES del JSON real → toma el objeto real.
     const reasoning = Q.parseExpansion('<think>quizá {esto} confunda</think>\n{"terms":["consensus"],"hypothetical":"nodes agree"}');
@@ -28,7 +28,7 @@ test('parseExpansion es tolerante y expansionQuery combina términos + hipótesi
     };
   });
   expect(r.valid).toEqual({ terms: ['Raft', 'consenso'], hypothetical: 'Raft elige un líder.' });
-  expect(r.fenced.terms).toEqual(['Comala']);          // quita fences ```json
+  expect(r.fenced.terms).toEqual(['Salamanca']);          // quita fences ```json
   expect(r.reasoning.terms).toEqual(['consensus']);    // ignora <think> y toma el JSON real
   expect(r.noisyOk).toBe(true);                         // extrae el objeto entre texto
   expect(r.garbage).toBeNull();                         // sin JSON → null (fallback)
@@ -61,7 +61,7 @@ async function stubLLM(page) {
         const sys = (body.messages || []).find((m: any) => m.role === 'system')?.content || '';
         if (body.stream && /BÚSQUEDA por palabras clave/i.test(sys)) {
           (window as any).__llm.expansion++;
-          return stream('{"terms":["Comala","Pedro Páramo","muerte"],"hypothetical":"Comala es un pueblo habitado por almas en pena."}');
+          return stream('{"terms":["Salamanca","Augusto","muerte"],"hypothetical":"Salamanca es un pueblo habitado por almas en pena."}');
         }
         if (body.stream) { (window as any).__llm.answer++; return stream('Respuesta de prueba.'); }
         return new Response(JSON.stringify({ choices: [{ message: { content: 'LISTO' } }] }), { status: 200 });

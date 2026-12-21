@@ -12,7 +12,7 @@ export function fold(s) {
 }
 
 // El libro, por `bookId` o por `book` (título o parte, sin tildes ni mayúsculas). Así «los
-// subrayados de Pedro Páramo» funciona sin pasar antes por list_books. Si el título casa con
+// subrayados de Pepita Jiménez» funciona sin pasar antes por list_books. Si el título casa con
 // varios, error con los candidatos: mejor que el modelo pregunte que adivinar.
 export async function resolveBookArg(source, args) {
   const id = typeof args.bookId === 'string' ? args.bookId.trim() : '';

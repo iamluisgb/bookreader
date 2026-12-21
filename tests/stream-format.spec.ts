@@ -57,7 +57,7 @@ test('el Markdown se renderiza en vivo durante el streaming (no crudo hasta el f
   await expect(page.locator('#ai-status')).toContainText('Listo', { timeout: 30000 });
 
   // Pregunta con buen match léxico → va directa a streaming (sin fase agéntica).
-  await page.fill('#ai-input', 'Comala Pedro Páramo madre padre pueblo muerte almas caballo');
+  await page.fill('#ai-input', 'Augusto Eugenia madre padre pueblo muerte almas caballo');
   await page.click('#ai-send');
 
   // MIENTRAS sigue ocupado (respuesta incompleta), el fragmento ya debe estar FORMATEADO.
@@ -148,7 +148,7 @@ test('con un diagrama en streaming el chat no salta ni arrastra al que lee arrib
     requestAnimationFrame(tick);
   });
 
-  await page.fill('#ai-input', 'Comala Pedro Páramo madre padre pueblo muerte almas caballo');
+  await page.fill('#ai-input', 'Augusto Eugenia madre padre pueblo muerte almas caballo');
   await page.click('#ai-send');
 
   // Dibujado el diagrama, el lector sube a leer: el resto de la respuesta no lo baja.

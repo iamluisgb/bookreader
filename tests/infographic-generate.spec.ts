@@ -8,21 +8,21 @@ import path from 'path';
 
 const EPUB_PATH = path.join(__dirname, 'test.epub');
 
-const CANDIDATES = '- Comala es un pueblo de ánimas [[a0]]\n- Los muertos hablan [[a1]]';
+const CANDIDATES = '- Salamanca es un pueblo de sombras [[a0]]\n- Los personajes hablan [[a1]]';
 const POSTER = JSON.stringify({
-  kicker: 'Una novela de muertos',
-  thesis: 'Un pueblo de piedra donde los muertos hablan.',
-  ideas: [{ head: 'Comala', body: 'Un pueblo de ánimas.', src: 'a0' }],
+  kicker: 'Una novela de sombras',
+  thesis: 'Un pueblo de piedra donde los personajes hablan.',
+  ideas: [{ head: 'Salamanca', body: 'Un pueblo de sombras.', src: 'a0' }],
   panels: [
-    { kind: 'flow', title: 'La llegada', items: [{ head: 'Juan', body: 'Llega a Comala' }] },
-    { kind: 'cols', title: 'Voces', items: [{ head: 'Pedro', sub: 'el padre', body: 'Un cacique' }] },
+    { kind: 'flow', title: 'La llegada', items: [{ head: 'Augusto', body: 'Llega a Salamanca' }] },
+    { kind: 'cols', title: 'Voces', items: [{ head: 'Víctor', sub: 'el amigo', body: 'Un confidente' }] },
     { kind: 'rows', title: 'Claves', items: [{ tag: 'Murmullos', body: 'Todos muertos' }] },
   ],
   aside: [
     { label: 'Recuerda', body: 'No es lineal.' },
-    { label: 'Idea final', body: 'Comala es un purgatorio.' },
+    { label: 'Idea final', body: 'Salamanca es un purgatorio.' },
   ],
-  quote: { text: 'Un pueblo de muertos que hablan.', attribution: 'La novela' },
+  quote: { text: 'Un mundo de niebla donde todos hablan.', attribution: 'La novela' },
 });
 
 // `cutFirst`: la primera composición llega cortada (JSON sin cerrar, como al agotar los tokens).
@@ -101,7 +101,7 @@ test.describe('P29 · infografía de punta a punta', () => {
     const xml = await page
       .locator('#ig-canvas svg')
       .evaluate((s) => new XMLSerializer().serializeToString(s as SVGSVGElement));
-    for (const needle of ['Comala', 'LA LLEGADA', 'VOCES', 'CLAVES', 'RECUERDA', 'IDEA FINAL']) {
+    for (const needle of ['Salamanca', 'LA LLEGADA', 'VOCES', 'CLAVES', 'RECUERDA', 'IDEA FINAL']) {
       expect(xml).toContain(needle);
     }
     // Sin «p. N» por idea: en una imagen para compartir no se puede pulsar y era ruido.

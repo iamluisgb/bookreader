@@ -58,13 +58,13 @@ test('el agente responde a través del gateway con alias bookreader-fast @live',
     page.getByRole('button', { name: 'Subir tu primer libro' }).click(),
   ]);
   await fc.setFiles(EPUB_PATH);
-  await expect(page.locator('#reader-title')).toHaveText('Pedro Páramo', { timeout: 10000 });
+  await expect(page.locator('#reader-title')).toHaveText('Niebla', { timeout: 10000 });
 
   await page.locator('#ai-toggle').click();
   await page.locator('.ai-ob-quickchat').click().catch(() => {});
   await expect(page.locator('#ai-status')).toContainText('Listo para preguntar', { timeout: 30000 });
-  await page.locator('#ai-input').fill('¿Quién es Pedro Páramo? Responde en una frase.');
+  await page.locator('#ai-input').fill('¿Quién es Augusto Pérez? Responde en una frase.');
   await page.locator('#ai-send').click();
   const answer = page.locator('.ai-msg-assistant .ai-bubble-text').last();
-  await expect(answer).toContainText(/Páramo|padre|Comala/i, { timeout: 60000 });
+  await expect(answer).toContainText(/Augusto|Eugenia|novela|Unamuno/i, { timeout: 60000 });
 });

@@ -25,7 +25,7 @@ const library = () => ({
   schemaVersion: 1,
   books: {
     [BOOK_1.id]: { title: 'Diseño de datos intensivos', author: 'Kleppmann', format: 'epub', status: 'reading', progress: 30, shelfIds: ['sh_tec'], addedAt: 1, deleted: false, deletedAt: 0, updatedAt: 10 },
-    [BOOK_2.id]: { title: 'Pedro Páramo', author: 'Juan Rulfo', format: 'epub', status: 'unread', progress: 0, shelfIds: [], addedAt: 2, deleted: false, deletedAt: 0, updatedAt: 10 },
+    [BOOK_2.id]: { title: 'Pepita Jiménez', author: 'Juan Valera', format: 'epub', status: 'unread', progress: 0, shelfIds: [], addedAt: 2, deleted: false, deletedAt: 0, updatedAt: 10 },
   },
   shelves: {
     sh_tec: { name: 'Técnico', createdAt: 1, order: null, rule: null, deleted: false, deletedAt: 0, updatedAt: 1 },
@@ -212,8 +212,8 @@ test('delete_books: permiso propio, dry_run sin rastro, tombstone como la app y 
   const t = await s.token(['delete']);
   assert.ok((await toolNames(s.e, t)).includes('delete_books'));
 
-  const dry = await tool(s.e, t, 'delete_books', { books: ['pedro'], dry_run: true });
-  assert.deepEqual(dry.json.deleted, [{ bookId: BOOK_2.id, title: 'Pedro Páramo', author: 'Juan Rulfo' }]);
+  const dry = await tool(s.e, t, 'delete_books', { books: ['pepita'], dry_run: true });
+  assert.deepEqual(dry.json.deleted, [{ bookId: BOOK_2.id, title: 'Pepita Jiménez', author: 'Juan Valera' }]);
   assert.equal((await s.readLib()).books[BOOK_2.id].deleted, false);
   assert.equal((await s.changes()).length, 0);
 

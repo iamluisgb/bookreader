@@ -199,7 +199,7 @@ test('al voltear se ve el pasaje del libro que respalda la tarjeta', async ({ pa
     });
     await DB.addDeck({
       bookId: 'bk-q', name: 'Con cita', cardType: 'basic', scope: '',
-      cards: [{ type: 'basic', front: '¿Por qué va a Comala?', back: 'Por su padre', chapter: 'I', src: 'a1' }],
+      cards: [{ type: 'basic', front: '¿Por qué va a Salamanca?', back: 'Por el autor', chapter: 'I', src: 'a1' }],
     });
   });
   await page.evaluate(async () => (await import('/js/ai/study.js') as any).openToday());

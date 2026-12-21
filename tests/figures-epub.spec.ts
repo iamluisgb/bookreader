@@ -250,7 +250,7 @@ test('extractAndSaveEpubFigures: save fallido va a failed sin cortar; progreso y
 // El resto de los tests usan entradas sintéticas. Este es el único que corre contra un
 // EPUB real: valida la cadena completa (loadAsync → entriesFromZip → refsFromXhtml sobre
 // los XHTML del zip → readImage base64) con un libro de verdad. Fixture: tests/test.epub
-// (Pedro Páramo) — dos imágenes JPEG: la cubierta y la página de título, cada una
+// (lo genera scripts/libro-pruebas.mjs) — dos imágenes JPEG: la cubierta y la página de título, cada una
 // referenciada desde su propio XHTML.
 test('integración real: extrae las 2 figuras del EPUB con JSZip y jszip-reader reales', async ({ page }) => {
   const b64 = readFileSync('tests/test.epub').toString('base64');
@@ -271,15 +271,15 @@ test('integración real: extrae las 2 figuras del EPUB con JSZip y jszip-reader 
   // Exactamente las 2 figuras del libro, ambas JPEG.
   expect(figures).toHaveLength(2);
   const byPath = new Map(figures.map((f: any) => [f.path, f]));
-  const cover = byPath.get('OEBPS/images/9780525566533_cover.jpg');
-  const title = byPath.get('OEBPS/images/9780525566533_title_page.jpg');
+  const cover = byPath.get('OEBPS/images/cubierta.jpg');
+  const title = byPath.get('OEBPS/images/portada.jpg');
   expect(cover).toBeDefined();
   expect(title).toBeDefined();
   expect(cover.dataUrl.startsWith('data:image/jpeg;base64,')).toBe(true);
   expect(title.dataUrl.startsWith('data:image/jpeg;base64,')).toBe(true);
   // El capítulo apunta al XHTML que referencia cada imagen.
-  expect(cover.chapter).toBe('OEBPS/xhtml/Rulf_9780525566533_epub3_cvi_r1.xhtml');
-  expect(title.chapter).toBe('OEBPS/xhtml/Rulf_9780525566533_epub3_tp_r1.xhtml');
+  expect(cover.chapter).toBe('OEBPS/xhtml/cubierta.xhtml');
+  expect(title.chapter).toBe('OEBPS/xhtml/portada.xhtml');
   // Tamaños reales desde el zip cargado.
   expect(cover.size).toBeGreaterThan(8 * 1024);
   expect(title.size).toBeGreaterThan(8 * 1024);

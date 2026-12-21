@@ -30,7 +30,12 @@ async function midBookCfi(page: Page) {
       R.next();
       await new Promise(r => setTimeout(r, 250));
       const loc = rd.currentLocation();
-      if (loc?.start?.cfi && !/:0\)$/.test(loc.start.cfi) && loc.start.displayed.page > 3) return loc.start.cfi as string;
+      if (!loc?.start?.cfi || /:0\)$/.test(loc.start.cfi) || loc.start.displayed.page <= 3) continue;
+      // Unas líneas más abajo: el primer carácter de la página es un caso límite que acierta
+      // aunque el salto calcule mal la página.
+      const inner = loc.start.cfi.replace(/:(\d+)\)$/, (_: string, n: string) => `:${Number(n) + 100})`);
+      const range = rd.getRange(inner);
+      if (range && range.startOffset < range.startContainer.length) return inner as string;
     }
     return null;
   });
@@ -55,6 +60,10 @@ test('con las barras a la vista, saltar a un CFI lo deja a la vista', async ({ p
     R.updateReaderScale();
   });
   expect(await page.evaluate(() => document.getElementById('reader-viewport')!.style.transform)).toContain('scale');
+  // El encogido es una transición CSS. Un salto lanzado mientras dura cae una página antes, con
+  // cualquier libro: `sinEscala` corrige con la escala final, no con la del momento. Aquí se prueba
+  // el salto con las barras ya quietas.
+  await page.evaluate(() => Promise.all(document.getElementById('reader-viewport')!.getAnimations().map((a) => a.finished)));
   await page.evaluate(async (c) => { const R: any = await import('/js/epub-reader.js'); await R.goTo(c); }, cfi!);
   await page.waitForTimeout(1500);
   expect(await inView(page, cfi!)).toBe(true);

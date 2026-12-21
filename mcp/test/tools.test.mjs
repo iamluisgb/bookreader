@@ -134,11 +134,11 @@ test('una tool vetada por la fuente no se ejecuta aunque se llame a mano', async
   assert.ok(!calls.includes('readingDays'), 'ni siquiera se molesta a la fuente');
 });
 
-// «Los subrayados de Pedro Páramo»: por título, sin pasar por list_books.
+// «Los subrayados de Pepita Jiménez»: por título, sin pasar por list_books.
 test('get_highlights y get_notes: aceptan el título del libro (book) además del id', async () => {
-  const titles = { b1: 'Pedro Páramo', b2: 'Designing Data-Intensive Applications', b3: 'Designing Interfaces' };
+  const titles = { b1: 'Pepita Jiménez', b2: 'Designing Data-Intensive Applications', b3: 'Designing Interfaces' };
   const { source, calls } = stubSource({ async titles() { calls.push('titles'); return titles; } });
-  assert.equal(payload(await callTool(source, 'get_highlights', { book: 'pedro paramo' })).bookId, 'b1');
+  assert.equal(payload(await callTool(source, 'get_highlights', { book: 'pepita jimenez' })).bookId, 'b1');
   assert.ok(calls.includes('getHighlights:b1'));
   assert.equal(payload(await callTool(source, 'get_notes', { book: 'Data-Intensive' })).bookId, 'b2');
   // Ambiguo, inexistente o sin libro: error con lo necesario para corregir, no una adivinanza.

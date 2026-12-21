@@ -81,7 +81,7 @@ const library = () => ({
   schemaVersion: 1,
   books: {
     [BOOK_1.id]: { title: 'Diseño de datos intensivos', format: 'epub', status: 'reading', shelfIds: ['sh_tec'], addedAt: 1, deleted: false, deletedAt: 0, updatedAt: 10 },
-    [BOOK_2.id]: { title: 'Pedro Páramo', format: 'epub', status: 'unread', shelfIds: [], addedAt: 2, deleted: false, deletedAt: 0, updatedAt: 10 },
+    [BOOK_2.id]: { title: 'Pepita Jiménez', format: 'epub', status: 'unread', shelfIds: [], addedAt: 2, deleted: false, deletedAt: 0, updatedAt: 10 },
     [GRAPHS]: { title: 'Knowledge Graphs', format: 'epub', status: 'unread', shelfIds: ['sh_ia'], addedAt: 3, deleted: false, deletedAt: 0, updatedAt: 10 },
   },
   shelves: {

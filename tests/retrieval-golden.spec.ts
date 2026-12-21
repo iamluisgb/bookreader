@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import path from 'path';
 
-// Golden set de recall@k sobre un libro REAL (test.epub = "Pedro Páramo", Juan Rulfo).
+// Golden set de recall@k sobre un libro REAL (test.epub = «Niebla», de Miguel de Unamuno).
 // Complementa a retrieval.spec.ts (corpus sintético): aquí se ejercita el pipeline completo
 // —segmentación real del EPUB → parsePassages → BM25— para cazar regresiones end-to-end de la
 // recuperación que el corpus sintético no vería (p. ej. cambios en el tokenizador o el troceo).
@@ -10,14 +10,14 @@ import path from 'path';
 // Las consultas son por PALABRA CLAVE (nombres propios / términos distintivos), que es donde
 // BM25 léxico es fuerte (ADR-003), no paráfrasis semántica (eso es la Fase 2 con embeddings).
 const GOLDEN: { q: string; expect: string }[] = [
-  { q: 'Comala padre madre promesa', expect: 'comala' },
-  { q: 'canícula agosto aire saponarias', expect: 'canicula' },
-  { q: 'Pedro Páramo marido de mi madre', expect: 'marido' },
+  { q: 'lento orvallo paraguas elegante', expect: 'orvallo' },
+  { q: 'cachorrillo biberón Orfeo', expect: 'biberon' },
+  { q: 'canario Fermín marido esperanto', expect: 'marido' },
 ];
 
 const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 
-test('recall@5 sobre un EPUB real (Pedro Páramo)', async ({ page }) => {
+test('recall@5 sobre un EPUB real (Niebla)', async ({ page }) => {
   await page.goto('/index.html');
   await page.setInputFiles('#file-input', path.join(__dirname, 'test.epub'));
   await page.waitForSelector('#epub-container iframe', { timeout: 15000 });
