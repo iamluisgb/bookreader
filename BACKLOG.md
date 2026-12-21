@@ -4397,14 +4397,15 @@ en nan~~ → **instrumentado en F1.2**; queda *leer* los datos tras unos días d
 > `sync-crypto.spec.ts`; ver CHANGELOG). **El Worker está desplegado en PRUEBA:** bucket R2 y D1
 > `bookreader-sync` creados, migraciones aplicadas, secrets `USER_SALT` y `USAGE_TOKEN` puestos (sus
 > valores, en `~/workspace/.env`). Sin `POLAR_ORG_ID` solo entran las keys exactas del secret
-> `TEST_LICENSES` (la de Luis); el resto recibe `not_configured`. Topes de prueba: 1 GB, 100 k y 1 M,
-> para que con los de `share` (8 GB, 800 k, 8 M) no se pase de lo gratis de la cuenta; libros
-> activados. La opción se ve con `?sync-preview=1`. **Para lanzar, en orden:**
+> `TEST_LICENSES` (la de Luis); el resto recibe `not_configured`. Topes de prueba: 4 GiB (desde
+> el 20-dic-2026; `share`, otros 4, y `arete-sync`, 0,5: 9,13 GB de los 10 gratis), 100 k y 1 M (`share`,
+> 800 k y 8 M); libros activados. **El tope por usuario llega antes:** 768 MiB de libros y 256 MiB de
+> datos. El perfil público (hasta 16 MB) no cuenta en ningún tope. La opción se ve con `?sync-preview=1`. **Para lanzar, en orden:**
 > 0. Resolver la CPU del MCP (ver «la CPU del Worker» abajo): partir el layout o plan de pago.
 > 1. MON2 en producción (Polar real) y la suscripción de ADR-031 con su producto y su benefit.
 > 2. Decidir A/B y dejarlo en `workers/sync/wrangler.jsonc`: `CAP_*` y `FILES_ENABLED`. Lo gratis de
->    R2 es POR CUENTA: con B, repartirlo entre `share` y `sync` (p. ej., 4 GB/400 k/4 M cada uno) y
->    desplegar los dos.
+>    R2 es POR CUENTA: el espacio ya está repartido; con B faltan las operaciones
+>    (p. ej., 400 k/4 M cada uno). Desplegar los dos.
 > 3. Las vars `POLAR_ORG_ID` y `SYNC_BENEFIT_IDS`; `npx wrangler deploy` desde `workers/sync` y
 >    probar en sandbox de Polar de punta a punta. `TEST_LICENSES` se puede borrar o dejar.
 > 4. Humo con dos dispositivos reales (móvil + escritorio) y una migración desde Drive real.
@@ -4426,8 +4427,10 @@ en nan~~ → **instrumentado en F1.2**; queda *leer* los datos tras unos días d
 > encima de los 10 ms del plan gratuito. **Ya corta:** el 20-oct, de 08:36 a 10:00 UTC, un agente
 > llamó a `/mcp` una vez por segundo y Cloudflare cortó 1.187 llamadas (correo «hit the free tier
 > CPU time limit»). Desde `e998c77`: tope de 60 llamadas a tools por token y minuto (`MCP_CALLS`,
-> error que el agente lee) y dos líneas JSON por petición en Workers Logs (`mcp: call|done`,
-> tools, carpetas leídas y bytes; sin argumentos) para cruzarlas con la CPU. **Siguiente:** con
+> error que el agente lee) y dos líneas JSON por petición (una antes de trabajar,
+> `mcp: call`, y la de la petición, con tools, carpetas leídas y bytes; sin argumentos). Desde el
+> 20-dic-2026 salen sin URL, IP ni token (`workers/sync/src/registro.js`) y ya no llevan la CPU al lado:
+> esa se mira en las métricas del Worker. **Siguiente:** con
 > esos datos, aligerar la tool que más gaste (claves derivadas en memoria del isolate, `move_books`
 > y compañía en lote). **Bloquea el lanzamiento:** cada llamada descifra y parsea el JSON entero
 > (`library.json`, el libro), y eso crece con la biblioteca: o se parte en objetos pequeños
@@ -4453,7 +4456,7 @@ licencia). A/B y precio ya decididos en [ADR-060](DECISIONS.md): opción A, Plus
   usuario: path, etag, tamaño, fecha; versiones; contadores mensuales). `POST /sync-token` contra
   Polar; `GET/PUT/DELETE /v1/o/<path>` con `If-Match` → `onlyIf` de R2; `GET /v1/list` desde D1, nunca
   listando R2. Cuota por usuario, límite de escrituras por minuto y retención cero. `npm run sync:usage`
-  y alerta del cron al 50 %. *Hecho de otra forma:* el `If-Match` no va con `onlyIf` sino con un CAS
+  y alerta del cron al 80 % del tope. *Hecho de otra forma:* el `If-Match` no va con `onlyIf` sino con un CAS
   en D1 sobre claves inmutables de R2 (ver ADR-056 § Implementación), la ruta es
   `/v1/sync-token`, y los tests van con SQLite real (`node:sqlite`) como los de `share`.
 - **F2 — Cifrado y emparejamiento** · `M` · **✓**. Clave AES-GCM aleatoria por usuario. Se cifra en el
