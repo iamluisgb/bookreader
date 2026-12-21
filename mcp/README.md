@@ -385,8 +385,9 @@ pasa de 10 KB, no es JSON, su `client_id` no es su URL o no trae `redirect_uris`
 para el usuario: quitar el conector en el cliente y volver a añadirlo (se registra de nuevo); si no,
 token personal en cabecera. Hasta el 11-dic-2026 **todo CIMD fallaba en producción** así: el Worker
 pedía el documento con `redirect: 'error'`, que en Workers lanza una excepción («won't be
-implemented»); ahora va con `redirect: 'manual'` y un 3xx se rechaza. El Worker deja en el log
-`oauth authorize: cliente desconocido: <client_id> — <motivo>`.
+implemented»); ahora va con `redirect: 'manual'` y un 3xx se rechaza. El Worker anota solo
+el motivo (`op: oauth.autorizar`, `motivo: cimd_redirige`, `cliente_no_registrado`…), no el
+`client_id`: ver `workers/sync/src/registro.js`.
 
 **Caducidad y revocación.** El token OAuth caduca a los **90 días**. Sale en Ajustes → Datos →
 Agentes con el nombre del cliente y se revoca ahí al momento, como los demás; el cliente también

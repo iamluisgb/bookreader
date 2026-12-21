@@ -1700,7 +1700,9 @@ app tenía un principio: los datos del lector no pasan por un servidor nuestro.
   de tocar R2, y responde 507/503 al llegar. La purga lee de D1 en vez de listar R2 (listar es
   clase A). Si D1 falla, 503: nunca R2 a ciegas. D1 y Workers del plan gratuito no cobran (al pasar
   su límite, fallan). La app, ante el tope, ofrece mandar el fichero. `npm run share:usage` enseña
-  el gasto frente a lo gratis; el cron diario lo deja en los logs con `alert: true` desde el 50 %.
+  el gasto frente a lo gratis; el cron diario lo deja en los logs con `alert: true` desde el 80 % del
+  tope. *(20-dic-2026: lo gratis es por cuenta; el tope de espacio baja a 4 GiB para repartirlo con
+  `sync`. Ver la enmienda de ADR-056.)*
 
 - **Administrar los enlaces** (2026-10-05). Quien crea un enlace guarda su `deleteToken` y la
   URL (con la clave) en sus ajustes; viajan en `settings.json` a **su** Drive como el resto de sus
@@ -1859,6 +1861,23 @@ mezclan, y cualquier cambio del sync arriesga la viralidad). Dexie Cloud o Supab
 (`LAUNCH_PLAN.md` lo apuntaba: otra cuenta, otro coste fijo y otro proveedor que vigilar, cuando lo
 nuestro ya está montado en Cloudflare). Sin cifrar (más simple, inaceptable: rompe lo que promete
 la landing). Clave derivada de la licencia (sin emparejamiento, pero podríamos leer los datos).
+
+**Enmienda (2026-12-20) · Registros sin IP ni URL, y reparto del espacio.**
+- **Registros.** Los de invocación de Cloudflare guardaban URL, IP, país y user agent 7 días, contra lo
+  que promete `/privacy/`. Se apagan (`invocation_logs: false`). **No basta:** Cloudflare añade a cada
+  `console.*` los datos del evento que lo provocó, y en un `fetch` eso incluye la URL (medido en
+  producción: `$workers.event.request.url` y `.path`; sin IP ni cabeceras). Por eso la línea propia se
+  emite desde otro punto de entrada del mismo Worker (`ctx.exports.registro`), cuyo evento es siempre
+  `POST https://registro/`. Una línea por petición: operación, método, estado, duración y motivo, todo de
+  listas cerradas (`workers/sync/src/registro.js`).
+- **Descartado:** `redact_query_string` (solo tapa la query, y los ids van en la ruta); guardar las líneas
+  en D1 (una escritura más por petición, con 100 k al día gratis); apagar los registros del todo (sin
+  ellos no se diagnostica un emparejamiento fallido).
+- **Coste:** no se puede seguir a un usuario ni a un agente entre líneas, y la CPU ya no sale al lado de
+  cada una (está en las métricas del Worker). `wrangler tail` sigue enseñando URL e IP en directo, sin
+  guardarlas: para mirar, el panel de registros.
+- **Espacio.** Lo gratis de R2 (10 GB) es por cuenta: 4 GiB `sync`, 4 GiB `share`, 0,5 GiB `arete-sync`.
+  El aviso del cron pasa del 50 % de lo gratis, que con topes tan bajos no podía saltar, al 80 % del tope.
 
 ## ADR-057 — Widgets de estudio: el agente rellena un spec y el motor es nuestro · `ACEPTADA`
 
