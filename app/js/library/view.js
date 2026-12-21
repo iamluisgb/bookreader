@@ -1317,7 +1317,7 @@ function emptyHtml(noBooksAtAll) {
           ${icon('chevron-right', { size: 'md' })}
         </a></li>`).join('')}
       </ul>
-      <a class="lib-start-all" href="${Samples.catalogUrl()}">${t('Ver los 48.000 libros gratis del catálogo')}</a>
+      <a class="lib-start-all" href="${Samples.catalogUrl()}">${t('Ver los 47.000 libros gratis del catálogo')}</a>
     </section>
   </div>`;
 }

@@ -3,7 +3,8 @@
 // Cinco clases de id, las cinco resueltas SOLO contra catálogos nuestros (una URL arbitraria en el
 // enlace no se baja nunca: un enlace no puede meterle a nadie un fichero cualquiera en la biblioteca):
 //   - `niebla`                   → muestra propia, fichero estático en `assets/muestra/` (manifest.json)
-//   - `se:mary-shelley/frankenstein` → Standard Ebooks; el navegador lo baja de su web (manda CORS)
+//   - `se:mary-shelley/frankenstein` → Standard Ebooks: ya no se ofrecen (OFRECER_SE en scripts/catalogo-libros.mjs), pero
+//                                  los enlaces antiguos se intentan y, si fallan, llevan a su web
 //   - `tec:progit-en`            → técnico con licencia abierta (`assets/muestra/tecnicos.json`): directo
 //                                  si la fuente manda CORS, o por el Worker `bookreader-libros`
 //   - `pg:2000`                  → Project Gutenberg (dominio público en España), por el Worker: su
@@ -22,6 +23,8 @@ import { brandMark } from './ui/brand.js';
 
 const MANIFEST = new URL('../../assets/muestra/manifest.json', import.meta.url);
 const CATALOGO = new URL('../../assets/muestra/catalogo.json', import.meta.url);
+// Listado completo de Standard Ebooks: ya no se ofrecen, pero hay enlaces antiguos.
+const STANDARD_EBOOKS = new URL('../../assets/muestra/standard-ebooks.json', import.meta.url);
 const WIKISOURCE = new URL('../../assets/muestra/wikisource.json', import.meta.url);
 export const LIBROS_WORKER = 'https://bookreader-libros.luisgonzalezb93.workers.dev';
 // El catálogo entero, en el idioma de la app (misma web, fuera de /app/).
@@ -75,7 +78,11 @@ export function standardEbooksUrl(path) {
 export async function resolve(id) {
   if (id.startsWith('se:')) {
     const path = id.slice(3);
-    const book = (await catalogo()).se.find((b) => b.p === path);
+    const propio = (await catalogo()).se.find((b) => b.p === path && b.id);
+    if (propio) return resolve(propio.id);   // esa edición la servimos nosotros
+    const res = await fetch(STANDARD_EBOOKS);
+    if (!res.ok) throw new Error(`listado de Standard Ebooks: ${res.status}`);
+    const book = (await res.json()).books.find((b) => b.p === path);
     if (!book) return null;
     return { title: book.t, home: `https://standardebooks.org/ebooks/${path}`, href: standardEbooksUrl(path), file: `${path.replaceAll('/', '_')}.epub`, type: TIPOS.epub };
   }

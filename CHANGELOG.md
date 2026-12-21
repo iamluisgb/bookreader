@@ -3,6 +3,27 @@
 Registro histórico de lo entregado. Lo **pendiente** vive en [`BACKLOG.md`](BACKLOG.md).
 Los IDs (`E*`, `F*`, `T*`, `B*`) se conservan para trazar con el histórico de git.
 
+## 2026-12-21 — El catálogo solo ofrece libros que se abren (P40)
+
+Standard Ebooks contesta una página web en vez del EPUB: sus libros, que encabezaban `/samples/`, no se
+abrían.
+
+- **Fuera del catálogo sus 1.546 libros**: listas, buscador, géneros, filtros y recuentos. Un solo
+  interruptor los devuelve, `OFRECER_SE` en `scripts/catalogo-libros.mjs`. Se quedan Frankenstein y The
+  Time Machine, que servimos nosotros. El listado completo pasa a `assets/muestra/standard-ebooks.json`
+  y los enlaces antiguos `?sample=se:…` siguen avisando y llevando a su web.
+- **571 obras vuelven por Gutenberg** (Dracula, Pride and Prejudice, Sherlock Holmes…): se descartaban
+  por repetidas. Conservan la popularidad que tenían en Standard Ebooks para no hundirse en la lista.
+- **`/samples/` abre con diez títulos conocidos y rápidos** (`PORTADA_EN`), medidos en producción entre
+  0,9 y 3,2 s. Al buscar manda lo que mejor casa.
+- **Las cifras son las reales**: 47.711 obras, «47.000» en las dos páginas, sus metadatos y la biblioteca
+  vacía. `scripts/test/catalogo-ofrecido.test.mjs` falla si el texto y el catálogo dejan de cuadrar.
+- **`smoke:muestras` prueba todas las fuentes ofrecidas**: se suman la portada, los técnicos, los ficheros
+  propios y Standard Ebooks si vuelve. Falla si algo no es un EPUB o PDF, o si aparece una fuente sin
+  probar.
+- **Al publicar, el Worker `libros` va antes que Pages**: lleva dentro la lista de ids, y sin él las 571
+  obras recuperadas dan 404.
+
 ## 2026-12-21 — La biblioteca vacía ofrece libros listos para leer (P40 F1)
 
 Quien abría la app por primera vez veía «Tu biblioteca está vacía» y un botón para subir un libro, sin
