@@ -64,7 +64,8 @@ test('un id fuera del catálogo no baja nada y lo dice', async ({ page }) => {
   const pedidas = await fuentes(page);
   const fuera: string[] = [];
   page.on('request', (r) => { if (!r.url().startsWith('http://localhost')) fuera.push(r.url()); });
-  for (const id of ['tec:no-existe', 'se:alguien/inventado', 'https://example.com/x.epub']) {
+  // `time-machine`: enlace antiguo de un libro retirado hasta el 1-ene-2027 (BACKLOG P40).
+  for (const id of ['time-machine', 'tec:no-existe', 'se:alguien/inventado', 'https://example.com/x.epub']) {
     await page.goto('/index.html?sample=' + encodeURIComponent(id));
     await expect(page.locator('.dlg-overlay').filter({ hasText: /No se pudo abrir el libro|could not be opened/ }).first()).toBeVisible({ timeout: 10000 });
   }

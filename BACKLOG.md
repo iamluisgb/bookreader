@@ -2226,10 +2226,18 @@ quitan y viajan por el sync como cualquier otro (se descartó marcarlos `sample:
   Gloss: «Is he being elitist?»), para ver el producto funcionando en el primer minuto. Sin clave
   arranca la demo. Medida: cuántos llegan al primer mensaje; el evento «First book» ya distingue
   `sample` de `import`.
+- **Reponer The Time Machine a partir del 1-ene-2027** · `S`: H. G. Wells murió en agosto de 1946 y
+  en España sus obras no son de dominio público hasta esa fecha. Retirado el 21-dic-2026 de la
+  biblioteca vacía en inglés (su sitio lo ocupa Civil Disobedience), de la portada, de los listados y
+  del sitio (EPUB y cubierta); los enlaces antiguos acaban en el aviso con salida al catálogo. Para
+  reponerlo: `git revert` del commit «The Time Machine no se ofrece hasta 2027» (conservando el
+  CHANGELOG), regenerar con `--sin-red`, subir `CACHE_NAME` y desplegar el Worker `libros` antes que
+  Pages. Con la misma fecha, la regla «muertos antes de 1946» del catálogo pasa a «antes de 1947»:
+  pide refrescar `pg-espana.json` (`--actualizar-gutenberg`) y los textos de las dos páginas.
 - **Standard Ebooks, fuera del catálogo hasta que nos den acceso** (2026-12-21) · **decidir**: con
   `?source=download` contesta su página de «gracias» con un 200 y un enlace de un solo uso, que no se
-  debe extraer sin su permiso. Sus 1.546 libros ya no se ofrecen; se quedan los 2 que servimos nosotros
-  (Frankenstein y The Time Machine). Las 571 obras que también están en Gutenberg salen ahora de allí;
+  debe extraer sin su permiso. Sus libros ya no se ofrecen; se queda el que servimos nosotros
+  (Frankenstein). Las 571 obras que también están en Gutenberg salen ahora de allí;
   para el resto no hay allí otra con el mismo título y autor entre las que ofrecemos. Los enlaces antiguos `?sample=se:…` lo dicen y llevan
   a su web. **Para volver a ponerlos**: `OFRECER_SE = true` en
   [`catalogo-libros.mjs`](scripts/catalogo-libros.mjs), regenerar con `--sin-red`, poner al día los
@@ -4427,7 +4435,8 @@ en nan~~ → **instrumentado en F1.2**; queda *leer* los datos tras unos días d
 > 3. Las vars `POLAR_ORG_ID` y `SYNC_BENEFIT_IDS`; `npx wrangler deploy` desde `workers/sync` y
 >    probar en sandbox de Polar de punta a punta. `TEST_LICENSES` se puede borrar o dejar.
 > 4. Humo con dos dispositivos reales (móvil + escritorio) y una migración desde Drive real.
-> 5. `LAUNCHED = true` en `app/js/sync/bookreader-auth.js`: hasta entonces la opción no se ve en
+> 5. Publicar el PR 7 (denunciar perfiles), rebasado y vuelto a probar: ver el punto 7 de MON5.
+> 6. `LAUNCHED = true` en `app/js/sync/bookreader-auth.js`: hasta entonces la opción no se ve en
 >    Ajustes sin la vista previa.
 >
 > **MCP:** lee también el sync de BookReader: local (`--pair-file`) y **remoto** en el Worker
@@ -4570,7 +4579,10 @@ ADR-064 y el CHANGELOG del 24-nov.
 7. **Lanzar Plus:**
    - el plan de pago de Workers;
    - en ADR-056, la opción A (los `CAP_*` como alarma; mandan las cuotas por usuario);
-   - el tope de IA (unos 1,70 € al mes) en el gateway (ADR-031).
+   - el tope de IA (unos 1,70 € al mes) en el gateway (ADR-031);
+   - publicar el [PR 7](https://github.com/iamluisgb/bookreader/pull/7) (denunciar un perfil y direcciones
+     bloqueadas, MON7): antes hay que rebasarlo y volver a probarlo, porque choca con los registros del
+     sync del PR 10; lleva migración de D1 (`0012`), que va antes que el Worker.
 
 **Métricas (3 primeros meses) → acción:**
 - **Activación del estudio:** quien crea su primer mazo y vuelve a repasar la semana siguiente. Es
@@ -4615,6 +4627,18 @@ error y el repo no tiene CI: nada impide que un push rompa el lint o los E2E det
 3. Actualizar la documentación vieja que lo mencione (AGENTS.md, README).
 
 **Hecho cuando** el primer PR después del cambio sale con el check en verde.
+
+### TEC22 — En móvil, un salto con las barras apareciendo cae una página antes · `S` · **bug**
+
+**El caso.** En móvil, ir a un subrayado o a un marcador mientras las barras se están mostrando deja al
+lector una página antes. Lo halló el PR 12 (20-dic-2026) y es anterior a él.
+
+**Causa.** `sinEscala` ([`epub-reader.js`](app/js/epub-reader.js)) deshace el encogido del viewport con la
+escala final, leída de `style.transform`, y no con la que hay en ese momento de la transición.
+
+**Qué hacer:** leer la escala en curso (`getComputedStyle(vp).transform`) o esperar a que termine la
+transición antes de medir. **Hecho cuando** un test que salta con las barras a medio aparecer cae en la
+página del subrayado; `tests/reader-scale-position.spec.ts` ya espera a que paren y no lo cubre.
 
 ### TEC1 — Revisar el lector PDF · **✓** _(ex T11)_
 **Hecho** (ver CHANGELOG). Desbloquea la épica [PDF — paridad de features](#-pdf--paridad-de-features-con-epub).

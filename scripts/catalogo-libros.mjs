@@ -46,7 +46,7 @@ const OFRECER_SE = false;
 // Lo que abre /samples/ sin buscar nada: títulos conocidos que se abren en menos de 4 s, medidos el
 // 2026-12-21. El resto del inglés sale del espejo de Gutenberg, que tarda según el tamaño.
 // /es/muestra/ no lo necesita: sus destacados son de Elejandría y abren en unos 2 s.
-const PORTADA_EN = ['frankenstein', 'time-machine', 'tec:eloquent-js', 'pg:216', 'tec:sicp', 'pg:71', 'pg:7256', 'tec:progit-en', 'pg:61', 'tec:producing-oss'];
+const PORTADA_EN = ['frankenstein', 'tec:eloquent-js', 'pg:216', 'tec:sicp', 'pg:71', 'pg:7256', 'tec:progit-en', 'pg:61', 'tec:producing-oss'];
 
 const UA = 'BookReader catalog builder (+https://bookreader.raiatech.com/samples/)';
 const PAUSA_MS = 1500;

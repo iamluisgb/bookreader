@@ -3,18 +3,13 @@
 Registro histórico de lo entregado. Lo **pendiente** vive en [`BACKLOG.md`](BACKLOG.md).
 Los IDs (`E*`, `F*`, `T*`, `B*`) se conservan para trazar con el histórico de git.
 
-## 2026-12-20 — Libro de pruebas libre de derechos
+## 2026-12-21 — The Time Machine no se ofrece hasta 2027 (P40)
 
-- `tests/test.epub` pasa a ser una obra en dominio público, también en España: *Niebla*, de Miguel de
-  Unamuno (1864-1936). Lo genera `scripts/libro-pruebas.mjs` a partir de `assets/muestra/niebla.epub`,
-  sin red y siempre con los mismos bytes; los preliminares, la hoja de estilo y las dos portadas
-  (`tests/libro-pruebas/`) son propios.
-- Conserva lo que ejercitan los tests: preliminares que el agente descarta, un fichero con la novela
-  entera en `/6/16`, marcas de página impresa, primeras palabras partidas en dos nodos y dos JPEG.
-- Los tests, los prototipos y la batería P4 de evals usan el libro nuevo. **Las notas de P4 de antes no
-  son comparables**: antes del próximo contrato hay que medir su baseline ([EVALS](docs/EVALS.md)).
-- Test: `tests/libro-pruebas.spec.ts` (el EPUB commiteado es el que sale del script).
-- No cambia nada para el lector.
+- H. G. Wells murió en agosto de 1946: en España sus obras no son de dominio público hasta el 1-ene-2027.
+  Hasta entonces el libro sale de la biblioteca vacía, de la portada, de `/samples/` y `/es/muestra/`, y
+  su EPUB ya no está en el sitio. Un enlace antiguo avisa y ofrece el catálogo.
+- En la biblioteca vacía en inglés su sitio lo ocupa *Civil Disobedience*, de Thoreau (1817-1862).
+- El catálogo queda en 47.710 obras. Para reponerlo, BACKLOG P40.
 
 ## 2026-12-21 — El catálogo solo ofrece libros que se abren (P40)
 
@@ -61,6 +56,19 @@ ninguna mención al catálogo de 48.000 libros libres.
   rápidas (`assets/landing/catalogo.js`): `/es/muestra/` abre ahora con Noches blancas (2,3 s).
 - **Embudo**: evento «First book» con `source: sample | import`, sin título ni id.
 - Tests: `tests/primer-libro.spec.ts` (14), con la red simulada; `tests/p30-discovery.spec.ts` al día.
+
+## 2026-12-20 — Libro de pruebas libre de derechos
+
+- `tests/test.epub` pasa a ser una obra en dominio público, también en España: *Niebla*, de Miguel de
+  Unamuno (1864-1936). Lo genera `scripts/libro-pruebas.mjs` a partir de `assets/muestra/niebla.epub`,
+  sin red y siempre con los mismos bytes; los preliminares, la hoja de estilo y las dos portadas
+  (`tests/libro-pruebas/`) son propios.
+- Conserva lo que ejercitan los tests: preliminares que el agente descarta, un fichero con la novela
+  entera en `/6/16`, marcas de página impresa, primeras palabras partidas en dos nodos y dos JPEG.
+- Los tests, los prototipos y la batería P4 de evals usan el libro nuevo. **Las notas de P4 de antes no
+  son comparables**: antes del próximo contrato hay que medir su baseline ([EVALS](docs/EVALS.md)).
+- Test: `tests/libro-pruebas.spec.ts` (el EPUB commiteado es el que sale del script).
+- No cambia nada para el lector.
 
 ## 2026-12-20 — Sync: registros sin IP ni rutas, y 4 GiB de espacio (MON4)
 

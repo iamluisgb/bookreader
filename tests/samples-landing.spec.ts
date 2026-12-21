@@ -129,10 +129,10 @@ test.describe('biblioteca libre: buscador y géneros', () => {
     await page.goto(INICIO);
     await cargarFondo(page);
     await facet(page, 'src').selectOption('se');
-    // Solo las dos ediciones que servimos nosotros (OFRECER_SE en scripts/catalogo-libros.mjs).
-    await expect(filas(page)).toHaveCount(2, { timeout: 10000 });
+    // Solo la edición que servimos nosotros (OFRECER_SE en scripts/catalogo-libros.mjs).
+    await expect(filas(page)).toHaveCount(1, { timeout: 10000 });
     const enlaces = await filas(page).locator('a[href*="sample="]').evaluateAll((as) => as.map((a) => new URL((a as HTMLAnchorElement).href).searchParams.get('sample')));
-    expect(enlaces.sort()).toEqual(['frankenstein', 'time-machine']);
+    expect(enlaces).toEqual(['frankenstein']);
   });
 
   test('la lista inglesa abre con la portada medida', async ({ page }) => {
@@ -140,7 +140,7 @@ test.describe('biblioteca libre: buscador y géneros', () => {
     await page.goto(INICIO);
     await cargarFondo(page);
     await expect(filas(page).first().locator('.lib-title')).toHaveText('Frankenstein');
-    await expect(filas(page).nth(1).locator('.lib-title')).toHaveText('The Time Machine');
+    await expect(filas(page).nth(1).locator('.lib-title')).toHaveText('Eloquent JavaScript');
     // Buscando manda lo que mejor casa, no la portada.
     await buscar(page).fill('austen');
     await expect(filas(page).first().locator('.lib-author')).toContainText(/austen/i, { timeout: 10000 });
