@@ -138,7 +138,8 @@ function frontMatter() {
     ],
     autor: [
       `<h1 class="fm">${AUTHOR}</h1>
-<p>${AUTHOR} (Bilbao, 1864 – Salamanca, 1936) fue escritor y filósofo, catedrático de griego y rector de la Universidad de Salamanca. Llamó <i>nivola</i> a su manera de escribir novelas.</p>`,
+<p>${AUTHOR} (Bilbao, 1864 – Salamanca, 1936) fue escritor y filósofo, catedrático de griego y rector de la Universidad de Salamanca.</p>
+<p>Llamó <i>nivola</i> a su manera de escribir novelas.</p>`,
     ],
     portada: [figure('portada', `${TITLE}, de ${AUTHOR}`), ' epub:type="titlepage"'],
     copyright: [
