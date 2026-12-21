@@ -4611,22 +4611,13 @@ zona sin ver antes qué otros sitios cuelgan de ella.
 **Hecho cuando** `curl -sI https://bookreader.raiatech.com/app/js/app.js` devuelve
 `cache-control: public, max-age=0, must-revalidate`.
 
-### TEC21 — Lint en verde y CI en cada push · `S`
-
-_Viene del GTD (proyecto `marca-personal`, 12-dic-2026). La licencia la decide Luis (no hay
-`LICENSE` y `package.json` dice ISC): no forma parte de este ítem._
-
-**El caso.** `npm run lint` (ESLint sobre `app/js`, `app/sw.js`, `sw.js` y `mcp`) tiene al menos un
-error y el repo no tiene CI: nada impide que un push rompa el lint o los E2E deterministas.
-
-**Qué hacer:**
-1. Dejar `npm run lint` en verde (arreglar, no silenciar reglas).
-2. Un workflow de GitHub Actions que en cada push y PR corra `npm ci`, `npm run lint` y `npm test`
-   (los 19 E2E deterministas, sin API). Fuera: `test:ai`, `eval`, `perf` y `smoke`, que necesitan
-   red, claves o fixtures pesadas.
-3. Actualizar la documentación vieja que lo mencione (AGENTS.md, README).
-
-**Hecho cuando** el primer PR después del cambio sale con el check en verde.
+### TEC21 — Lint en verde y CI en cada push · **✓**
+**Hecho** (ver CHANGELOG, 2026-12-19). [`.github/workflows/ci.yml`](.github/workflows/ci.yml) corre el
+lint y `npm test` en cada PR y en cada push a `main`. Queda:
+- `tests/tmp-touch.spec.ts` no corre en CI: es una sonda sin aserciones. Convertirla en test o borrarla.
+- Los tests de los Workers y del MCP (`test:gateway`, `test:share`, `test:sync`, `test:mcp`…) siguen
+  siendo solo locales.
+- 6 avisos de ESLint (`no-unused-vars`) que no rompen el lint.
 
 ### TEC22 — En móvil, un salto con las barras apareciendo cae una página antes · `S` · **bug**
 

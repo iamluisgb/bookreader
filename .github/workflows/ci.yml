@@ -1,0 +1,60 @@
+# Lint y tests deterministas en cada push a main y en cada PR (TEC21).
+#
+# Sin secretos: lo que necesita claves, producción o fixtures pesadas (`test:ai`, `eval`, `smoke`,
+# `perf`) no corre aquí. Las acciones van fijadas por SHA; el comentario dice la versión.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+# Un push nuevo a un PR cancela la corrida vieja. En main cada commit tiene su grupo: no se cancela.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+
+  test:
+    name: test (${{ matrix.shard }}/4)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # La versión de Playwright decide la del navegador, y sale del lockfile.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      # Con la caché caliente solo comprueba las librerías del sistema; no vuelve a descargar.
+      - run: npx playwright install --with-deps chromium
+      # Sin reintentos a propósito: un test inestable tiene que verse, no pasar a la segunda.
+      - run: npm test -- --shard=${{ matrix.shard }}/4 --reporter=list,github
