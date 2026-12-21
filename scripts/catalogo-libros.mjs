@@ -14,7 +14,7 @@
 //   - assets/muestra/tecnicos.json: técnicos con licencia abierta, curados a mano.
 //
 //   node scripts/catalogo-libros.mjs                usa los ficheros locales y baja Standard Ebooks
-//   node scripts/catalogo-libros.mjs --sin-red      no toca la red: reusa el `se` del catálogo actual
+//   node scripts/catalogo-libros.mjs --sin-red      no toca la red: reusa standard-ebooks.json
 //   node scripts/catalogo-libros.mjs --actualizar-gutenberg --csv ~/pg_catalog.csv.gz
 //   node scripts/catalogo-libros.mjs --actualizar-elejandria
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
@@ -30,6 +30,24 @@ const ENLACES = new URL('../assets/muestra/elejandria-enlaces.json', import.meta
 const WIKI = new URL('../assets/muestra/wikisource.json', import.meta.url);
 const VERIF = new URL('../assets/muestra/verificacion.json', import.meta.url);
 const GEN = new URL('../assets/muestra/generos.json', import.meta.url);
+const MANIFEST = new URL('../assets/muestra/manifest.json', import.meta.url);
+// Listado completo de Standard Ebooks, se ofrezca o no: de él sale `se` en --sin-red y con él la app
+// sigue reconociendo los enlaces antiguos `?sample=se:…` (app/js/samples.js).
+const SE = new URL('../assets/muestra/standard-ebooks.json', import.meta.url);
+
+// ── INTERRUPTOR ─────────────────────────────────────────────────────────────────────────────
+// ¿Se ofrecen los libros de Standard Ebooks? NO desde el 2026-12-21: su web contesta una página de
+// «gracias» en vez del EPUB y ninguno se abre (BACKLOG P40). Si nos dan acceso: `true`, regenerar con
+// `--sin-red`, poner al día los textos de /samples/ y /es/muestra/ y desplegar antes el Worker
+// `libros`, que lleva la lista de ids dentro. Las ediciones suyas que servimos nosotros
+// (manifest.json, campo `se`) se ofrecen siempre.
+const OFRECER_SE = false;
+
+// Lo que abre /samples/ sin buscar nada: títulos conocidos que se abren en menos de 4 s, medidos el
+// 2026-12-21. El resto del inglés sale del espejo de Gutenberg, que tarda según el tamaño.
+// /es/muestra/ no lo necesita: sus destacados son de Elejandría y abren en unos 2 s.
+const PORTADA_EN = ['frankenstein', 'time-machine', 'tec:eloquent-js', 'pg:216', 'tec:sicp', 'pg:71', 'pg:7256', 'tec:progit-en', 'pg:61', 'tec:producing-oss'];
+
 const UA = 'BookReader catalog builder (+https://bookreader.raiatech.com/samples/)';
 const PAUSA_MS = 1500;
 const argv = process.argv.slice(2);
@@ -342,11 +360,16 @@ if (elBruto.length - el.length > 0) console.log(`Elejandría: ${elBruto.length -
 let se;
 if (flag('--sin-red')) {
   // Solo ruta, título y autor: el género, el puesto y el año se recalculan abajo.
-  se = (JSON.parse(readFileSync(OUT, 'utf8')).se || []).map((b) => ({ p: b.p, t: b.t, a: b.a }));
-  if (!se.length) throw new Error('--sin-red necesita un catalogo.json previo con `se`');
+  se = JSON.parse(readFileSync(SE, 'utf8')).books;
 } else {
   se = await standardEbooks();
+  const note = 'Listado de Standard Ebooks: p = ruta en su web, t = título, a = autor. Lo genera scripts/catalogo-libros.mjs; que esté aquí no significa que se ofrezca (OFRECER_SE).';
+  writeFileSync(SE, JSON.stringify({ note, books: se }) + '\n');
 }
+const seTodos = se;
+const propios = new Map(JSON.parse(readFileSync(MANIFEST, 'utf8')).books.filter((b) => b.se).map((b) => [b.se, b.id]));
+se = se.filter((b) => OFRECER_SE || propios.has(b.p));
+if (!OFRECER_SE) console.log(`Standard Ebooks: ${seTodos.length - se.length} libros sin ofrecer (OFRECER_SE), quedan los ${se.length} que servimos nosotros`);
 
 // Standard Ebooks gana a Gutenberg cuando es la misma obra: su edición está revisada y es la que
 // debe ver el lector. Se compara título normalizado + apellido, que es lo que basta para no
@@ -363,7 +386,12 @@ if (pgBruto.length - pg.length > 0) console.log(`dedupe: ${pgBruto.length - pg.l
 const G = existsSync(GEN) ? JSON.parse(readFileSync(GEN, 'utf8')) : {};
 if (!G.pg) console.warn('aviso: sin generos.json; el género sale de la LoCC y no hay destacados');
 const genPg = (w) => (G.pg && G.pg[w[0]]) || porLocc(w[4]) || 'lit';
-const popPg = (w) => (G.pgDest && G.pgDest[w[0]]) || 0;
+// La demanda en Standard Ebooks cuenta para la obra aunque su edición no se ofrezca: sin ella, al
+// volver a la de Gutenberg, un clásico muy leído caía entre los desconocidos.
+const porPuesto = (r) => (r ? Math.max(1, Math.round(14 - 3 * Math.log10(r))) : 0);
+const seRank = G.seRank || {};
+const puestoPorClave = new Map(seTodos.map((b) => [`${norm(b.t)}|${apellido(b.a)}`, porPuesto(seRank[b.p])]));
+const popPg = (w) => Math.max((G.pgDest && G.pgDest[w[0]]) || 0, (w[3] === 'en' && puestoPorClave.get(`${norm(w[1])}|${apellido(w[2])}`)) || 0);
 // La misma obra en Gutenberg (antes del dedupe) presta a Standard Ebooks y a Elejandría lo que les
 // falta: año del autor, género de reserva y demanda.
 const pgPorClave = new Map();
@@ -406,8 +434,6 @@ const anioDe = (autor) => {
 };
 // Standard Ebooks: su puesto de popularidad pasa a la escala de los destacados (el 1.º vale 14, el
 // 10.º 11, el 100.º 8 y el 1.000.º 5), y se queda con lo mejor de eso y de la misma obra en Gutenberg.
-const seRank = G.seRank || {};
-const porPuesto = (r) => (r ? Math.max(1, Math.round(14 - 3 * Math.log10(r))) : 0);
 se = se.map((b) => {
   const w = pgPorClave.get(`${norm(b.t)}|${apellido(b.a)}`);
   const rank = seRank[b.p] || null;
@@ -417,6 +443,7 @@ se = se.map((b) => {
   if (y !== null && y !== undefined) fila.y = y;
   const n = Math.max(pop, porPuesto(rank));
   if (n) fila.n = n;
+  if (propios.has(b.p)) fila.id = propios.get(b.p);
   return fila;
 });
 // Gutenberg: [id, título, autor, idioma, LoCC, año, género, destacado]. Se añaden al final para que
@@ -447,15 +474,19 @@ const reparto = conGenero.reduce((o, g) => ((o[g] = (o[g] || 0) + 1), o), {});
 console.log('géneros: ' + Object.entries(reparto).sort((a, b) => b[1] - a[1]).map(([g, n]) => `${g} ${n}`).join(' · '));
 
 // Dos ficheros, a propósito: la app solo necesita validar que un id existe (`pgIds`/`elIds`),
-// y eso tiene que pesar poco; los títulos y autores de las 48.000 obras los pide la landing, en
+// y eso tiene que pesar poco; los títulos y autores de todas las obras los pide la landing, en
 // diferido, y no los toca el lector.
 const out = {
   updated: new Date().toISOString().slice(0, 10),
   note:
     'Generado por scripts/catalogo-libros.mjs. Ningún libro vive en este sitio: js/samples.js lo baja de la fuente. ' +
-    'se = Standard Ebooks (dominio público en EE. UU., edición CC0); tecnicos = assets/muestra/tecnicos.json; ' +
+    'se = ediciones de Standard Ebooks que se ofrecen (con `id`, servidas desde este sitio); tecnicos = assets/muestra/tecnicos.json; ' +
     'pgIds/elIds = ids válidos de Project Gutenberg (dominio público en España) y de Elejandría; sus fichas ' +
     'están en catalogo-completo.json, que solo carga la landing.',
+  // Obras que se ofrecen. Los textos de la landing y de la app dicen esta cifra redondeada a la baja
+  // a miles (scripts/test/catalogo-ofrecido.test.mjs lo comprueba).
+  total: se.length + tecnicos.length + wiki.length + pg.length + el.length,
+  portada: PORTADA_EN,
   facets: facetas({ pg: pgOut, el: elOut, se, wiki }),
   tecnicos,
   wiki,
@@ -471,7 +502,7 @@ const completo = {
     'Fichas de las fuentes grandes para la landing (/samples/): pg [id, título, autor, idioma, clase LoCC, ' +
     'año de nacimiento, género, destacado]. Generado por scripts/catalogo-libros.mjs.',
 };
-// La landing pinta primero la estantería curada (Standard Ebooks + técnicos + todo el español) y
+// La landing pinta primero la estantería curada (la portada + técnicos + todo el español) y
 // pide el resto del fondo en segundo plano: 400 KB para el primer trazo en vez de 3,8 MB.
 const pgEs = pgOut.filter((w) => w[3] === 'es');
 const pgResto = pgOut.filter((w) => w[3] !== 'es');
@@ -487,6 +518,6 @@ writeFileSync(COMPLETO, JSON.stringify({ note: completo.note, pg: pgResto }) + '
 writeFileSync(ES, JSON.stringify(es) + '\n');
 const mb = (s) => (s.length / 1024 / 1024).toFixed(2);
 console.log(
-  `catalogo.json: ${se.length} de Standard Ebooks + ${tecnicos.length} técnicos + ${pg.length} de Gutenberg + ${el.length} de Elejandría · ${mb(JSON.stringify(out))} MB ` +
+  `catalogo.json: ${out.total} obras: ${se.length} de Standard Ebooks + ${tecnicos.length} técnicos + ${pg.length} de Gutenberg + ${el.length} de Elejandría · ${mb(JSON.stringify(out))} MB ` +
     `(español ${mb(JSON.stringify(es))} MB · resto del fondo ${mb(JSON.stringify({ pg: pgResto }))} MB)`,
 );

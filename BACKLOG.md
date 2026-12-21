@@ -2226,17 +2226,28 @@ quitan y viajan por el sync como cualquier otro (se descartó marcarlos `sample:
   Gloss: «Is he being elitist?»), para ver el producto funcionando en el primer minuto. Sin clave
   arranca la demo. Medida: cuántos llegan al primer mensaje; el evento «First book» ya distingue
   `sample` de `import`.
-- **Standard Ebooks ya no entrega el fichero** (medido el 2026-12-20) · **decidir, urgente**: con
-  `?source=download` contesta su página de «gracias» con un 200 y un enlace de un solo uso. Sus 1.548
-  libros, los que encabezan `/samples/`, no se abren; el lector se quedaba en blanco y ahora lo dice y
-  lleva a su web. Opciones: escribirles para pedir un acceso, quitarlos del catálogo o bajarlos en la
-  lista. No se debe extraer el enlace de un solo uso de su página sin su permiso. `smoke:muestras` no
-  prueba esta fuente: por eso no saltó.
-- **Gutenberg es lento por su espejo** · `S`: `gutenberg.pglaf.org` da ~74 KB/s, igual con el Worker que
-  sin él. `www.gutenberg.org`, que en noviembre daba 503, vuelve a servir: el Quijote en 0,06 s (en su
-  caché) y otro título en 1 s, desde el lab. Cambiar la fuente del Worker con el espejo de reserva
-  aceleraría los ~45.000 libros; falta comprobar que aceptan peticiones desde Workers y sus condiciones
-  de uso.
+- **Standard Ebooks, fuera del catálogo hasta que nos den acceso** (2026-12-21) · **decidir**: con
+  `?source=download` contesta su página de «gracias» con un 200 y un enlace de un solo uso, que no se
+  debe extraer sin su permiso. Sus 1.546 libros ya no se ofrecen; se quedan los 2 que servimos nosotros
+  (Frankenstein y The Time Machine). Las 571 obras que también están en Gutenberg salen ahora de allí;
+  para el resto no hay allí otra con el mismo título y autor entre las que ofrecemos. Los enlaces antiguos `?sample=se:…` lo dicen y llevan
+  a su web. **Para volver a ponerlos**: `OFRECER_SE = true` en
+  [`catalogo-libros.mjs`](scripts/catalogo-libros.mjs), regenerar con `--sin-red`, poner al día los
+  textos (los tests dicen cuáles) y desplegar el Worker `libros` antes que Pages. Queda decidir si se
+  les escribe para pedir acceso.
+- **Gutenberg es lento por su espejo** · `S` · **decidir**: `gutenberg.pglaf.org` da ~74 KB/s, igual con
+  el Worker que sin él, así que solo abre en menos de 4 s lo que pesa hasta ~150 KB.
+  - *Técnicamente, `www.gutenberg.org` sirve a un Worker* (2026-12-21, 2 peticiones desde una vista
+    previa de `wrangler dev --remote`, sin desplegar nada): el Quijote (1,1 MB) en 195 ms y The Prince
+    (368 KB) en 26 ms, los dos 200, EPUB y ya en su caché.
+  - *Sus condiciones van en contra*: la web es «for human users only» y el uso automatizado puede acabar
+    en bloqueo de la IP; piden no enlazar a ficheros concretos y no permiten «large-scale deep-linking to
+    eBook files», con reserva de medidas legales y técnicas
+    ([condiciones](https://www.gutenberg.org/policy/terms_of_use.html),
+    [acceso de robots](https://www.gutenberg.org/policy/robot_access.html)). Para lo automatizado remiten
+    a los espejos, y sugieren alojar copia propia.
+  - **Propuesta**: no cambiar la fuente sin su permiso. Alternativas: medir otro espejo de su lista o
+    guardar copia propia (R2) de los más pedidos.
 
 ---
 

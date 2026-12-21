@@ -176,7 +176,7 @@ test('si la descarga falla, se dice y se puede reintentar', async ({ page }) => 
 test('una página web donde tocaba un libro no llega al lector', async ({ page }) => {
   await catalogo(page);
   await page.route('https://standardebooks.org/**', (r) => r.fulfill({ status: 200, contentType: 'text/html', headers: CORS, body: '<!doctype html><p>Your Download Has Started!' }));
-  await page.goto('/index.html?sample=' + encodeURIComponent('se:mary-shelley/frankenstein'));
+  await page.goto('/index.html?sample=' + encodeURIComponent('se:bram-stoker/dracula'));
   const aviso = page.locator('.dlg-overlay');
   await expect(aviso).toContainText('no ha entregado el fichero');
   await expect(aviso.getByRole('button', { name: 'Ir a su página para descargarlo' })).toBeVisible();

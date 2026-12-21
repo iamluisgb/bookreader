@@ -2114,7 +2114,7 @@ const EN = {
   'Ver el catálogo de libros gratis': 'Browse the free book catalog',
   // Biblioteca vacía (P40)
   'O empieza con uno gratis': 'Or start with a free one',
-  'Ver los 48.000 libros gratis del catálogo': 'Browse all 48,000 free books',
+  'Ver los 47.000 libros gratis del catálogo': 'Browse all 47,000 free books',
   'Buscando tus libros en el sync…': 'Looking for your books in sync…',
   'Programación': 'Programming',
   'Gestión de proyectos': 'Project management',
