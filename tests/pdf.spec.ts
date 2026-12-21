@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import path from 'path';
+import { pdfConIndice } from './fixture-books';
 
 const PDF_PATH = path.join(__dirname, 'test.pdf');
 
@@ -291,8 +292,12 @@ test('VISIÓN: "Ver" envía la imagen de la página al modelo de visión', async
   // El panel se aparta para marcar: `body.ai-open` es el estado real (el panel siempre está
   // en el DOM, solo se traslada fuera de pantalla, así que "visible" no distingue nada).
   await expect(page.locator('body')).not.toHaveClass(/ai-open/);
-  await page.evaluate(() => document.querySelectorAll('#pdf-container canvas').forEach((c) => c.remove()));
-  await page.locator('.region-overlay .region-whole').dispatchEvent('pointerdown');
+  // Quitar el canvas y pulsar en el MISMO tick: entre dos llamadas del test el lector puede volver
+  // a pintar la página, la captura sale bien y el camino de error no se ejercita (visto en el CI).
+  await page.evaluate(() => {
+    document.querySelectorAll('#pdf-container canvas').forEach((c) => c.remove());
+    document.querySelector('.region-overlay .region-whole')!.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true }));
+  });
 
   await expect(page.locator('.region-overlay')).toHaveCount(0);      // el overlay se retira…
   await expect(page.locator('body')).toHaveClass(/ai-open/);         // …y el panel vuelve
@@ -638,7 +643,7 @@ test.describe('PDF zoom en scroll continuo (multipágina)', () => {
     await page.goto('/index.html');
     const fc = page.waitForEvent('filechooser');
     await page.click('.lib-empty .lib-upload');
-    await (await fc).setFiles(path.join(__dirname, '..', 'evals', 'fixtures', 'p3-constitucion.pdf'));
+    await (await fc).setFiles(pdfConIndice({ pages: 40 }));
     await page.waitForSelector('#pdf-container canvas', { timeout: 30000 });
 
     await page.evaluate(async () => {

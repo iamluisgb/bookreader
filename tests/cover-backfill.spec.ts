@@ -1,6 +1,7 @@
 import { test, expect, Page } from '@playwright/test';
 import fs from 'fs';
 import path from 'path';
+import { pdfConIndice } from './fixture-books';
 import { installDriveMocks, seedDriveToken, createDriveState } from './drive-mock';
 
 // Un libro que entra sin portada (subido por un agente con el MCP, o importado en otro equipo que
@@ -8,8 +9,8 @@ import { installDriveMocks, seedDriveToken, createDriveState } from './drive-moc
 // Ahora, con la biblioteca a la vista, la app saca la portada del fichero remoto POR RANGOS (la
 // página 1 del PDF; el índice del zip, el OPF y la imagen del EPUB), sin descargar el libro.
 
-const PDF = path.join(__dirname, '..', 'evals', 'fixtures', 'p3-constitucion.pdf');
-const EPUB = path.join(__dirname, '..', 'evals', 'fixtures', 'p2-progit.epub'); // 14 MB
+const PDF = pdfConIndice();
+const EPUB = path.join(__dirname, 'test.epub');
 
 const sync = (page: Page) => page.evaluate(async () => (await import('/js/sync/engine.js')).syncNow());
 
@@ -38,8 +39,8 @@ test('un libro que llega sin portada la saca del fichero remoto sin descargarlo'
     localStorage.setItem('bookreader_cover_tries', JSON.stringify(Object.fromEntries(out.map((i) => [i, Date.now()]))));
     return out;
   }, [
-    { b64: fs.readFileSync(PDF).toString('base64'), title: 'Constitución', format: 'pdf', name: 'c.pdf' },
-    { b64: fs.readFileSync(EPUB).toString('base64'), title: 'Pro Git', format: 'epub', name: 'progit.epub' },
+    { b64: PDF.buffer.toString('base64'), title: 'Con índice', format: 'pdf', name: 'c.pdf' },
+    { b64: fs.readFileSync(EPUB).toString('base64'), title: 'Libro de pruebas', format: 'epub', name: 'pruebas.epub' },
   ]);
   await sync(a);
   await a.evaluate(async () => (await import('/js/sync/blobs.js')).flush());

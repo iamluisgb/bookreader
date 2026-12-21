@@ -47,6 +47,8 @@ async function openWithAgent(page: Page) {
   await page.locator('#ai-toggle').click();
   await page.locator('.ai-ob-quickchat').click().catch(() => { /* ya hay conversación */ });
   await expect(page.locator('#ai-status')).toContainText(/Listo para preguntar/, { timeout: 30000 });
+  // «Listo» habla del libro; las pestañas, de que la conversación ya existe (se crea en IndexedDB).
+  await expect(page.locator('.ai-tab[data-view="chat"]')).toBeVisible();
   await stubLLM(page);
 }
 

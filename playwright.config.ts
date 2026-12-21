@@ -14,6 +14,10 @@ try {
 
 export default defineConfig({
   testDir: './tests',
+  // Fuera del CI, uno a uno y con su motivo (lista completa; el resto de `npm test` sí corre):
+  // - tmp-touch: sonda de diagnóstico sin ninguna aserción; abre Pro Git (14 MB), que no está en
+  //   el repo. En verde no demostraría nada.
+  testIgnore: process.env.CI ? ['**/tmp-touch.spec.ts'] : [],
   // 60 s, no 30. Un timeout es una RED DE SEGURIDAD contra un cuelgue, no un
   // objetivo de rendimiento, y 30 s daban muy poco margen a los tests que montan
   // un EPUB o un PDF entero: cite-nav tarda ~10 s aislado y se pasaba de 30 en
