@@ -64,11 +64,28 @@ test.describe('portada en español', () => {
     expect(sent).toEqual({ email: 'ana@example.com', lang: 'es', want: '', website: '' });
   });
 
-  test('con movimiento reducido no hay hojas ni escenas a medias', async ({ page }) => {
+  test('con movimiento reducido no hay escenas a medias y la nota sale sin animación', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto(BASE + '/es/');
     await expect(page.locator('html')).toHaveClass(/quieto/);
-    await expect(page.locator('#hojas')).toHaveCount(0);
     for (const s of ['.paso', '.o1', '.o2', '.t2']) expect(await page.locator(s).first().evaluate((e) => Number(getComputedStyle(e).opacity)), s).toBe(1);
+    await page.locator('.frase[data-r="1"]').press('Enter');
+    await expect(page.locator('#papelito')).toHaveClass(/posado/);
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#papelito')).toBeHidden();
+  });
+
+  test('la nota y las capas pintan de verdad sus fotogramas', async ({ page }) => {
+    await page.goto(BASE + '/es/');
+    const pintado = (id: string) => page.locator(id).evaluate((c: HTMLCanvasElement) => {
+      const d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data; let n = 0;
+      for (let i = 3; i < d.length; i += 4 * 97) if (d[i] > 200) n++;
+      return n;
+    });
+    await page.locator('.frase[data-r="0"]').press('Enter');
+    await expect(page.locator('#papelito')).toHaveClass(/posado/);
+    expect(await pintado('#caida')).toBeGreaterThan(50);
+    await page.locator('.capas').evaluate((e) => scrollTo({ top: e.getBoundingClientRect().top + scrollY + 900, behavior: 'instant' as ScrollBehavior }));
+    await expect.poll(() => pintado('#toma')).toBeGreaterThan(50);
   });
 });

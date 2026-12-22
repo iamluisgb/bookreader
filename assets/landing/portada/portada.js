@@ -30,50 +30,46 @@ if (parametros.has('reto')) $('#reto').hidden = false;
   let i = 0; const t0 = performance.now() + 900; const crece = (t) => { const m = Math.floor(lista.length * suave((t - t0) / 3400)); trazo(i, m); i = Math.max(i, m); if (i < lista.length) requestAnimationFrame(crece); }; requestAnimationFrame(crece);
 })();
 
-/* ---- Hojas que pasan: cada hoja son tiras encadenadas, y por eso se curva ---- */
-const RELLENO = ['Nada me hubiera sido más fácil que engrosar las páginas de este folleto.', 'Algunos lectores del presente discurso me han advertido, en son de crítica benévola, que doy demasiada importancia a la disciplina de la voluntad, y poca a las aptitudes excepcionales concurrentes en los grandes investigadores. No seré yo, ciertamente, quien niegue que los más ilustres iniciadores científicos pertenecen a la aristocracia del espíritu, y han sido capacidades mentales muy elevadas, a las cuales no llegaremos nunca.'];
-function hojear() {
-  const zona = $('#hojas'), ancho = zona.clientWidth, N = 9, w = ancho / N;
-  const crea = () => {
-    const h = document.createElement('div'); h.className = 'hoja3d'; let padre = h; const tiras = [];
-    for (let i = 0; i < N; i++) {
-      const t = document.createElement('div'); t.className = 'tira'; t.style.cssText = `width:${w}px;left:${i ? w : 0}px`;
-      for (const cara of ['anv', 'rev']) { const l = document.createElement('div'); l.className = 'lado ' + cara; const d = document.createElement('div'), p = document.createElement('p'); p.textContent = RELLENO[1]; d.append(p); d.style.cssText = `width:${ancho}px;left:${cara === 'anv' ? -i * w : -(N - 1 - i) * w}px`; l.append(d, document.createElement('u')); t.append(l); }
-      padre.append(t); padre = t; tiras.push(t);
-    }
-    zona.append(h); return { h, tiras, sombra: tiras.map((t) => $$(':scope > .lado > u', t)) };
-  };
-  const hojas = [0, 1, 2].map(crea), t0 = performance.now() + 250, dura = 1500;
-  const paso = (t) => {
-    let quedan = 0;
-    hojas.forEach((o, k) => {
-      const e = lim((t - t0 - k * 260) / dura), q = suave(e); if (e >= 1) { o.h.remove(); return; } quedan++;
-      const curva = Math.sin(q * Math.PI) * (62 - k * 9); o.h.style.zIndex = q < 0.5 ? 9 - k : 3 + k; o.h.style.transform = `translateZ(${(3 - k) * 0.8 + Math.sin(q * Math.PI) * 6}px)`;
-      o.tiras.forEach((s, i) => { s.style.transform = i ? `rotateY(${curva / (N - 1)}deg)` : `rotateY(${-180 * q - curva * 0.55}deg)`; const l = Math.sin(q * Math.PI) * 0.2 * (1 - i / N); o.sombra[i].forEach((u) => { u.style.opacity = l; }); });
-      if (innerWidth <= 1080) o.h.style.opacity = 1 - lim((q - 0.5) * 4);
-    });
-    if (quedan) requestAnimationFrame(paso); else zona.remove();
-  };
-  requestAnimationFrame(paso);
-}
-if (quieto) $('#hojas').remove(); else hojear();
-if (!quieto && matchMedia('(hover: hover)').matches) $('.portada').addEventListener('pointermove', (e) => { const l = $('#libro').style; l.setProperty('--mx', ((e.clientX / innerWidth - 0.5) * 8).toFixed(2)); l.setProperty('--my', ((0.5 - e.clientY / innerHeight) * 6).toFixed(2)); }, { passive: true });
-
 /* ---- Tocar una frase ---- */
 const EXPLICA = [
   'Que el azar también cuenta. Cajal admite que hay suerte en la ciencia, y añade que a veces le toca a quien nadie esperaba.',
   'Que tu cerebro no viene terminado. Con voluntad y trabajo le vas dando forma tú, como un escultor a su pieza.',
   'Una comparación del campo. «Mies» es el cereal maduro: hasta una tierra pobre da mucha cosecha si se cultiva y se abona. Esa tierra es «el peor dotado».',
 ];
-const papel = $('#papelito'), frases = $$('.frase');
-const cierra = () => { papel.hidden = true; frases.forEach((f) => f.setAttribute('aria-expanded', 'false')); };
+const papel = $('#papelito'), frases = $$('.frase'), caida = $('#caida'), izq = $('.pagina.izq'), pantalla = matchMedia('(max-width: 1080px)');
+// La nota cae en fotogramas renderizados. Como la neurona va dibujada por encima de la foto, se le abre un
+// hueco con la silueta de la nota en cada fotograma.
+const nota = { N: 6, f: 0, meta: 0, fotos: [], huecos: [], corre: false, previo: 0 };
+const cargaNota = async () => {
+  const v = pantalla.matches ? 'movil' : 'ancha'; if (nota.v === v) return nota.lista; nota.v = v; const base = new URL('libro/', import.meta.url).href;
+  return nota.lista = (async () => {
+    const fotos = Array.from({ length: nota.N }, (_, i) => { const m = new Image(); m.src = `${base}${v}-0${i + 1}.webp`; return m; });
+    if (v === 'ancha' && !nota.huecos.length) nota.huecos = await fetch(`${base}huecos.json`).then((x) => x.json()).catch(() => []);
+    await Promise.all(fotos.map((m) => m.decode().catch(() => {}))); if (nota.v !== v) return; nota.fotos = fotos; caida.width = fotos[nota.N - 1].naturalWidth || 1; caida.height = fotos[nota.N - 1].naturalHeight || 1; pintaNota();
+  })();
+};
+function pintaNota() {
+  const g = caida.getContext('2d'), n = Math.ceil(nota.f), m = nota.fotos[n - 1], h = nota.huecos[n - 1]; g.clearRect(0, 0, caida.width, caida.height);
+  if (m?.naturalWidth) { g.globalAlpha = n === 1 ? nota.f : 1; g.drawImage(m, 0, 0, caida.width, caida.height); }
+  izq.style.clipPath = n && h ? `polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, ${[...h, h[0]].map((q) => `${q[0]}% ${q[1]}%`).join(', ')}, 0 0)` : '';
+}
+function mueveNota(t) {
+  const d = Math.min(50, t - nota.previo) / 1000; nota.previo = t; nota.f = nota.meta > nota.f ? Math.min(nota.meta, nota.f + d * 15) : Math.max(nota.meta, nota.f - d * 22); pintaNota();
+  if (nota.f !== nota.meta) requestAnimationFrame(mueveNota); else { nota.corre = false; if (nota.meta) papel.classList.add('posado'); else papel.hidden = true; }
+}
+const llevaNota = (m) => { nota.meta = m; if (quieto) nota.f = m; if (!nota.corre) { nota.corre = true; nota.previo = performance.now(); if (quieto) mueveNota(nota.previo); else requestAnimationFrame(mueveNota); } };
+const abierta = () => frases.find((x) => x.getAttribute('aria-expanded') === 'true');
+const cierra = () => { frases.forEach((f) => f.setAttribute('aria-expanded', 'false')); papel.classList.remove('posado'); llevaNota(0); };
 frases.forEach((f) => f.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); f.click(); } }));
-frases.forEach((f) => f.addEventListener('click', () => {
-  if (f.getAttribute('aria-expanded') === 'true') return cierra();
-  cierra(); f.setAttribute('aria-expanded', 'true'); $('#respuesta').textContent = EXPLICA[f.dataset.r]; void papel.offsetWidth; papel.hidden = false; $('#pista').style.visibility = 'hidden'; mide('Hero phrase', { n: f.dataset.r });
+frases.forEach((f) => f.addEventListener('click', async () => {
+  if (f === abierta()) return cierra();
+  frases.forEach((x) => x.setAttribute('aria-expanded', String(x === f))); papel.classList.remove('posado'); papel.hidden = false; $('#respuesta').textContent = EXPLICA[f.dataset.r]; $('#pista').style.visibility = 'hidden'; mide('Hero phrase', { n: f.dataset.r });
+  await cargaNota(); if (f !== abierta()) return; llevaNota(nota.N);
+  if (papel.getBoundingClientRect().bottom > innerHeight - 12) scrollBy({ top: papel.getBoundingClientRect().bottom - innerHeight + 24, behavior: quieto ? 'auto' : 'smooth' });
 }));
-$('.cerrar').addEventListener('click', () => { const f = frases.find((x) => x.getAttribute('aria-expanded') === 'true'); cierra(); f?.focus(); });
-addEventListener('keydown', (e) => { if (e.key === 'Escape' && !papel.hidden) cierra(); });
+$('.cerrar').addEventListener('click', () => { const f = abierta(); cierra(); f?.focus({ preventScroll: true }); });
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && abierta()) cierra(); });
+addEventListener('load', () => setTimeout(cargaNota, 1200)); pantalla.addEventListener('change', () => { if (nota.v) cargaNota(); });
 
 /* ---- El párrafo que se deshace ---- */
 const PARRAFO = $('#parrafo').textContent.replace('[…] ', '').replace(/\s+/g, ' ').trim();
@@ -85,20 +81,32 @@ let pos = 0; const palabras = PARRAFO.split(' ').map((w) => {
 
 /* ---- Escenas ligadas al scroll ---- */
 const barra = $('#barra'), escenas = Object.fromEntries($$('[data-escena]').map((e) => [e.dataset.escena, e]));
-const pasos = $$('.paso'), mundo = $('.mundo'), t1 = $('.t1'), t2 = $('.t2'), o1 = $('.o1'), o2 = $('.o2');
+const pasos = $$('.paso'), t1 = $('.t1'), t2 = $('.t2'), o1 = $('.o1'), o2 = $('.o2');
 let torre = null;
-// La marca verde va donde la frase caiga de verdad en la hoja, a cualquier ancho.
-function colocaMarca() {
-  const em = $('.c-hoja .objetivo'), h = $('.c-hoja'), marcas = $$('.c-marca i'), t = mundo.style.transform; mundo.style.transform = 'none'; const p = $('.pila').style; p.perspective = 'none';
-  const b = h.getBoundingClientRect(), l = [...em.getClientRects()]; marcas.forEach((m, i) => { const q = l[i]; m.hidden = !q; if (q) m.style.cssText = `--y:${i};left:${((q.left - b.left) / b.width) * 100}%;top:${((q.top - b.top) / b.height) * 100}%;width:${(q.width / b.width) * 100}%;height:${(q.height / b.height) * 100}%`; });
-  if (l[0]) $$('.hilo').forEach((x, i) => { const q = l[Math.min(i, l.length - 1)]; x.style.top = `${((q.top + q.height / 2 - b.top) / b.height) * 100}%`; x.style.left = `${((q.left + q.width * (i ? 0.7 : 0.35) - b.left) / b.width) * 100}%`; });
-  mundo.style.transform = t; p.perspective = '';
-}
+// Rotulador, nota, hilos y tarjeta: 36 fotogramas. Bajan primero uno de cada seis, así la escena responde
+// enseguida, y luego el resto; mientras falte uno se pinta el más cercano.
+const toma = (() => {
+  const N = 36, c = $('#toma'), g = c.getContext('2d'), fotos = []; let f = 0, meta = 0, ver = -1, corre = false, previo = 0, v = '';
+  const pinta1 = () => {
+    let i = Math.round(f), m = null; for (let d = 0; d < N && !m; d++) m = fotos[i - d] || fotos[i + d] || null;
+    if (!m || m === ver) return; ver = m; g.clearRect(0, 0, c.width, c.height); g.drawImage(m, 0, 0, c.width, c.height);
+  };
+  const paso = (t) => { const d = Math.min(50, t - previo) / 1000; previo = t; f += (meta - f) * (1 - Math.exp(-d * 11)); if (Math.abs(meta - f) < 0.02) f = meta; pinta1(); if (f !== meta) requestAnimationFrame(paso); else corre = false; };
+  const lleva = (p) => { meta = p * (N - 1); if (quieto) { f = meta; pinta1(); } else if (!corre && f !== meta) { corre = true; previo = performance.now(); requestAnimationFrame(paso); } };
+  const carga = async () => {
+    const w = pantalla.matches ? 'movil' : 'ancha'; if (v === w) return; v = w; fotos.length = 0; const base = new URL('capas/', import.meta.url).href;
+    const pide1 = async (i) => { const m = new Image(); m.src = `${base}${w}-${String(i + 1).padStart(2, '0')}.webp`; await m.decode().catch(() => {}); if (v !== w || !m.naturalWidth) return; if (c.width !== m.naturalWidth) { c.width = m.naturalWidth; c.height = m.naturalHeight; } fotos[i] = m; ver = -1; pinta1(); };
+    const todos = [...Array(N).keys()]; if (quieto) return pide1(Math.round(0.58 * (N - 1)));
+    await Promise.all(todos.filter((i) => i % 6 === 0 || i === N - 1).map(pide1)); const resto = todos.filter((i) => i % 6 && i !== N - 1); await Promise.all([0, 1, 2, 3].map(async () => { while (resto.length) await pide1(resto.shift()); }));
+  };
+  new IntersectionObserver(([e], o) => { if (e.isIntersecting) { o.disconnect(); carga(); pantalla.addEventListener('change', carga); } }, { rootMargin: '90% 0px' }).observe(escenas.capas);
+  return { lleva };
+})();
 const estado = (el, ya, fue) => { el.classList.toggle('ya', ya); if (fue !== undefined) el.classList.toggle('fue', fue); };
 const PINTA = {
   capas(p) {
-    const a = lim(p / 0.3), b = suave((p - 0.3) / 0.26), c = lim((p - 0.62) / 0.32); mundo.style.cssText = `--a:${a};--b:${b};--c:${c}`;
-    const n = p < 0.32 ? 0 : p < 0.64 ? 1 : 2; pasos.forEach((e, i) => estado(e, i === n, i < n));
+    toma.lleva(lim((p - 0.03) / 0.9));
+    const n = p < 0.34 ? 0 : p < 0.64 ? 1 : 2; pasos.forEach((e, i) => estado(e, i === n, i < n));
   },
   torre(p) { torre?.progreso(p); if (torre && !torre.buscando()) escenas.torre.classList.remove('buscando'); estado(t1, p > 0.01 && p < 0.25); estado(t2, p > 0.6); },
   olvido(p) {
@@ -115,9 +123,7 @@ function pinta() {
   if (Math.abs(y - antes) > 6) { barra.classList.toggle('esconde', y > antes && y > 120); antes = y; }
 }
 const pideP = () => { if (!pide) { pide = true; requestAnimationFrame(pinta); } };
-addEventListener('scroll', pideP, { passive: true }); addEventListener('resize', () => { colocaMarca(); pideP(); });
-if (quieto) { mundo.style.cssText = '--a:1;--b:1;--c:0'; }
-colocaMarca(); document.fonts?.ready.then(colocaMarca); pinta();
+addEventListener('scroll', pideP, { passive: true }); addEventListener('resize', pideP); pinta();
 
 /* ---- La torre se prepara cuando falta poco para llegar ---- */
 const APP = $('.boton-verde').getAttribute('href').split('?')[0], ficha = $('#ficha');
