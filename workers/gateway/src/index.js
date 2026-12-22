@@ -545,7 +545,7 @@ async function refundIfUpstreamFailed(env, tok, route, status, remaining) {
 }
 
 // POST /demo-token — emite un token demo self-service (F3). Guardas, en orden:
-// (1) disyuntor de emisión diaria; (2) 1 demo por IP (hasheada) y día. El botón
+// (1) disyuntor de emisión diaria; (2) DEMO_PER_NETWORK demos por IP (hasheada) y día. El botón
 // "Probar la demo" del cliente llama aquí y se autoconfigura con la respuesta.
 async function handleDemoToken(request, env) {
   const product = await readProduct(request);
@@ -560,15 +560,20 @@ async function handleDemoToken(request, env) {
   }
 
   const ip = request.headers.get('CF-Connecting-IP') || '0.0.0.0';
-  const ipHash = await sha256Hex(`${env.IP_HASH_SALT || ''}|${ipBucket(ip)}`);
+  const red = `${env.IP_HASH_SALT || ''}|${ipBucket(ip)}`;
   // La concesión es por (red, día, PRODUCTO): haber probado una app no puede dejarte
-  // sin probar la otra.
-  const grant = await env.DB
-    .prepare("INSERT INTO demo_grants (ip_hash, day, product) VALUES (?1, date('now'), ?2) ON CONFLICT DO NOTHING RETURNING ip_hash")
-    .bind(ipHash, product).first();
+  // sin probar la otra. Y hay varias por red (DEMO_PER_NETWORK): una oficina, una clase o la
+  // red de un móvil comparten IP. Cada hueco es una fila con su propio hash, sin tocar la tabla.
+  let grant = null;
+  const huecos = Math.max(1, num(env.DEMO_PER_NETWORK, 1));
+  for (let i = 0; i < huecos && !grant; i++) {
+    grant = await env.DB
+      .prepare("INSERT INTO demo_grants (ip_hash, day, product) VALUES (?1, date('now'), ?2) ON CONFLICT DO NOTHING RETURNING ip_hash")
+      .bind(await sha256Hex(i ? `${red}#${i}` : red), product).first();
+  }
   if (!grant) {
     return oaiError(429, 'demo_already_granted',
-      'This network already got a demo today. Try again tomorrow, or add your own API key (BYOK).');
+      'This network has used its demos for today. Try again tomorrow, or add your own API key (BYOK).');
   }
 
   // Higiene: las concesiones viejas ya no sirven para nada (el límite es por día).

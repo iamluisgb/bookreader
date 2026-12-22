@@ -71,7 +71,7 @@ llamadas en streaming que nunca se miden. Con una semana de datos, `DEMO_QUOTA` 
 
 ## Demo self-service (F3)
 
-`POST /demo-token` emite un token de `DEMO_QUOTA` llamadas (30). Guardas: 1 demo por IP
+`POST /demo-token` emite un token de `DEMO_QUOTA` llamadas (30). Guardas: `DEMO_PER_NETWORK` demos (5) por IP
 (hasheada con `IP_HASH_SALT`), día **y producto** → 429 `demo_already_granted`; tope de
 emisión diaria `MAX_DAILY_TOKENS` → 429 `demo_sold_out`; tope de llamadas demo/día
 `MAX_DAILY_CALLS` → 403 `demo_paused` en el chat. Los topes son vars de `wrangler.jsonc`.

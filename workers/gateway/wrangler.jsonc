@@ -28,7 +28,8 @@
     // de 60 días (ADR-060), la demo tiene que durar lo que dura la prueba, y con 100 nadie
     // pasó de 33.
     "DEMO_QUOTA": "500",
-    "MAX_DAILY_TOKENS": "200",
+    "DEMO_PER_NETWORK": "5",
+    "MAX_DAILY_TOKENS": "1000",
     "MAX_DAILY_CALLS": "5000"
   },
   "d1_databases": [

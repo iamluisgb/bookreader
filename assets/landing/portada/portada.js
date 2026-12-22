@@ -1,0 +1,177 @@
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const quieto = document.documentElement.classList.contains('quieto');
+const lim = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const suave = (x) => { x = lim(x); return x * x * (3 - 2 * x); };
+const mide = (n, d) => { try { window.umami?.track(n, d); } catch { /* sin analítica */ } };
+const azar = (s) => () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+const parametros = new URLSearchParams(location.search);
+if (parametros.has('reto')) $('#reto').hidden = false;
+
+/* ---- Neurona a tinta: un árbol dendrítico que se ramifica, con su soma y su axón ---- */
+(function neurona() {
+  const c = $('#neurona'), g = c.getContext('2d'), r = azar(1906), lista = [];
+  const rama = (x, y, a, l, w, n) => {
+    const pasos = Math.max(5, Math.round(l / 9)); let px = x, py = y;
+    for (let i = 0; i < pasos; i++) {
+      a += (r() - 0.5) * 0.2; a += (-Math.PI / 2 - a) * 0.012; const nx = px + Math.cos(a) * l / pasos, ny = py + Math.sin(a) * l / pasos, ww = w * (1 - 0.32 * i / pasos);
+      lista.push([px, py, nx, ny, ww]);
+      if (n < 5 && r() < 0.8) { const s = r() < 0.5 ? 1 : -1, b = a + s * (1 + r() * 0.5), e = 2.5 + r() * 3; lista.push([nx, ny, nx + Math.cos(b) * e, ny + Math.sin(b) * e, 0.7]); }
+      px = nx; py = ny;
+    }
+    if (n === 0 || w < 0.7) return;
+    const k = r() < 0.16 ? 3 : 2; for (let i = 0; i < k; i++) rama(px, py, a + (i - (k - 1) / 2) * (0.62 + r() * 0.34) + (r() - 0.5) * 0.14, l * (0.76 + r() * 0.16), w * 0.72, n - 1);
+  };
+  rama(400, 800, -Math.PI / 2 - 0.05, 92, 15, 1); rama(388, 720, -2.05, 118, 9.5, 6); rama(410, 716, -1.06, 122, 9.5, 6); rama(398, 712, -1.58, 104, 8, 5);
+  let ax = 400, ay = 850, aa = Math.PI / 2; for (let i = 0; i < 30; i++) { aa += (r() - 0.5) * 0.22; const nx = ax + Math.cos(aa) * 7, ny = ay + Math.sin(aa) * 7; lista.push([ax, ay, nx, ny, 2.4]); if (i === 12 || i === 21) { let bx = nx, by = ny, ba = aa + (i === 12 ? 1.1 : -1.2); for (let j = 0; j < 22; j++) { ba += (r() - 0.5) * 0.34; const qx = bx + Math.cos(ba) * 7, qy = by + Math.sin(ba) * 7; lista.push([bx, by, qx, qy, 1.2]); bx = qx; by = qy; } } ax = nx; ay = ny; }
+  g.strokeStyle = g.fillStyle = '#1c2422'; g.lineCap = 'round';
+  g.beginPath(); g.moveTo(388, 760); g.bezierCurveTo(362, 800, 362, 850, 398, 868); g.bezierCurveTo(438, 852, 438, 802, 412, 760); g.fill();
+  const trazo = (a, b) => { for (let i = a; i < b; i++) { const s = lista[i]; if (!s) return; g.lineWidth = s[4]; g.beginPath(); g.moveTo(s[0], s[1]); g.lineTo(s[2], s[3]); g.stroke(); } };
+  if (quieto) return trazo(0, lista.length);
+  let i = 0; const t0 = performance.now() + 900; const crece = (t) => { const m = Math.floor(lista.length * suave((t - t0) / 3400)); trazo(i, m); i = Math.max(i, m); if (i < lista.length) requestAnimationFrame(crece); }; requestAnimationFrame(crece);
+})();
+
+/* ---- Hojas que pasan: cada hoja son tiras encadenadas, y por eso se curva ---- */
+const RELLENO = ['Nada me hubiera sido más fácil que engrosar las páginas de este folleto.', 'Algunos lectores del presente discurso me han advertido, en son de crítica benévola, que doy demasiada importancia a la disciplina de la voluntad, y poca a las aptitudes excepcionales concurrentes en los grandes investigadores. No seré yo, ciertamente, quien niegue que los más ilustres iniciadores científicos pertenecen a la aristocracia del espíritu, y han sido capacidades mentales muy elevadas, a las cuales no llegaremos nunca.'];
+function hojear() {
+  const zona = $('#hojas'), ancho = zona.clientWidth, N = 9, w = ancho / N;
+  const crea = () => {
+    const h = document.createElement('div'); h.className = 'hoja3d'; let padre = h; const tiras = [];
+    for (let i = 0; i < N; i++) {
+      const t = document.createElement('div'); t.className = 'tira'; t.style.cssText = `width:${w}px;left:${i ? w : 0}px`;
+      for (const cara of ['anv', 'rev']) { const l = document.createElement('div'); l.className = 'lado ' + cara; const d = document.createElement('div'), p = document.createElement('p'); p.textContent = RELLENO[1]; d.append(p); d.style.cssText = `width:${ancho}px;left:${cara === 'anv' ? -i * w : -(N - 1 - i) * w}px`; l.append(d, document.createElement('u')); t.append(l); }
+      padre.append(t); padre = t; tiras.push(t);
+    }
+    zona.append(h); return { h, tiras, sombra: tiras.map((t) => $$(':scope > .lado > u', t)) };
+  };
+  const hojas = [0, 1, 2].map(crea), t0 = performance.now() + 250, dura = 1500;
+  const paso = (t) => {
+    let quedan = 0;
+    hojas.forEach((o, k) => {
+      const e = lim((t - t0 - k * 260) / dura), q = suave(e); if (e >= 1) { o.h.remove(); return; } quedan++;
+      const curva = Math.sin(q * Math.PI) * (62 - k * 9); o.h.style.zIndex = q < 0.5 ? 9 - k : 3 + k; o.h.style.transform = `translateZ(${(3 - k) * 0.8 + Math.sin(q * Math.PI) * 6}px)`;
+      o.tiras.forEach((s, i) => { s.style.transform = i ? `rotateY(${curva / (N - 1)}deg)` : `rotateY(${-180 * q - curva * 0.55}deg)`; const l = Math.sin(q * Math.PI) * 0.2 * (1 - i / N); o.sombra[i].forEach((u) => { u.style.opacity = l; }); });
+      if (innerWidth <= 860) o.h.style.opacity = 1 - lim((q - 0.5) * 4);
+    });
+    if (quedan) requestAnimationFrame(paso); else zona.remove();
+  };
+  requestAnimationFrame(paso);
+}
+if (quieto) $('#hojas').remove(); else hojear();
+if (!quieto && matchMedia('(hover: hover)').matches) $('.portada').addEventListener('pointermove', (e) => { const l = $('#libro').style; l.setProperty('--mx', ((e.clientX / innerWidth - 0.5) * 8).toFixed(2)); l.setProperty('--my', ((0.5 - e.clientY / innerHeight) * 6).toFixed(2)); }, { passive: true });
+
+/* ---- Tocar una frase ---- */
+const EXPLICA = [
+  'Que el azar también cuenta. Cajal admite que hay suerte en la ciencia, y añade que a veces le toca a quien nadie esperaba.',
+  'Que tu cerebro no viene terminado. Con voluntad y trabajo le vas dando forma tú, como un escultor a su pieza.',
+  'Una comparación del campo. «Mies» es el cereal maduro: hasta una tierra pobre da mucha cosecha si se cultiva y se abona. Esa tierra es «el peor dotado».',
+];
+const papel = $('#papelito'), frases = $$('.frase');
+const cierra = () => { papel.hidden = true; frases.forEach((f) => f.setAttribute('aria-expanded', 'false')); };
+frases.forEach((f) => f.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); f.click(); } }));
+frases.forEach((f) => f.addEventListener('click', () => {
+  if (f.getAttribute('aria-expanded') === 'true') return cierra();
+  cierra(); f.setAttribute('aria-expanded', 'true'); $('#respuesta').textContent = EXPLICA[f.dataset.r]; void papel.offsetWidth; papel.hidden = false; $('#pista').style.visibility = 'hidden'; mide('Hero phrase', { n: f.dataset.r });
+}));
+$('.cerrar').addEventListener('click', () => { const f = frases.find((x) => x.getAttribute('aria-expanded') === 'true'); cierra(); f?.focus(); });
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && !papel.hidden) cierra(); });
+
+/* ---- El párrafo que se deshace ---- */
+const PARRAFO = $('#parrafo').textContent.replace('[…] ', '').replace(/\s+/g, ' ').trim();
+const nube = $('#nube'), r = azar(1885), clave = PARRAFO.indexOf('escultor'), finClave = PARRAFO.indexOf('cerebro') + 8;
+let pos = 0; const palabras = PARRAFO.split(' ').map((w) => {
+  const s = document.createElement('span'); s.textContent = w; const queda = pos >= clave && pos < finClave; if (queda) s.className = 'queda'; pos += w.length + 1; nube.append(s, ' ');
+  return { s, u: queda ? 0.8 + r() * 0.06 : 0.1 + r() * 0.58, x: (r() - 0.5) * 420, y: (r() - 0.62) * 190, z: 160 + r() * 560, g: (r() - 0.5) * 130, h: (r() - 0.5) * 160 };
+});
+
+/* ---- Escenas ligadas al scroll ---- */
+const barra = $('#barra'), escenas = Object.fromEntries($$('[data-escena]').map((e) => [e.dataset.escena, e]));
+const pasos = $$('.paso'), mundo = $('.mundo'), t1 = $('.t1'), t2 = $('.t2'), o1 = $('.o1'), o2 = $('.o2');
+let torre = null;
+// La marca verde va donde la frase caiga de verdad en la hoja, a cualquier ancho.
+function colocaMarca() {
+  const em = $('.c-hoja .objetivo'), h = $('.c-hoja'), marcas = $$('.c-marca i'), t = mundo.style.transform; mundo.style.transform = 'none'; const p = $('.pila').style; p.perspective = 'none';
+  const b = h.getBoundingClientRect(), l = [...em.getClientRects()]; marcas.forEach((m, i) => { const q = l[i]; m.hidden = !q; if (q) m.style.cssText = `--y:${i};left:${((q.left - b.left) / b.width) * 100}%;top:${((q.top - b.top) / b.height) * 100}%;width:${(q.width / b.width) * 100}%;height:${(q.height / b.height) * 100}%`; });
+  if (l[0]) $$('.hilo').forEach((x, i) => { const q = l[Math.min(i, l.length - 1)]; x.style.top = `${((q.top + q.height / 2 - b.top) / b.height) * 100}%`; x.style.left = `${((q.left + q.width * (i ? 0.7 : 0.35) - b.left) / b.width) * 100}%`; });
+  mundo.style.transform = t; p.perspective = '';
+}
+const estado = (el, ya, fue) => { el.classList.toggle('ya', ya); if (fue !== undefined) el.classList.toggle('fue', fue); };
+const PINTA = {
+  capas(p) {
+    const a = lim(p / 0.3), b = suave((p - 0.3) / 0.26), c = lim((p - 0.62) / 0.32); mundo.style.cssText = `--a:${a};--b:${b};--c:${c}`;
+    const n = p < 0.32 ? 0 : p < 0.64 ? 1 : 2; pasos.forEach((e, i) => estado(e, i === n, i < n));
+  },
+  torre(p) { torre?.progreso(p); if (torre && !torre.buscando()) escenas.torre.classList.remove('buscando'); estado(t1, p > 0.01 && p < 0.25); estado(t2, p > 0.6); },
+  olvido(p) {
+    estado(o1, p > 0.06 && p < 0.96); estado(o2, p > 0.4 && p < 0.96);
+    for (const q of palabras) { const t = lim((p - q.u) / 0.2), e = t * t; q.s.style.opacity = 1 - t; q.s.style.transform = t ? `translate3d(${q.x * e}px,${q.y * e}px,${q.z * e}px) rotate(${q.g * e}deg) rotateY(${q.h * e}deg)` : ''; }
+  },
+};
+let pide = false, antes = 0;
+function pinta() {
+  pide = false; const H = innerHeight, y = scrollY;
+  for (const k in escenas) { const b = escenas[k].getBoundingClientRect(); if (b.bottom < -H * 0.3 || b.top > H * 1.3) { if (k === 'torre') torre?.activa(false); continue; } if (k === 'torre') torre?.activa(b.bottom > 0 && b.top < H); if (!quieto) PINTA[k](lim(-b.top / Math.max(1, b.height - H))); }
+  const cx = (el) => { const b = el.getBoundingClientRect(); return b.top <= 40 && b.bottom > 40; };
+  barra.classList.toggle('noche', cx(escenas.torre) || cx(escenas.olvido) || cx($('.examen')));
+  if (Math.abs(y - antes) > 6) { barra.classList.toggle('esconde', y > antes && y > 120); antes = y; }
+}
+const pideP = () => { if (!pide) { pide = true; requestAnimationFrame(pinta); } };
+addEventListener('scroll', pideP, { passive: true }); addEventListener('resize', () => { colocaMarca(); pideP(); });
+if (quieto) { mundo.style.cssText = '--a:1;--b:1;--c:0'; }
+colocaMarca(); document.fonts?.ready.then(colocaMarca); pinta();
+
+/* ---- La torre se prepara cuando falta poco para llegar ---- */
+const APP = $('.boton-verde').getAttribute('href').split('?')[0], ficha = $('#ficha');
+const muestraFicha = (l) => { ficha.hidden = !l; if (!l) return; $('.ficha-t').textContent = l.t; $('.ficha-a').textContent = l.a; $('a', ficha).href = `${APP}?sample=${encodeURIComponent(l.id)}&t=${encodeURIComponent(l.t)}`; };
+new IntersectionObserver(async ([e], o) => {
+  if (!e.isIntersecting) return; o.disconnect();
+  try {
+    const { crearTorre } = await import('./torre.js'); await document.fonts?.load('600 30px "Source Serif 4"').catch(() => {});
+    torre = await crearTorre($('#torre'), { base: new URL('../../muestra/', import.meta.url).href, alElegir: muestraFicha, quieto });
+    if (!torre) throw new Error('sin WebGL2'); window.__torre = torre; if (quieto) torre.progreso(0.7); pinta();
+  } catch (err) { console.warn('torre:', err); document.documentElement.classList.add('sin-gl'); }
+}, { rootMargin: '150% 0px' }).observe(escenas.torre);
+const q = $('#q'), msg = $('#buscaMsg'), num = new Intl.NumberFormat('es-ES', { useGrouping: 'always' });
+let turno = 0; async function busca() {
+  if (!torre) return; const v = q.value.trim(), yo = ++turno; escenas.torre.classList.toggle('buscando', v.length > 1); if (v.length < 2) { torre.buscar(''); msg.textContent = ''; return; } msg.textContent = 'Buscando…';
+  const x = await torre.buscar(v); if (yo !== turno) return; msg.textContent = !x?.n ? 'Nada con ese nombre. Prueba con el autor.' : x.n >= 3000 ? 'Más de 3.000 encendidos' : x.n === 1 ? '1 libro encendido' : `${num.format(x.n)} libros encendidos`;
+}
+let reloj; q.addEventListener('input', () => { clearTimeout(reloj); reloj = setTimeout(busca, 350); }); $('#busca').addEventListener('submit', (e) => { e.preventDefault(); clearTimeout(reloj); busca(); q.blur(); mide('Tower search'); });
+
+/* ---- La pregunta ---- */
+let miro = false; $('#mirar').addEventListener('click', () => { miro = true; });
+$('#opciones').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b || $('#opciones').dataset.hecho) return; $('#opciones').dataset.hecho = '1';
+  const bien = b.dataset.o === 'tierra'; $$('#opciones button').forEach((x) => { x.classList.toggle('bien', x.dataset.o === 'tierra'); if (x === b && !bien) x.classList.add('mal'); }); mide('Final question', { right: bien });
+  setTimeout(() => {
+    $('#resTitulo').textContent = bien ? (miro ? 'Ahora sí.' : 'Te acordabas.') : 'Se te había ido.';
+    $('#resTexto').textContent = bien ? 'Acabas de hacer una de las cosas que mejor funcionan: sacarlo de la memoria. Falta repetirlo antes de que se borre.'
+      : { barro: 'El escultor también sale en el párrafo, pero para otra cosa.', loteria: 'La lotería también sale en el párrafo, pero para hablar de la suerte.', musculo: 'El músculo no sale en el párrafo, aunque suene bien.' }[b.dataset.o] + ' Lo leíste hace un momento. Era esto:';
+    const a = azar(7), v = $('#vuelve'), frase = 'tierras pobres, pero bien cultivadas y abonadas,', i0 = PARRAFO.indexOf(frase), cola = PARRAFO.slice(PARRAFO.indexOf('Consideremos')), des = PARRAFO.length - cola.length; let k = des; v.textContent = '';
+    cola.split(' ').forEach((w, i) => { const s = document.createElement('span'), m = k >= i0 && k < i0 + frase.length; if (m) { const mk = document.createElement('mark'); mk.textContent = w; if (w === 'abonadas,') mk.className = 'ult'; s.append(mk); } else s.textContent = w; k += w.length + 1; s.style.cssText = `--d:${(0.15 + i * 0.022).toFixed(2)}s;--x:${((a() - 0.5) * 360).toFixed(0)}px;--y:${(-80 - a() * 260).toFixed(0)}px;--g:${((a() - 0.5) * 120).toFixed(0)}deg`; v.append(s, ' '); });
+    const caja = $('#examen'); caja.classList.add('sale');
+    setTimeout(() => { caja.hidden = true; const R = $('#resultado'); R.hidden = false; R.focus({ preventScroll: true }); $('#pregunta').scrollIntoView({ behavior: quieto ? 'auto' : 'smooth', block: 'start' }); }, quieto ? 0 : 420);
+  }, quieto ? 0 : 750);
+});
+$('#carta3d').addEventListener('click', (e) => e.currentTarget.classList.toggle('vuelta'));
+$('#retar').addEventListener('click', async () => {
+  const url = 'https://bookreader.raiatech.com/es/?reto=1', texto = 'Lee un párrafo y dime si lo recuerdas dos minutos después.'; mide('Challenge');
+  if (navigator.share) { try { await navigator.share({ text: texto, url }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+  try { await navigator.clipboard.writeText(`${texto} ${url}`); $('#retoMsg').textContent = 'Enlace copiado. Pégaselo a quien quieras.'; } catch { $('#retoMsg').textContent = `Copia este enlace: ${url}`; }
+});
+
+/* ---- Lista de espera de Plus ---- */
+$('#plusForm').addEventListener('submit', async (e) => {
+  e.preventDefault(); const f = e.target, m = $('#plusMsg'), b = $('button', f), mail = f.email.value.trim();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(mail)) { m.textContent = 'Ese email no parece correcto.'; f.email.focus(); return; }
+  if (location.hostname !== 'bookreader.raiatech.com') { m.textContent = 'Maqueta: aquí no se guarda nada.'; return; }
+  b.disabled = true;
+  try { const x = await fetch('/api/waitlist', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: mail, lang: 'es', want: '', website: f.website.value }) }); if (!x.ok) throw new Error(x.status); m.textContent = 'Hecho. Te escribiremos una vez, cuando salga Plus.'; mide('Waitlist', { want: 'none' }); } catch { m.textContent = 'No se pudo guardar. Inténtalo en un minuto.'; b.disabled = false; }
+});
+
+/* ---- Estante final: los lomos se asoman al acercarte ---- */
+(function estante() {
+  const T = [['Niebla', '#b9c2bd', '#14191a'], ['Fortunata y Jacinta', '#7a2e2b', '#fff'], ['Pro Git', '#c9502f', '#fff'], ['Soliloquios', '#d3c7a8', '#1b1710'], ['La Regenta', '#243a5c', '#fff'], ['Reglas y consejos', '#7ff0a4', '#06210f'], ['Frankenstein', '#26262d', '#fff'], ['Eloquent JavaScript', '#e2b93b', '#1b1710'], ['Don Quijote', '#5b3b52', '#fff'], ['Civil Disobedience', '#3f6f86', '#fff'], ['Vidas paralelas', '#83622f', '#fff'], ['Bodas de sangre', '#8f2f43', '#fff'], ['Los nueve libros de la historia', '#38686b', '#fff'], ['El origen de las especies', '#d9ddd5', '#14191a']];
+  const c = $('#estante'), a = azar(47); const v = T.map(([t, k, i]) => { const d = document.createElement('div'); d.className = 'vol'; d.style.cssText = `--t:${k};--k:${i};width:${(42 + a() * 24).toFixed(0)}px;height:${(66 + a() * 28).toFixed(0)}%`; const s = document.createElement('span'); s.textContent = t; d.append(s); c.append(d); return d; });
+  v[5].style.setProperty('--z', '46px');
+  if (!quieto) c.addEventListener('pointermove', (e) => { for (const d of v) { const b = d.getBoundingClientRect(), k = Math.max(0, 1 - Math.abs(e.clientX - b.left - b.width / 2) / 150); d.style.setProperty('--z', `${(k * k * 90).toFixed(0)}px`); d.style.setProperty('--rx', `${(-k * k * 9).toFixed(1)}deg`); } });
+})();

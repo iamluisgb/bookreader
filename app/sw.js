@@ -84,6 +84,7 @@ const ASSETS = [
   './js/share-card.js',
   './js/inbox.js',
   './js/samples.js',
+  './js/primer-minuto.js',
   './js/file-kind.js',
   './js/drm.js',
   './js/share/bundle.js',

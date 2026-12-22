@@ -1247,6 +1247,19 @@ async function startQuickChat() {
   setOpen(true);
 }
 
+// Pregunta suelta desde fuera del panel (js/primer-minuto.js): sin elegir objetivo. La pregunta
+// se ve en el campo mientras el libro termina de leerse, y ahí se queda si algo falla.
+export async function askQuick(q) {
+  const mio = bookId;
+  if (convo) setOpen(true);
+  else await startQuickChat();
+  showView('chat');
+  els.input.value = q; fitInput();
+  for (let i = 0; i < 300 && !annotatedText && bookId === mio; i++) await new Promise((r) => setTimeout(r, 100));
+  if (bookId !== mio || els.input.value !== q) return;   // otro libro, o ya la ha tocado
+  await send();
+}
+
 // ---- Dictado ---------------------------------------------------------------
 
 let mic = null;
