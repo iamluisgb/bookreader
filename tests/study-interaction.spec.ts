@@ -187,6 +187,11 @@ test.describe('touch', () => {
     await expect(overlay.locator('.study-card3d')).toHaveCSS('touch-action', 'pan-y');
 
     await overlay.locator('.study-flip').click();
+    // El giro dura 0,55 s (modern.css). Medida a mitad, la caja es la de una tarjeta casi de
+    // canto, y el dedo caía FUERA de la tarjeta, en .study-stage: sin pan-y ahí, el navegador se
+    // queda el gesto horizontal (pointercancel) y no califica. Forzado (tocar a mitad de giro
+    // donde la tarjeta aún no está) falla siempre; el mismo toque con el giro acabado, nunca.
+    await expect.poll(() => overlay.locator('.study-card3d').evaluate((el) => el.getAnimations().length)).toBe(0);
     const box = await overlay.locator('.study-face--back').boundingBox();
     if (!box) throw new Error('no bounding box for card back');
     const y = box.y + box.height / 2;
