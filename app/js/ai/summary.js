@@ -14,6 +14,7 @@ import { renderWithCitations } from './render.js';
 import { downloadText } from '../backup.js';
 import { icon } from '../ui/icons.js';
 import { escapeHtml } from '../ui/escape.js';
+import * as Dock from './dock.js';
 
 const KIND = 'summary';
 
@@ -49,7 +50,7 @@ export function open(context) {
       <button class="ai-ob-close" title="${t('Cerrar')}" aria-label="${t('Cerrar')}">${icon('xmark', { size: 'lg' })}</button>
       <div class="ai-ob-body"></div>
     </div>`;
-  document.body.appendChild(overlay);
+  Dock.present(overlay);
   // Cerrar NO cancela: solo suelta el modal (el trabajo sigue en segundo plano). Cancelar es
   // explícito (botón en la vista "en curso").
   overlay.addEventListener('mousedown', (e) => { if (e.target === overlay) closeModal(); });
@@ -62,7 +63,7 @@ function onKey(e) { if (e.key === 'Escape' && overlay) closeModal(); }
 function closeModal() {
   document.removeEventListener('keydown', onKey);
   if (runUnsub) { runUnsub(); runUnsub = null; }
-  if (overlay) { overlay.remove(); overlay = null; }
+  Dock.dismiss(overlay); overlay = null;
 }
 const body = () => overlay?.querySelector('.ai-ob-body');
 
@@ -462,7 +463,11 @@ function renderResult(md, scopeName) {
   // Clic en una cita [[aN]] → navegar en el libro (delegado a quien abrió el modal).
   b.addEventListener('click', (e) => {
     const cite = e.target.closest('.ai-cite');
-    if (cite && ctx.onCite) { ctx.onCite(cite.dataset.id); closeModal(); }
+    if (cite && ctx.onCite) {
+      const stays = Dock.staysForCite(overlay);
+      ctx.onCite(cite.dataset.id);
+      if (!stays) closeModal();
+    }
   });
 
   const slug = (s) => (s || 'resumen').replace(/[^a-z0-9]+/gi, '-').replace(/^-+|-+$/g, '').slice(0, 50);

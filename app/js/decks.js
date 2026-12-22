@@ -128,7 +128,7 @@ function renderList(decks, books) {
     // Misma acción que el tile de Flashcards del Studio: repasar TODO lo vencido del
     // libro con Study.openToday (scope de libro). Sin vencidas no se ofrece.
     const studyAll = due
-      ? `<button class="btn btn--secondary studio-gen dk-study-all studio-all" data-act="dk-study-book" data-book="${escapeHtml(g.bookId)}">${icon('cards', { size: 'md' })} ${t('Estudiar todo · {n}', { n: due })}</button>`
+      ? `<button class="btn btn--primary dk-study-all" data-act="dk-study-book" data-book="${escapeHtml(g.bookId)}">${icon('cards', { size: 'md' })} ${t('Estudiar todo · {n}', { n: due })}</button>`
       : '';
     return `
     <div class="dk-book">

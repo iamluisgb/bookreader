@@ -25,8 +25,8 @@
 
   /* Tipografía */
   --font-ui: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', 'Segoe UI', Roboto, sans-serif;
-  /* Display de MARCA (landing, portadas de onboarding). La app no la usa en su cromo:
-     la serif, dentro de la interfaz, es solo la del libro (--font-reader). */
+  /* Display: la landing y, en la app, lo que habla DEL libro (preguntas, resúmenes, vistas
+     previas del Studio). Los controles van siempre en --font-ui. */
   --font-display: 'Source Serif 4', Georgia, serif;
   --font-reader: ui-serif, 'New York', Georgia, 'Times New Roman', serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;

@@ -69,7 +69,7 @@ test('Studio: lo de Luis se abre, se lee y su mazo se adopta', async ({ page }) 
 
   // Mazo: adoptarlo lo hace tuyo, sin calendario heredado.
   await sec.locator('[data-act="shared-adopt"]').click();
-  await expect(page.locator('.studio-group[data-kind="flashcards"]')).toContainText('Unamuno básico · Luis');
+  await expect(page.locator('.studio-gallery .studio-generated[data-kind="flashcards"]')).toContainText('Unamuno básico · Luis');
   const decks = await page.evaluate(async (bookId) => (await import('/js/ai/db.js') as any).getDecks(bookId), BOOK);
   expect(decks).toHaveLength(1);
   expect(decks[0].cards.map((c: any) => c.front)).toEqual(['¿Quién narra?', '¿Dónde?']);

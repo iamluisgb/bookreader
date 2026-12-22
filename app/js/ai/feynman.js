@@ -32,6 +32,7 @@ import { balancedObjects, expandQuery, expansionQuery } from './query-expand.js'
 import { renderWithCitations } from './render.js';
 import { icon } from '../ui/icons.js';
 import { escapeHtml } from '../ui/escape.js';
+import * as Dock from './dock.js';
 import * as AppSettings from '../ui/app-settings.js';
 import { attachMic, micAvailable } from './mic.js';
 import { dictationLang, setDictationLang, recorderSupported } from './dictation-engine.js';
@@ -464,7 +465,7 @@ export function open(context) {
       <button class="ai-ob-close" title="${t('Cerrar')}" aria-label="${t('Cerrar')}">${icon('xmark', { size: 'lg' })}</button>
       <div class="ai-ob-body"></div>
     </div>`;
-  document.body.appendChild(overlay);
+  Dock.present(overlay);
   overlay.addEventListener('mousedown', (e) => { if (e.target === overlay) closeModal(); });
   overlay.querySelector('.ai-ob-close').addEventListener('click', () => closeModal());
   overlay.addEventListener('click', onCiteClick);
@@ -477,14 +478,15 @@ function onKey(e) { if (e.key === 'Escape' && overlay) closeModal(); }
 function onCiteClick(e) {
   const chip = e.target.closest?.('.ai-cite');
   if (!chip || !ctx?.onCite) return;
+  const stays = Dock.staysForCite(overlay);
   ctx.onCite(chip.dataset.id);
-  closeModal();
+  if (!stays) closeModal();
 }
 
 function closeModal() {
   document.removeEventListener('keydown', onKey);
   stopDictation();
-  if (overlay) { overlay.remove(); overlay = null; }
+  Dock.dismiss(overlay); overlay = null;
 }
 
 const body = () => overlay?.querySelector('.ai-ob-body');

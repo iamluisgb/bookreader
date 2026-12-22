@@ -1,7 +1,7 @@
-// ai/studio.js — "Studio": galería per-libro de los artefactos generados por el agente
-// (resumen, mapa mental) + invitación a los tipos aún sin generar, al estilo del panel Studio
-// de NotebookLM. Da una casa VISIBLE y navegable a lo que antes solo se lanzaba desde iconos
-// sueltos: se ve TODO el historial, se abre cualquiera, se genera uno nuevo o se borra.
+// ai/studio.js — "Studio": lo que has hecho con ESTE libro. Arriba, la fila de crear (siempre
+// la misma y en el mismo sitio); si hoy toca repasar, la primera pregunta de verdad; y debajo la
+// galería: cada pieza enseña lo que lleva dentro (la hoja del resumen, las ramas del mapa, el
+// póster, una tarjeta) y no un icono con una fecha. Lo dibuja ai/studio-preview.js.
 //
 // HISTORIAL: cada generación es un artefacto propio (clave `${bookId}:${kind}:${id}`); se
 // conservan todos hasta que el usuario los borra. Reusa el job runner (jobs.js) para el estado
@@ -21,18 +21,20 @@ import { icon } from '../ui/icons.js';
 import { escapeHtml } from '../ui/escape.js';
 import { confirmBox } from '../ui/dialog.js';
 import { ago } from '../ui/when.js';
+import { isDue } from './srs.js';
+import { summaryPreview, mindmapPreview, posterPreview, cardPreview, questionOf } from './studio-preview.js';
 
 // Tipos de artefacto. `stateful` = participa del historial de jobs (resumen/mapa). Flashcards
 // no es un artefacto persistido, pero SÍ tiene estado propio: los mazos del libro viven en el
 // store `decks` de IndexedDB (db.js), así que su tile lista esos mazos (ver group/decksBody).
 const TYPES = [
-  { kind: 'summary',    ico: 'note',    name: t('Resumen'),      value: t('TL;DR e ideas clave por capítulo, cada una con su cita al pasaje.'), stateful: true },
-  { kind: 'mindmap',    ico: 'mindmap', name: t('Mapa mental'),  value: t('Mapa por ramas navegable de los conceptos del libro.'),              stateful: true },
-  { kind: 'infographic', ico: 'poster', name: t('Infografía'),   value: t('Un póster del libro —tesis, ideas clave y cita— listo para descargar.'), stateful: true },
-  { kind: 'flashcards', ico: 'cards',   name: t('Flashcards'),   value: t('Tarjetas de repaso espaciado para exportar a Anki.'),              stateful: false },
+  { kind: 'summary',    ico: 'note',    name: t('Resumen'),      short: t('Resumen'),    value: t('TL;DR e ideas clave por capítulo, cada una con su cita al pasaje.'), stateful: true },
+  { kind: 'mindmap',    ico: 'mindmap', name: t('Mapa mental'),  short: t('Mapa'),       value: t('Mapa por ramas navegable de los conceptos del libro.'),              stateful: true },
+  { kind: 'infographic', ico: 'poster', name: t('Infografía'),   short: t('Póster'),     value: t('Un póster del libro —tesis, ideas clave y cita— listo para descargar.'), stateful: true },
+  { kind: 'flashcards', ico: 'cards',   name: t('Flashcards'),   short: t('Tarjetas'),   value: t('Tarjetas de repaso espaciado para exportar a Anki.'),              stateful: false },
   // P18 · El único que NO produce un artefacto: lo produces tú. Va aquí igualmente porque
   // es donde el lector busca "qué puedo hacer con este libro".
-  { kind: 'feynman',    ico: 'bubble',  name: t('Explícamelo tú'), value: t('Explicas un concepto con tus palabras y el libro te pregunta hasta que lo construyes.'), stateful: false },
+  { kind: 'feynman',    ico: 'bubble',  name: t('Explícamelo tú'), short: t('Explícalo'), value: t('Explicas un concepto con tus palabras y el libro te pregunta hasta que lo construyes.'), stateful: false },
 ];
 
 let container = null;
@@ -52,24 +54,29 @@ function isVisible() {
   return !!container && container.classList.contains('active');
 }
 
-// Metadatos de un artefacto: ámbito + (citas, solo resumen) + antigüedad. Distingue los del
-// historial entre sí.
+// Pie de un artefacto: antigüedad y, en el resumen, cuántas citas lleva.
 function metaLine(kind, e) {
   const bits = [];
-  if (e.params && e.params.scopeName) bits.push(escapeHtml(e.params.scopeName));
+  const when = ago(e.at);
+  if (when) bits.push(when);
   if (kind === 'summary') {
     const cites = (String(e.result || '').match(/\[\[a\d+\]\]/g) || []).length;
     if (cites) bits.push(cites === 1 ? t('1 cita') : t('{n} citas', { n: cites }));
   }
-  const when = ago(e.at);
-  if (when) bits.push(when);
   return bits.join(' · ') || t('Generado');
 }
 
-function runningCard(job) {
+const PREVIEW = {
+  summary: (e) => summaryPreview(e.result),
+  mindmap: (e) => mindmapPreview(e.result),
+  infographic: (e, ctx) => posterPreview(e.result, ctx.bookTitle),
+};
+
+function runningCard(job, ty) {
   const p = job.progress || {};
   const pct = p.n ? Math.round((p.i / p.n) * 100) : 0;
   return `<div class="studio-card studio-running">
+    <span class="studio-deck-name">${escapeHtml(ty.name)}</span>
     <div class="studio-progress"><div class="studio-bar" style="width:${pct}%"></div></div>
     <p class="studio-meta">${escapeHtml(p.phase || t('Generando…'))} <button class="studio-link" data-act="cancel">${t('Cancelar')}</button></p>
   </div>`;
@@ -77,27 +84,52 @@ function runningCard(job) {
 
 // El motivo real (429, error del modelo, JSON inválido…) va debajo: sin él, un fallo repetido
 // en la tablet no se puede diagnosticar.
-function errorCard(job) {
+function errorCard(job, ty) {
   const why = job && job.error && job.error.message;
   return `<div class="studio-card studio-error">
+    <span class="studio-deck-name">${escapeHtml(ty.name)}</span>
     <p class="studio-meta studio-errmsg">${icon('warning', { size: 'sm' })} ${t('No se pudo generar.')} <button class="studio-link" data-act="retry">${t('Reintentar')}</button></p>
     ${why ? `<p class="studio-meta studio-errwhy">${escapeHtml(String(why).slice(0, 300))}</p>` : ''}
   </div>`;
 }
 
-function artifactCard(ty, e) {
-  return `<div class="studio-card studio-generated">
-    <button class="studio-card-main" data-act="open" data-kind="${ty.kind}" data-key="${escapeHtml(e.key)}">
-      <span class="studio-meta">${metaLine(ty.kind, e)}</span>
-    </button>
-    <button class="studio-del" data-act="del" data-key="${escapeHtml(e.key)}" title="${t('Borrar')}" aria-label="${t('Borrar este artefacto')}">${icon('trash', { size: 'md' })}</button>
+// Fila de crear: un botón por tipo. Con el Studio vacío se estira en lista y cuenta qué hace
+// cada uno; con obra dentro, basta el nombre (el resto, en el title).
+function makeRow(first) {
+  return `<div class="studio-make${first ? ' is-first' : ''}" role="group" aria-label="${t('Crear con el agente')}">${TYPES.map(ty => `
+    <button class="studio-gen" data-act="gen" data-kind="${ty.kind}" title="${escapeHtml(ty.value)}">
+      ${icon(ty.ico, { size: 'lg' })}<span class="studio-gen-name">${escapeHtml(first ? ty.name : ty.short)}</span>
+      ${first ? `<span class="studio-value">${escapeHtml(ty.value)}</span>` : ''}
+    </button>`).join('')}</div>`;
+}
+
+// Lo que toca hoy de este libro, con la pregunta real delante: leerla ya es empezar.
+function todayCard(decks) {
+  let due = 0, first = null;
+  for (const d of decks) {
+    due += deckSummary(d).due;
+    first = first || DB.cardsOf(d).find(c => isDue(c));
+  }
+  if (!due) return '';
+  const q = first ? questionOf(first) : '';
+  return `<div class="studio-today">
+    <div class="studio-today-body">
+      ${q ? `<p class="studio-today-q">${escapeHtml(q)}</p>` : ''}
+      <p class="studio-today-n">${due === 1 ? t('1 tarjeta de este libro para hoy') : t('{n} tarjetas de este libro para hoy', { n: due })}</p>
+    </div>
+    <button class="studio-today-go" data-act="study-book">${t('Repasar')}</button>
   </div>`;
 }
 
-function emptyCard(ty) {
-  return `<div class="studio-card studio-empty">
-    <p class="studio-value">${escapeHtml(ty.value)}</p>
-    <button class="btn btn--secondary studio-gen" data-act="gen" data-kind="${ty.kind}">${icon('plus', { size: 'md' })} ${ty.stateful ? t('Generar') : t('Crear')}</button>
+function artifactCard(ty, e, ctx) {
+  const scope = (e.params && e.params.scopeName) || '';
+  return `<div class="studio-card studio-generated" data-kind="${ty.kind}">
+    <button class="studio-card-main" data-act="open" data-kind="${ty.kind}" data-key="${escapeHtml(e.key)}">
+      ${PREVIEW[ty.kind](e, ctx)}
+      <span class="studio-card-foot"><span class="studio-deck-name">${escapeHtml(ty.name)}</span>
+      <span class="studio-meta">${[scope && escapeHtml(scope), metaLine(ty.kind, e)].filter(Boolean).join(' · ')}</span></span>
+    </button>
+    <button class="studio-del" data-act="del" data-key="${escapeHtml(e.key)}" title="${t('Borrar')}" aria-label="${t('Borrar este artefacto')}">${icon('trash', { size: 'md' })}</button>
   </div>`;
 }
 
@@ -105,6 +137,7 @@ function deckRow(d) {
   const s = deckSummary(d);
   const label = d.scope || d.name || t('Mazo');
   const meta = t(s.total === 1 ? '{n} tarjeta · {m} para hoy' : '{n} tarjetas · {m} para hoy', { n: s.total, m: s.due });
+  const cards = DB.cardsOf(d);
   // P43 · Las matrices del mazo (deck.exercises), una por botón y en orden de creación: antes
   // solo se llegaba a ellas por «Nuevo» → lista de mazos del generador, y nadie las encontraba.
   const matrices = DB.exercisesOf(d).slice().sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
@@ -114,59 +147,34 @@ function deckRow(d) {
     const label = matrices.length > 1 ? `${t('Matriz')} ${i + 1}` : t('Matriz');
     return `<button class="studio-practice" data-act="practice" data-deck="${escapeHtml(String(d.id))}" data-ex="${escapeHtml(String(ex.uid || ''))}" title="${escapeHtml(t('Practicar la matriz: {title}', { title: name }))}" aria-label="${escapeHtml(t('Practicar la matriz: {title}', { title: name }))}">${icon('grid', { size: 'md' })}<span>${label}</span></button>`;
   }).join('');
-  return `<div class="studio-card studio-generated">
+  return `<div class="studio-card studio-generated" data-kind="flashcards">
     <button class="studio-card-main" data-act="study" data-deck="${escapeHtml(String(d.id))}" title="${t('Estudiar')}">
-      <span class="studio-deck-name">${escapeHtml(label)}</span>
-      <span class="studio-meta">${meta}</span>
-      <span class="studio-deck-go">${icon('cards', { size: 'sm' })} ${t('Estudiar')}</span>
+      ${cardPreview(cards.find(c => isDue(c)) || cards[0])}
+      <span class="studio-card-foot"><span class="studio-deck-name">${escapeHtml(label)}</span>
+      <span class="studio-meta">${meta}</span></span>
     </button>
-    ${practice}
+    ${practice ? `<div class="studio-practices">${practice}</div>` : ''}
     <button class="studio-del" data-act="del-deck" data-deck="${escapeHtml(String(d.id))}" title="${t('Borrar')}" aria-label="${t('Borrar este mazo')}">${icon('trash', { size: 'md' })}</button>
   </div>`;
 }
 
-// Cuerpo del grupo Flashcards cuando el libro YA tiene mazos: línea resumen, una fila por
-// mazo (clic = estudiar, papelera = borrar) y acceso al gestor de mazos. Mismo lenguaje
-// visual que las filas de artefactos (.studio-card.studio-generated).
-function decksBody(decks) {
-  let cards = 0, due = 0;
-  for (const d of decks) { const s = deckSummary(d); cards += s.total; due += s.due; }
-  const summary = `<p class="studio-meta studio-deck-summary">${t('Mazos: {n} · Tarjetas: {c} · Para hoy: {d}', { n: decks.length, c: cards, d: due })}</p>`;
-  // Acción primaria del tile con algo vencido hoy: repasa TODO el libro de una vez.
-  // Mismo mecanismo que la biblioteca (Study.openToday con scope de libro): alias-aware,
-  // tope de nuevas incluido. Sin vencidas no se ofrece: no hay sesión vacía.
-  const studyAll = due
-    ? `<button class="btn btn--secondary studio-gen studio-all" data-act="study-book">${icon('cards', { size: 'md' })} ${t('Estudiar todo · {n}', { n: due })}</button>`
-    : '';
-  const manage = `<button class="studio-manage" data-act="manage">${t('Gestionar mazos')}</button>`;
-  return summary + studyAll + decks.map(deckRow).join('') + manage;
+// Todo junto y por fecha, lo último primero: quien vuelve busca «lo de ayer», no «un mapa».
+function gallery(ctx, decks) {
+  const items = TYPES.filter(ty => ty.stateful)
+    .flatMap(ty => Jobs.list(ctx.bookId, ty.kind).map(e => ({ at: e.at || 0, html: () => artifactCard(ty, e, ctx) })));
+  for (const d of decks) items.push({ at: d.createdAt || 0, html: () => deckRow(d) });
+  if (!items.length) return '';
+  items.sort((a, b) => b.at - a.at);
+  return `<div class="studio-gallery">${items.map(i => i.html()).join('')}</div>`;
 }
 
-function group(ty, ctx, job, decks) {
-  const mine = job && job.kind === ty.kind && job.bookId === ctx.bookId;
-  const running = mine && job.status === 'running';
-  const errored = mine && job.status === 'error';
-  const items = ty.stateful ? Jobs.list(ctx.bookId, ty.kind) : [];
-  const mineDecks = ty.kind === 'flashcards' ? (decks || []) : [];
-
-  const head = `<div class="studio-group-head">
-    <span class="studio-ico">${icon(ty.ico, { size: 'md' })}</span>
-    <span class="studio-group-name">${escapeHtml(ty.name)}</span>
-    ${(ty.stateful && (items.length || running)) || mineDecks.length ? `<button class="btn btn--secondary studio-new" data-act="gen" data-kind="${ty.kind}">${icon('plus', { size: 'sm' })} ${t('Nuevo')}</button>` : ''}
-  </div>`;
-
-  let bodyHtml = '';
-  if (mineDecks.length) bodyHtml = decksBody(mineDecks);
-  else {
-    if (running) bodyHtml += runningCard(job);
-    else if (errored) bodyHtml += errorCard(job);
-    if (items.length) bodyHtml += items.map(e => artifactCard(ty, e)).join('');
-    else if (!running && !errored) bodyHtml += emptyCard(ty);
-  }
-
-  // UI3 · Mosaico: cada tipo es una baldosa; con historial (o mazos) ocupa el ancho entero.
-  const wide = items.length || running || errored || mineDecks.length;
-  return `<div class="studio-group${wide ? ' studio-group--wide' : ''}" data-kind="${ty.kind}">${head}${bodyHtml}</div>`;
+// Pie de los mazos: el recuento del libro y la puerta al gestor.
+function decksFoot(decks) {
+  if (!decks.length) return '';
+  let cards = 0, due = 0;
+  for (const d of decks) { const s = deckSummary(d); cards += s.total; due += s.due; }
+  return `<div class="studio-foot"><span class="studio-meta studio-deck-summary">${t('Mazos: {n} · Tarjetas: {c} · Para hoy: {d}', { n: decks.length, c: cards, d: due })}</span>
+    <button class="studio-manage" data-act="manage">${t('Gestionar mazos')}</button></div>`;
 }
 
 // Los mazos viven en IndexedDB (store `decks`), no en el historial de jobs: cada render los
@@ -183,17 +191,20 @@ export function render() {
     return;
   }
   Promise.all([
-    DB.getDecks(ctx.bookId).catch(() => []),   // sin mazos legibles, el tile cae a la invitación vacía
+    DB.getDecks(ctx.bookId).catch(() => []),   // sin mazos legibles, la galería sale sin ellos
     // P24 · Lo que llegó en un dossier para este libro (vacío casi siempre).
     import('../share/studio-shared.js').then(m => m.sectionHtml(ctx.bookId)).catch(() => ''),
   ]).then(([decks, sharedHtml]) => {
       if (seq !== renderSeq) return;
       const job = Jobs.activeJob();
+      const mine = job && job.bookId === ctx.bookId ? job : null;
+      const ty = mine && TYPES.find(x => x.kind === mine.kind);
+      const pieces = gallery(ctx, decks);
+      const live = ty && mine.status === 'running' ? runningCard(mine, ty) : ty && mine.status === 'error' ? errorCard(mine, ty) : '';
       container.innerHTML =
-        `<div class="studio-book">${escapeHtml(ctx.bookTitle || t('Libro'))}</div>` +
+        makeRow(!pieces && !live) +
         (ctx.segReady ? '' : `<p class="studio-hint">${t('Preparando el libro… la generación estará lista en unos segundos.')}</p>`) +
-        `<div class="studio-grid">${TYPES.map(ty => group(ty, ctx, job, decks)).join('')}</div>` +
-        sharedHtml;
+        live + todayCard(decks) + pieces + decksFoot(decks) + sharedHtml;
     });
 }
 

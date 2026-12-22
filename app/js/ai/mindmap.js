@@ -20,6 +20,7 @@ import { estimateTokens } from './context.js';
 import { buildChunks } from './flashcards.js';
 import { icon } from '../ui/icons.js';
 import { escapeHtml } from '../ui/escape.js';
+import * as Dock from './dock.js';
 import { interFaceCss } from '../ui/svg-fonts.js';
 import { rasterizeSvg } from '../ui/svg-raster.js';
 import * as Render from './mindmap-render.js';
@@ -42,6 +43,7 @@ let forceSetup = false;      // abrir directo en el setup aunque haya caché (Re
 // reabrir el mapa se quiere verlo entero.
 let collapsed = new Set();
 let view = { k: 1, tx: 0, ty: 0 };
+let viewMoved = false;   // ¿ha tocado el lector la vista? Mientras no, sigue al tamaño del lienzo
 
 export function open(context) {
   ctx = context;
@@ -55,7 +57,7 @@ export function open(context) {
       <button class="ai-ob-close" title="${t('Cerrar')}" aria-label="${t('Cerrar')}">${icon('xmark', { size: 'lg' })}</button>
       <div class="ai-ob-body"></div>
     </div>`;
-  document.body.appendChild(overlay);
+  Dock.present(overlay);
   // Cerrar NO cancela: suelta el modal (el trabajo sigue). Cancelar es explícito.
   overlay.addEventListener('mousedown', (e) => { if (e.target === overlay) closeModal(); });
   overlay.querySelector('.ai-ob-close').addEventListener('click', () => closeModal());
@@ -69,7 +71,7 @@ function closeModal() {
   document.removeEventListener('keydown', onKey);
   resizeObs?.disconnect(); resizeObs = null;
   if (runUnsub) { runUnsub(); runUnsub = null; }
-  if (overlay) { overlay.remove(); overlay = null; }
+  Dock.dismiss(overlay); overlay = null;
 }
 const body = () => overlay?.querySelector('.ai-ob-body');
 // La tarjeta se ensancha SOLO para el resultado (el SVG grande); en setup/en curso queda
@@ -510,6 +512,7 @@ function toUserSpace(evt) {
 
 // Zoom conservando el punto bajo el cursor (si no, acercarse "huye" del sitio que miras).
 function zoomAt(px, py, factor) {
+  viewMoved = true;
   const k = clampK(view.k * factor);
   if (k === view.k) return;
   view.tx = px - (px - view.tx) * (k / view.k);
@@ -553,6 +556,7 @@ function resetView() {
 const MIN_TEXT_PX = 12, IDEA_FS = 15;
 function initialView() {
   if (!lastLayout) return;
+  viewMoved = false;
   const s = fitScale();
   if (lastLayout.sides !== 1 || IDEA_FS * s >= MIN_TEXT_PX) { resetView(); return; }
   const k = clampK(MIN_TEXT_PX / (IDEA_FS * s));
@@ -638,6 +642,7 @@ function wireCanvas(holder) {
     // viewBox, que es donde se aplica el transform.
     const scale = 1 / fitScale();
     view.tx += dx * scale; view.ty += dy * scale;
+    viewMoved = true;
     applyView();
   });
 
@@ -752,7 +757,7 @@ function toggleFold(id) {
 
 function onNodeAction(act, node, quote) {
   if (act === 'fold') { toggleFold(node.id); return; }
-  if (act === 'cite') { closeModal(); ctx.onCite?.(node.src); return; }
+  if (act === 'cite') { if (!Dock.staysForCite(overlay)) closeModal(); ctx.onCite?.(node.src); return; }
   if (act === 'ask') {
     closeModal();
     ctx.onAsk?.(t('Explícame «{label}» en el contexto del libro.', { label: node.full || node.label }), quote || '');
@@ -955,9 +960,13 @@ async function renderResult(tree, scopeName) {
   resizeObs?.disconnect();
   resizeObs = new ResizeObserver(() => {
     const w = holder.clientWidth;
-    if (!w || !lastLayout || (w < 600) === (lastW < 600)) { lastW = w; return; }
+    if (!w || !lastLayout) return;
+    const sameSides = (w < 600) === (lastW < 600);
     lastW = w;
-    paintMap();
+    // Al acoplarse, el panel se ensancha con una animación: el primer encuadre es de un lienzo
+    // a medio abrir. Se rehace mientras el lector no haya movido el mapa.
+    if (sameSides && viewMoved) return;
+    if (!sameSides) paintMap();
     initialView();
   });
   resizeObs.observe(holder);

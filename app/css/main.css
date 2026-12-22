@@ -1464,19 +1464,14 @@ textarea.is-recording { display: none; }
 .sum-card { max-width: 680px; max-height: 90vh; overflow-y: auto; }
 .sum-depth-hint { font-size: var(--fs-xs); color: var(--text-soft); margin: 6px 0 2px; line-height: 1.45; }
 /* Documento del resumen (markdown → HTML): portada, secciones por capítulo y cierre. */
-.sum-doc { font-size: var(--fs-lg); line-height: 1.65; color: var(--text); }
-.sum-doc h1 { font-size: var(--fs-xl); margin: 4px 0 10px; }
-.sum-doc h2 {
-  font-size: var(--fs-lg); font-weight: 600; color: var(--text-soft);
-  margin: 22px 0 8px; padding-bottom: 4px; border-bottom: 1px solid var(--border);
-}
-.sum-doc h1 + p {   /* TL;DR: primer párrafo tras el título → tarjeta destacada */
-  font-size: var(--fs-lg); background: var(--surface-2); border-radius: var(--r-md);
-  padding: 14px 16px; margin: 8px 0 4px;
-}
+.sum-doc { font-family: var(--font-display); font-size: var(--fs-lg); line-height: 1.6; color: var(--text); max-width: 62ch; }
+.sum-doc h1 { font-size: var(--fs-3xl); line-height: 1.15; margin: 4px 0 var(--s-3); text-wrap: balance; }
+.sum-doc h2 { font-size: var(--fs-xl); font-weight: 600; line-height: 1.25; margin: 28px 0 8px; text-wrap: balance; }
+.sum-doc h1 + p { font-size: var(--fs-lg); margin: 0 0 var(--s-2); }   /* TL;DR: entradilla */
 .sum-doc p { margin: 8px 0; }
 .sum-doc ul { margin: 6px 0; padding-left: 20px; }
 .sum-doc li { margin-bottom: 8px; }
+.sum-doc .ai-cite { font-family: var(--font-ui); }
 
 /* Trabajos de IA en segundo plano: vista "en curso", chip flotante y toast de aviso */
 @keyframes ai-spin { to { transform: rotate(360deg); } }
