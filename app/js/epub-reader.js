@@ -1028,7 +1028,7 @@ export async function load(arrayBuffer, onProgress, bookId = null) {
   console.log('Waiting for book.ready...');
   await book.ready;
   console.log('Book ready');
-  try { normalizeNavHrefs(book); } catch (e) { console.warn('índice: no se pudieron normalizar los enlaces', e); }
+  try { normalizeNavHrefs(book); tolerateEncodedHrefs(book); } catch (e) { console.warn('índice: no se pudieron normalizar los enlaces', e); }
 
   // Migrar AQUÍ y no más abajo: es el primer punto donde existen a la vez el `book` (del
   // que sale la clave vieja) y el id canónico, y el modo de lectura se lee ya en el
@@ -1102,6 +1102,7 @@ export async function load(arrayBuffer, onProgress, bookId = null) {
       if (['PageDown', 'PageUp', 'ArrowDown', 'ArrowUp', ' ', 'Home', 'End'].includes(e.key)) alScrollear();
     });
     fixStretchedCovers(doc);
+    clipOffscreen(doc);
     // Also inject theme directly into the content document
     injectThemeIntoContent(contents);
     injectEndPanel(contents);
@@ -1368,6 +1369,36 @@ export function fixStretchedCovers(doc) {
   }
 }
 
+// Texto escondido «fuera de la página» (`position:absolute; left:-999em`, el truco clásico de
+// los títulos que solo lee el lector de pantalla; lo usa Standard Ebooks). epub.js mide el ancho
+// del capítulo con la caja que envuelve TODO el contenido, así que ese título contaba como
+// decenas de columnas: *The Time Machine* daba 34 páginas en blanco tras el pie de imprenta. Se
+// esconde de la otra forma estándar (recortado a 1 px), que sigue siendo accesible y no ocupa.
+const FAR_AWAY = /^-\s*(\d+(?:\.\d+)?)(px|r?em|ex|ch|%|vw|vh|pt|cm|in)$/;
+function isFarAway(v) {
+  const m = FAR_AWAY.exec(String(v || '').trim());
+  if (!m) return false;
+  const px = { px: 1, pt: 1.33, cm: 38, in: 96, '%': 5, vw: 8, vh: 8, ex: 8, ch: 8 }[m[2]] || 16;
+  return parseFloat(m[1]) * px >= 900;
+}
+export function clipOffscreen(doc) {
+  if (!doc) return;
+  const fix = (st) => {
+    if (!/^(absolute|fixed)$/.test(st.position)) return;
+    const sides = ['left', 'right', 'top', 'bottom'].filter((k) => isFarAway(st[k]));
+    if (!sides.length) return;
+    for (const k of sides) st.setProperty(k, 'auto', 'important');
+    for (const [k, v] of [['width', '1px'], ['height', '1px'], ['overflow', 'hidden'], ['clip-path', 'inset(50%)'], ['white-space', 'nowrap']]) {
+      st.setProperty(k, v, 'important');
+    }
+  };
+  const walk = (rules) => { for (const r of rules || []) { if (r.style) fix(r.style); if (r.cssRules) walk(r.cssRules); } };
+  for (const sheet of doc.styleSheets) {
+    try { walk(sheet.cssRules); } catch (e) { /* hoja de otro origen: no se puede leer */ }
+  }
+  doc.querySelectorAll('[style*="-"]').forEach((el) => fix(el.style));
+}
+
 function injectThemeIntoContent(contents) {
   const settings = Settings.getAll();
   const colors = getThemeColors();
@@ -1486,11 +1517,38 @@ export async function seekToFraction(f) {
 // se llama `text/turra-1.xhtml`: no lo encuentra y el clic no hace nada. Y no solo el clic:
 // marcar el capítulo actual, el del pie y el repaso del agente comparan con esos mismos href.
 // Se resuelven una vez, en sitio, para todos. Un href que ya casa con el spine no se toca.
+//
+// Y el mismo fichero puede venir escrito de dos formas: los EPUB de Gutenberg (la «Niebla» de
+// muestra) dicen `%40` en el índice y `@` en el manifiesto. epub.js solo prueba `encodeURI`, que
+// no toca la @, y pulsar un capítulo daba «No Section Found». Se compara ya descodificado, y al
+// índice se le pone el href TAL CUAL está en el manifiesto, que es con el que se compara después.
+const decodePath = (p) => { try { return decodeURIComponent(p); } catch (e) { return p; } };
+
+function spineHrefFinder(b) {
+  const byPath = new Map();
+  b.spine.each((s) => { if (s?.href && !byPath.has(decodePath(s.href))) byPath.set(decodePath(s.href), s.href); });
+  return (path) => byPath.get(decodePath(path)) || null;
+}
+
+// Los enlaces DENTRO del texto (el índice impreso de Gutenberg) llevan la misma escritura y no
+// pasan por el índice: van directos a `spine.get`. Aquí se le da la misma tolerancia.
+export function tolerateEncodedHrefs(b) {
+  const find = spineHrefFinder(b);
+  const get = b.spine.get.bind(b.spine);
+  b.spine.get = (target) => {
+    const hit = get(target);
+    if (hit || typeof target !== 'string') return hit;
+    const href = find(target.split('#')[0]);
+    return href ? get(href) : null;
+  };
+}
+
 export function normalizeNavHrefs(b) {
   const navPath = b?.packaging?.navPath || '';
   const dir = navPath.includes('/') ? navPath.slice(0, navPath.lastIndexOf('/') + 1) : '';
   const toc = b?.navigation?.toc;
-  if (!dir || !toc) return 0;
+  if (!toc) return 0;
+  const find = spineHrefFinder(b);
   const inSpine = (h) => !!b.spine.get(h.split('#')[0]);
   const resolve = (href) => {
     const [path, frag] = href.split('#');
@@ -1505,8 +1563,9 @@ export function normalizeNavHrefs(b) {
   const walk = (items) => {
     for (const it of items || []) {
       if (it.href && !inSpine(it.href)) {
-        const r = resolve(it.href);
-        if (inSpine(r)) { it.href = r; fixed++; }
+        const frag = it.href.includes('#') ? it.href.slice(it.href.indexOf('#')) : '';
+        const href = find(it.href.split('#')[0]) || find(resolve(it.href).split('#')[0]);
+        if (href) { it.href = href + frag; fixed++; }
       }
       walk(it.subitems);
     }

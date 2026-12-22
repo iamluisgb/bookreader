@@ -95,3 +95,22 @@ export function epubConAnclas({ files = 3, perFile = 4, paragraphs = 60 } = {}) 
   ]);
   return { name: 'con-anclas.epub', mimeType: 'application/epub+zip', buffer };
 }
+
+// Los dos defectos de libros reales de dominio público: el índice escribe `%40` donde el
+// manifiesto dice `@` (Gutenberg) y un título escondido con `left:-999em` (Standard Ebooks).
+export function epubRarezas() {
+  const xhtml = (body: string) => `<?xml version="1.0" encoding="utf-8"?>\n<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><head><title>Rarezas</title><link rel="stylesheet" type="text/css" href="libro.css"/></head><body>${body}</body></html>`;
+  const file = (i: number) => `123@${i}.xhtml`;
+  const link = (i: number) => `123%40${i}.xhtml`;
+  const cap = (i: number) => xhtml(`<section><h2 class="oculto">Título escondido ${i}</h2><p id="p${i}">Principio del capítulo ${i}.</p>${i === 1 ? `<p><a id="enlace" href="${link(3)}">Ir al tercero</a></p>` : ''}</section>`);
+  const ids = [1, 2, 3];
+  const buffer = zip([
+    ['mimetype', 'application/epub+zip'],
+    ['META-INF/container.xml', '<?xml version="1.0"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>'],
+    ['content.opf', `<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="id"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="id">rarezas</dc:identifier><dc:title>Rarezas</dc:title><dc:language>es</dc:language></metadata><manifest><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/><item id="css" href="libro.css" media-type="text/css"/>${ids.map((i) => `<item id="t${i}" href="${file(i)}" media-type="application/xhtml+xml"/>`).join('')}</manifest><spine>${ids.map((i) => `<itemref idref="t${i}"/>`).join('')}</spine></package>`],
+    ['nav.xhtml', xhtml(`<nav epub:type="toc"><ol>${ids.map((i) => `<li><a href="${link(i)}">Capítulo ${i}</a></li>`).join('')}</ol></nav>`)],
+    ['libro.css', '.oculto { position: absolute; left: -999em; }'],
+    ...ids.map((i): [string, string] => [file(i), cap(i)]),
+  ]);
+  return { name: 'rarezas.epub', mimeType: 'application/epub+zip', buffer };
+}
