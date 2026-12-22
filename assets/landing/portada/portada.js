@@ -250,7 +250,7 @@ $('#plusForm').addEventListener('submit', async (e) => {
   const lleva = (m) => { meta = m; if (!corre && f !== meta) { corre = true; previo = performance.now(); requestAnimationFrame(anima); } };
   async function carga() {
     const v = chica.matches ? 'movil' : 'ancha'; if (v === cargado) return; cargado = v;
-    const base = new URL('estante/', import.meta.url).href, nuevas = Array.from({ length: N }, (_, i) => { const m = new Image(); m.src = `${base}${v}-${String(i + 1).padStart(2, '0')}.webp`; return m; });
+    const base = new URL('estante/', import.meta.url).href, nuevas = Array.from({ length: N }, (_, i) => { const m = new Image(); m.src = `${base}${v}-${String(i + 1).padStart(2, '0')}.webp?v=20261222d`; return m; });
     await Promise.all(nuevas.map((m) => m.decode().catch(() => {}))); if (cargado !== v) return;
     fotos = nuevas; lienzo.width = fotos[N - 1].naturalWidth || 1; lienzo.height = fotos[N - 1].naturalHeight || 1; if (quieto) f = N; dibuja(); mira();
   }
