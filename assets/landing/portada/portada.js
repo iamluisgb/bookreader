@@ -50,7 +50,7 @@ function hojear() {
       const e = lim((t - t0 - k * 260) / dura), q = suave(e); if (e >= 1) { o.h.remove(); return; } quedan++;
       const curva = Math.sin(q * Math.PI) * (62 - k * 9); o.h.style.zIndex = q < 0.5 ? 9 - k : 3 + k; o.h.style.transform = `translateZ(${(3 - k) * 0.8 + Math.sin(q * Math.PI) * 6}px)`;
       o.tiras.forEach((s, i) => { s.style.transform = i ? `rotateY(${curva / (N - 1)}deg)` : `rotateY(${-180 * q - curva * 0.55}deg)`; const l = Math.sin(q * Math.PI) * 0.2 * (1 - i / N); o.sombra[i].forEach((u) => { u.style.opacity = l; }); });
-      if (innerWidth <= 860) o.h.style.opacity = 1 - lim((q - 0.5) * 4);
+      if (innerWidth <= 1080) o.h.style.opacity = 1 - lim((q - 0.5) * 4);
     });
     if (quedan) requestAnimationFrame(paso); else zona.remove();
   };
@@ -102,7 +102,7 @@ const PINTA = {
   },
   torre(p) { torre?.progreso(p); if (torre && !torre.buscando()) escenas.torre.classList.remove('buscando'); estado(t1, p > 0.01 && p < 0.25); estado(t2, p > 0.6); },
   olvido(p) {
-    estado(o1, p > 0.06 && p < 0.96); estado(o2, p > 0.4 && p < 0.96);
+    estado(o1, p > 0.06 && p < 0.96); estado(o2, p > (innerWidth <= 1080 ? 0.7 : 0.4) && p < 0.96);
     for (const q of palabras) { const t = lim((p - q.u) / 0.2), e = t * t; q.s.style.opacity = 1 - t; q.s.style.transform = t ? `translate3d(${q.x * e}px,${q.y * e}px,${q.z * e}px) rotate(${q.g * e}deg) rotateY(${q.h * e}deg)` : ''; }
   },
 };
