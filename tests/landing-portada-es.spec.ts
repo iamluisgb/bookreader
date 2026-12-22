@@ -67,7 +67,7 @@ test.describe('portada en español', () => {
   test('Plus enseña los agentes con su logo, y la cabecera se lee sobre el verde', async ({ page }) => {
     await page.goto(BASE + '/es/');
     await page.locator('.agentes').scrollIntoViewIfNeeded();
-    await expect(page.locator('.agentes li')).toHaveText(['Claude', 'ChatGPT', 'Hermes']);
+    await expect(page.locator('.agentes li')).toHaveText(['Claude', 'ChatGPT', 'Muse', 'Hermes']);
     await expect.poll(() => page.locator('.agentes img').evaluateAll((l) => l.every((i) => (i as HTMLImageElement).naturalWidth > 0))).toBe(true);
     await page.locator('#plus').evaluate((e) => scrollTo(0, e.getBoundingClientRect().top + scrollY + 40));
     await expect(page.locator('#barra')).toHaveClass(/noche/);
