@@ -245,10 +245,11 @@ async function avisarFallo(error, book) {
 }
 
 let handle = async () => {};
+let alAbrir = async () => {};   // lo que sigue a abrir una muestra (js/primer-minuto.js)
 let enCurso = null;   // la apertura en marcha (cancelarla deja pulsar otro libro ya)
 
 // Baja un libro del catálogo y lo abre. La usan el enlace `?sample=` y la biblioteca vacía.
-export async function open(id, tituloEnlace = '') {
+export async function open(id, tituloEnlace = '', { tarjeta = '' } = {}) {
   if (enCurso) return;
   const esta = enCurso = {};
   // Es texto de un enlace, y acaba de nombre de fichero: sin rutas, controles ni kilómetros.
@@ -275,6 +276,8 @@ export async function open(id, tituloEnlace = '') {
         const ext = book.file.split('.').pop();
         await handle(new File([blob], limpio ? `${limpio}.${ext}` : book.file, { type: book.type }), { source: 'sample' });
         espera.cerrar();
+        // Aparte: si esto falla, el libro ya está abierto y no hay nada que reintentar.
+        void alAbrir({ sampleId: id, tarjeta }).catch((e) => console.warn('primer minuto:', e));
       } catch (e) {
         if (cancelado) return;
         espera.cerrar();
@@ -287,15 +290,18 @@ export async function open(id, tituloEnlace = '') {
   }
 }
 
-export async function init(loadFile) {
+export async function init(loadFile, trasAbrir = alAbrir) {
   handle = loadFile;
+  alAbrir = trasAbrir;
   const url = new URL(location.href);
   const id = url.searchParams.get('sample');
   if (!id) return;
   const titulo = url.searchParams.get('t') || '';
+  const tarjeta = url.searchParams.get('tarjeta') || '';
   // La marca se quita YA: recargar no debe volver a importar lo mismo.
   url.searchParams.delete('sample');
   url.searchParams.delete('t');
+  url.searchParams.delete('tarjeta');
   history.replaceState(history.state, '', url.pathname + url.search + url.hash);
-  await open(id, titulo);
+  await open(id, titulo, { tarjeta });
 }

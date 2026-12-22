@@ -168,7 +168,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // Ficheros compartidos desde otra app (Android) o abiertos con doble clic (PWA de escritorio).
   import('./inbox.js').then(m => m.init(loadFile)).catch(e => console.warn('inbox:', e));
   // Libros de la muestra pública: `/app/?sample=<id>` los pide y los abre (js/samples.js).
-  void Samples.init(loadFile);
+  void Samples.init(loadFile, primerMinuto);
   registerServiceWorker();
   calentarModulosGrandes();
 });
@@ -1888,6 +1888,20 @@ async function explainDrm(kind) {
     const { helpUrl } = await import('./drm.js');
     window.open(helpUrl(getLang()), '_blank', 'noopener');
   }
+}
+
+// Tras abrir un libro del catálogo: barras a la vista, buen comienzo y tres preguntas.
+async function primerMinuto({ sampleId, tarjeta }) {
+  const libro = currentBook;
+  if (!libro) return;   // no llegó a abrirse
+  const { empezar } = await import('./primer-minuto.js');
+  const sigue = () => currentBook === libro;
+  if (!sigue()) return;
+  await empezar({
+    sampleId, tarjeta, bookId: Aliases.canonicalOf(libro.id), format: libro.format, sigue,
+    mostrarBarras: () => setImmersive(false),
+    preguntar: async (q) => (await panel()).askQuick(q),
+  });
 }
 
 async function loadFile(file, { source = 'import' } = {}) {

@@ -2106,6 +2106,12 @@ const EN = {
   'El enlace está incompleto: puede que se cortara al copiarlo. Vuelve a copiarlo desde el otro dispositivo.': 'The link is incomplete: it may have been cut off when copied. Copy it again from the other device.',
   'Emparejando este dispositivo…': 'Pairing this device…',
   'Abriendo «{title}»…': 'Opening “{title}”…',
+  // primer-minuto.js
+  'Tarjeta guardada en tu mazo.': 'Card saved to your deck.',
+  'Pregúntale a este libro': 'Ask this book',
+  '¿De qué trata este libro?': 'What is this book about?',
+  '¿Qué ideas merece la pena recordar?': 'Which ideas are worth remembering?',
+  '¿Por dónde me recomiendas empezar?': 'Where should I start?',
   'Abriendo el libro…': 'Opening the book…',
   '{n} de {total} MB': '{n} of {total} MB',
   '{n} MB': '{n} MB',

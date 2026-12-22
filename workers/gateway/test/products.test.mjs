@@ -117,6 +117,18 @@ test('probar una app no deja sin demo a la otra en la misma red y día', async (
   assert.equal(repe.body.error.code, 'demo_already_granted');
 });
 
+test('una red tiene DEMO_PER_NETWORK demos al día, y ni una más', async () => {
+  env.DEMO_PER_NETWORK = '3';
+  const tokens = new Set();
+  for (let i = 0; i < 3; i++) {
+    const { status, body } = await pedirDemo('bookreader');
+    assert.equal(status, 200);
+    tokens.add(body.token);
+  }
+  assert.equal(tokens.size, 3);
+  assert.equal((await pedirDemo('bookreader')).status, 429);
+});
+
 // ---- uso ---------------------------------------------------------------------
 
 test('un token de arete usa sus alias y NO los de bookreader', async () => {
