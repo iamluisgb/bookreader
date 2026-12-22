@@ -17,6 +17,7 @@ import { locateInDocument } from './epub-anchor.js';
 // Por dónde empezar. El pasaje se busca por su texto, así que aguanta que cambie la edición.
 const PASAJE = {
   'pg:66373': 'Consideremos, además, que todo hombre puede ser, si se lo propone',
+  'pg:244': 'I consider that a man’s brain originally is like a little empty attic',
   niebla: 'Al aparecer Augusto a la puerta de su casa',
 };
 
@@ -28,10 +29,17 @@ const TARJETAS = {
     back: 'Con «las tierras pobres, pero bien cultivadas y abonadas», que rinden «copiosa mies».',
     chapter: 'Prólogo de la segunda edición',
   },
+  holmes: {
+    libro: 'pg:244', mazo: 'A Study in Scarlet',
+    front: 'What does Holmes say a brain is like?',
+    back: '“A little empty attic”: you choose what furniture goes in.',
+    chapter: 'The Science of Deduction',
+  },
 };
 
 const PREGUNTAS = {
   'pg:66373': ['¿Qué quiere decir «escultor de su propio cerebro»?', '¿Qué aconseja a quien empieza a investigar?', '¿Qué ha envejecido mal de este libro?'],
+  'pg:244': ['What does “lumber” mean here?', 'Is Holmes right about how memory works?', 'What does Holmes choose not to know, and why?'],
 };
 const GENERICAS = ['¿De qué trata este libro?', '¿Qué ideas merece la pena recordar?', '¿Por dónde me recomiendas empezar?'];
 

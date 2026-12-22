@@ -1,6 +1,6 @@
 const L=require('./navegador.js'),fs=require('fs');
 // título, autor, ancho cm, alto cm, estilo
-const B=JSON.parse(fs.readFileSync('libros.json'));
+const B=['libros.json','libros_en.json'].flatMap(f=>JSON.parse(fs.readFileSync(f)));
 const css=`@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=IM+Fell+English+SC&family=IM+Fell+DW+Pica&family=Playfair+Display:wght@700&family=Libre+Caslon+Text:wght@400;700&family=Cinzel:wght@600&family=Oswald:wght@500;600&family=Inter:wght@700&family=EB+Garamond:wght@600&display=swap');
 *{box-sizing:border-box;margin:0}body{background:#000;color:#fff;overflow:hidden}
 .s{position:relative;width:100vw;height:100vh}.f{position:absolute;left:0;right:0;background:#fff}

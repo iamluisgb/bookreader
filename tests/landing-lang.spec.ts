@@ -11,10 +11,10 @@ test.describe('navegador es-ES', () => {
   test('elegir English se recuerda: la raíz ya no redirige', async ({ page }) => {
     await page.goto(BASE + '/es/');
     await page.locator('nav .nav-lang').click();          // → ../?lang=en
-    await expect(page.locator('h1')).toContainText('What you read');
+    await expect(page.locator('h1')).toContainText('You will forget');
     await page.goto(BASE + '/');                          // visita directa posterior
     await expect(page).toHaveURL(BASE + '/');
-    await expect(page.locator('h1')).toContainText('What you read');
+    await expect(page.locator('h1')).toContainText('You will forget');
   });
 });
 

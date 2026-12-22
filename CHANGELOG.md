@@ -3,6 +3,16 @@
 Registro histórico de lo entregado. Lo **pendiente** vive en [`BACKLOG.md`](BACKLOG.md).
 Los IDs (`E*`, `F*`, `T*`, `B*`) se conservan para trazar con el histórico de git.
 
+## 2026-12-22 — Portada en inglés con Sherlock Holmes, y agentes con nombre
+
+- `/` pasa a la portada nueva: el párrafo del desván de *A Study in Scarlet*, su pregunta y su tarjeta
+  (`&tarjeta=holmes`). El HTML es propio; el código es el mismo que en `/es/` y lo que cambia vive en
+  `assets/landing/portada/textos.js`. Capas y estante tienen fotos en inglés (`capas-en/`, `estante-en/`).
+- La torre inglesa enseña de cerca libros en inglés, con los autores en inglés (`torre-en*`); buscar pone
+  delante los del idioma de la página.
+- Plus: «Tu biblioteca, dentro de tu agente», con los agentes compatibles y un ejemplo con citas reales.
+- Se retiran la portada anterior, `?para=` y sus ficheros (`motion.*`, `map.*`). Service worker v305.
+
 ## 2026-12-22 — Portada en español: libro, capas y biblioteca con más realismo, y búsqueda de verdad
 
 - La cabecera y la sección de capas son renders (`scripts/estante/abierto.py`, `capas.py`); el texto del libro

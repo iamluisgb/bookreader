@@ -1,3 +1,4 @@
+import { LENGUA, T } from './textos.js?v=20261222f';
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const quieto = document.documentElement.classList.contains('quieto');
 const lim = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
@@ -7,9 +8,9 @@ const azar = (s) => () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >
 const parametros = new URLSearchParams(location.search);
 if (parametros.has('reto')) $('#reto').hidden = false;
 
-/* ---- Neurona a tinta: un árbol dendrítico que se ramifica, con su soma y su axón ---- */
-(function neurona() {
-  const c = $('#neurona'), g = c.getContext('2d'), r = azar(1906), lista = [];
+/* ---- Lámina a tinta de la página izquierda: una neurona (Cajal) o un desván vacío (Holmes) ---- */
+// Cada trazo es [x1, y1, x2, y2, grosor]; se van dibujando en orden.
+function neurona(r, lista) {
   const rama = (x, y, a, l, w, n) => {
     const pasos = Math.max(5, Math.round(l / 9)); let px = x, py = y;
     for (let i = 0; i < pasos; i++) {
@@ -23,19 +24,49 @@ if (parametros.has('reto')) $('#reto').hidden = false;
   };
   rama(400, 800, -Math.PI / 2 - 0.05, 92, 15, 1); rama(388, 720, -2.05, 118, 9.5, 6); rama(410, 716, -1.06, 122, 9.5, 6); rama(398, 712, -1.58, 104, 8, 5);
   let ax = 400, ay = 850, aa = Math.PI / 2; for (let i = 0; i < 30; i++) { aa += (r() - 0.5) * 0.22; const nx = ax + Math.cos(aa) * 7, ny = ay + Math.sin(aa) * 7; lista.push([ax, ay, nx, ny, 2.4]); if (i === 12 || i === 21) { let bx = nx, by = ny, ba = aa + (i === 12 ? 1.1 : -1.2); for (let j = 0; j < 22; j++) { ba += (r() - 0.5) * 0.34; const qx = bx + Math.cos(ba) * 7, qy = by + Math.sin(ba) * 7; lista.push([bx, by, qx, qy, 1.2]); bx = qx; by = qy; } } ax = nx; ay = ny; }
+}
+function desvan(r, lista) {
+  // Tejado a dos aguas en perspectiva: el triángulo de delante, encogido hacia el punto de fuga.
+  const F = [400, 610], A = [400, 90], I = [36, 800], D = [764, 800], en = (p, k) => [F[0] + (p[0] - F[0]) * k, F[1] + (p[1] - F[1]) * k], mix = (p, q, t) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t], FIN = 0.36;
+  const linea = (p, q, w, tiembla = 1.5) => {
+    const l = Math.hypot(q[0] - p[0], q[1] - p[1]), n = Math.max(2, Math.round(l / 16)); let a = p;
+    for (let i = 1; i <= n; i++) { const b = mix(p, q, i / n); if (i < n) { b[0] += (r() - 0.5) * tiembla; b[1] += (r() - 0.5) * tiembla; } lista.push([a[0], a[1], b[0], b[1], w * (0.8 + r() * 0.4)]); a = b; }
+  };
+  const poli = (ps, w) => ps.forEach((p, i) => linea(p, ps[(i + 1) % ps.length], w));
+  // Rayado entre dos bordes: `d` líneas, cada una cortada un poco al azar.
+  const raya = (a, b, c, d, n, w) => { for (let i = 0; i < n; i++) { const t = (i + r() * 0.6) / n, p = mix(a, b, t), q = mix(c, d, t), x = r() * 0.12, y = 1 - r() * 0.3; linea(mix(p, q, x), mix(p, q, y), w, 1); } };
+  const suelo = (x, k) => en(mix(I, D, x), k);
+  for (const k of [1, 0.965]) { linea(en(I, k), en(A, k), 4); linea(en(A, k), en(D, k), 4); }
+  linea(I, D, 4); linea(en(A, 1), en(A, FIN), 3);
+  poli([en(I, FIN), en(A, FIN), en(D, FIN)], 3);
+  linea(I, en(I, FIN), 3); linea(D, en(D, FIN), 3);
+  // vigas
+  for (const k of [0.78, 0.62, 0.5, 0.42]) for (const e of [k, k * 0.965]) { linea(en(I, e), en(A, e), 2.2); linea(en(A, e), en(D, e), 2.2); }
+  for (const k of [0.78, 0.5]) { linea(en(mix(A, I, 0.36), k), en(mix(A, D, 0.36), k), 2.6); linea(en(mix(A, I, 0.4), k), en(mix(A, D, 0.4), k), 2.6); }
+  // tablas del tejado y del suelo
+  for (let i = 1; i < 9; i++) { linea(en(mix(A, I, i / 9), 0.965), en(mix(A, I, i / 9), FIN), 0.9); linea(en(mix(A, D, i / 9), 0.965), en(mix(A, D, i / 9), FIN), 0.9); }
+  for (let i = 1; i < 11; i++) linea(suelo(i / 11, 1), suelo(i / 11, FIN), 1.1);
+  // sombra en la vertiente derecha
+  raya(en(A, 0.96), en(A, FIN), en(D, 0.96), en(D, FIN), 60, 0.8);
+  // ventana redonda al fondo y su luz en el suelo
+  const v = en([400, 470], FIN), R = 30; v[1] = 556; for (const q of [R, R - 5]) for (let i = 0; i < 26; i++) { const a = i / 26 * Math.PI * 2, b = (i + 1) / 26 * Math.PI * 2; lista.push([v[0] + Math.cos(a) * q, v[1] + Math.sin(a) * q, v[0] + Math.cos(b) * q, v[1] + Math.sin(b) * q, 2.2]); }
+  linea([v[0] - R + 5, v[1]], [v[0] + R - 5, v[1]], 1.8); linea([v[0], v[1] - R + 5], [v[0], v[1] + R - 5], 1.8);
+  // un baúl solo, a la izquierda
+  const b = [[150, 742], [292, 742], [318, 716], [184, 716]], alto = 74, sube = (p, h = alto) => [p[0], p[1] - h];
+  linea(b[0], b[1], 3); linea(b[1], b[2], 3); for (const p of [b[0], b[1], b[2]]) linea(p, sube(p), 3); poli(b.map((p) => sube(p)), 3);
+  linea(sube(b[0], 50), sube(b[1], 50), 2.2); linea(sube(b[1], 50), sube(b[2], 50), 2.2); for (const x of [0.2, 0.8]) for (const e of [0, 0.05]) linea(mix(b[0], b[1], x + e), sube(mix(b[0], b[1], x + e)), 1.6);
+  poli([[212, 684], [230, 684], [230, 704], [212, 704]], 2.2); raya(b[1], sube(b[1]), b[2], sube(b[2]), 16, 1); raya([160, 750], [330, 726], [215, 762], [392, 734], 20, 0.9);
+}
+(function lamina() {
+  const c = $('#lamina'), g = c.getContext('2d'), lista = [], esNeurona = LENGUA === 'es'; (esNeurona ? neurona : desvan)(azar(1906), lista);
   g.strokeStyle = g.fillStyle = '#1c2422'; g.lineCap = 'round';
-  g.beginPath(); g.moveTo(388, 760); g.bezierCurveTo(362, 800, 362, 850, 398, 868); g.bezierCurveTo(438, 852, 438, 802, 412, 760); g.fill();
+  if (esNeurona) { g.beginPath(); g.moveTo(388, 760); g.bezierCurveTo(362, 800, 362, 850, 398, 868); g.bezierCurveTo(438, 852, 438, 802, 412, 760); g.fill(); }
   const trazo = (a, b) => { for (let i = a; i < b; i++) { const s = lista[i]; if (!s) return; g.lineWidth = s[4]; g.beginPath(); g.moveTo(s[0], s[1]); g.lineTo(s[2], s[3]); g.stroke(); } };
   if (quieto) return trazo(0, lista.length);
   let i = 0; const t0 = performance.now() + 900; const crece = (t) => { const m = Math.floor(lista.length * suave((t - t0) / 3400)); trazo(i, m); i = Math.max(i, m); if (i < lista.length) requestAnimationFrame(crece); }; requestAnimationFrame(crece);
 })();
 
 /* ---- Tocar una frase ---- */
-const EXPLICA = [
-  'Que el azar también cuenta. Cajal admite que hay suerte en la ciencia, y añade que a veces le toca a quien nadie esperaba.',
-  'Que tu cerebro no viene terminado. Con voluntad y trabajo le vas dando forma tú, como un escultor a su pieza.',
-  'Una comparación del campo. «Mies» es el cereal maduro: hasta una tierra pobre da mucha cosecha si se cultiva y se abona. Esa tierra es «el peor dotado».',
-];
 const papel = $('#papelito'), frases = $$('.frase'), caida = $('#caida'), izq = $('.pagina.izq'), pantalla = matchMedia('(max-width: 1080px)');
 // La nota cae en fotogramas renderizados. Como la neurona va dibujada por encima de la foto, se le abre un
 // hueco con la silueta de la nota en cada fotograma.
@@ -63,7 +94,7 @@ const cierra = () => { frases.forEach((f) => f.setAttribute('aria-expanded', 'fa
 frases.forEach((f) => f.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); f.click(); } }));
 frases.forEach((f) => f.addEventListener('click', async () => {
   if (f === abierta()) return cierra();
-  frases.forEach((x) => x.setAttribute('aria-expanded', String(x === f))); papel.classList.remove('posado'); papel.hidden = false; $('#respuesta').textContent = EXPLICA[f.dataset.r]; $('#pista').style.visibility = 'hidden'; mide('Hero phrase', { n: f.dataset.r });
+  frases.forEach((x) => x.setAttribute('aria-expanded', String(x === f))); papel.classList.remove('posado'); papel.hidden = false; $('#respuesta').textContent = T.explica[f.dataset.r]; $('#pista').style.visibility = 'hidden'; mide('Hero phrase', { n: f.dataset.r });
   await cargaNota(); if (f !== abierta()) return; llevaNota(nota.N);
   if (papel.getBoundingClientRect().bottom > innerHeight - 12) scrollBy({ top: papel.getBoundingClientRect().bottom - innerHeight + 24, behavior: quieto ? 'auto' : 'smooth' });
 }));
@@ -73,7 +104,7 @@ addEventListener('load', () => setTimeout(cargaNota, 1200)); pantalla.addEventLi
 
 /* ---- El párrafo que se deshace ---- */
 const PARRAFO = $('#parrafo').textContent.replace('[…] ', '').replace(/\s+/g, ' ').trim();
-const nube = $('#nube'), r = azar(1885), clave = PARRAFO.indexOf('escultor'), finClave = PARRAFO.indexOf('cerebro') + 8;
+const nube = $('#nube'), r = azar(1885), clave = PARRAFO.indexOf(T.queda), finClave = clave + T.queda.length;
 let pos = 0; const palabras = PARRAFO.split(' ').map((w) => {
   const s = document.createElement('span'); s.textContent = w; const queda = pos >= clave && pos < finClave; if (queda) s.className = 'queda'; pos += w.length + 1; nube.append(s, ' ');
   return { s, u: queda ? 0.8 + r() * 0.06 : 0.1 + r() * 0.58, x: (r() - 0.5) * 420, y: (r() - 0.62) * 190, z: 160 + r() * 560, g: (r() - 0.5) * 130, h: (r() - 0.5) * 160 };
@@ -94,7 +125,7 @@ const toma = (() => {
   const paso = (t) => { const d = Math.min(50, t - previo) / 1000; previo = t; f += (meta - f) * (1 - Math.exp(-d * 11)); if (Math.abs(meta - f) < 0.02) f = meta; pinta1(); if (f !== meta) requestAnimationFrame(paso); else corre = false; };
   const lleva = (p) => { meta = p * (N - 1); if (quieto) { f = meta; pinta1(); } else if (!corre && f !== meta) { corre = true; previo = performance.now(); requestAnimationFrame(paso); } };
   const carga = async () => {
-    const w = pantalla.matches ? 'movil' : 'ancha'; if (v === w) return; v = w; fotos.length = 0; const base = new URL('capas/', import.meta.url).href;
+    const w = pantalla.matches ? 'movil' : 'ancha'; if (v === w) return; v = w; fotos.length = 0; const base = new URL(T.capas, import.meta.url).href;
     const pide1 = async (i) => { const m = new Image(); m.src = `${base}${w}-${String(i + 1).padStart(2, '0')}.webp`; await m.decode().catch(() => {}); if (v !== w || !m.naturalWidth) return; if (c.width !== m.naturalWidth) { c.width = m.naturalWidth; c.height = m.naturalHeight; } fotos[i] = m; ver = -1; pinta1(); };
     const todos = [...Array(N).keys()]; if (quieto) return pide1(Math.round(0.58 * (N - 1)));
     await Promise.all(todos.filter((i) => i % 6 === 0 || i === N - 1).map(pide1)); const resto = todos.filter((i) => i % 6 && i !== N - 1); await Promise.all([0, 1, 2, 3].map(async () => { while (resto.length) await pide1(resto.shift()); }));
@@ -131,11 +162,11 @@ const biblio = (() => {
   const base = new URL('../../muestra/', import.meta.url).href, b = { libros: [] }; let cerca = null, resto = null;
   const baja = (f) => fetch(base + f).then((x) => { if (!x.ok) throw new Error(x.status); return x.text(); });
   // Primero los títulos que se leen en los lomos; el resto (2,5 MB), al ir a buscar.
-  b.cerca = () => (cerca ||= Promise.all([import('./buscador.js?v=20261222c'), baja('torre-cerca.txt')]).then(([m, t]) => { const x = m.crearBuscador(b.libros); x.carga(t, 'es'); b.buscar = x.buscar; b.carga = x.carga; torre?.refresca(); }).catch((e) => { cerca = null; throw e; }));
-  b.todo = () => (resto ||= Promise.all([b.cerca(), baja('torre-resto.txt')]).then(([, t]) => b.carga(t, 'en')).catch((e) => { resto = null; throw e; }));
+  b.cerca = () => (cerca ||= Promise.all([import('./buscador.js?v=20261222f'), baja(`${T.torre}-cerca.txt`)]).then(([m, t]) => { const x = m.crearBuscador(b.libros, LENGUA); x.carga(t, LENGUA); b.buscar = x.buscar; b.carga = x.carga; torre?.refresca(); }).catch((e) => { cerca = null; throw e; }));
+  b.todo = () => (resto ||= Promise.all([b.cerca(), baja(`${T.torre}-resto.txt`)]).then(([, t]) => b.carga(t, 'en')).catch((e) => { resto = null; throw e; }));
   return b;
 })();
-const panel = $('#hallados'), lista = $('#lista'), hTit = $('#hTit'), num = new Intl.NumberFormat('es-ES', { useGrouping: 'always' });
+const panel = $('#hallados'), lista = $('#lista'), hTit = $('#hTit'), num = new Intl.NumberFormat(T.numeros, { useGrouping: 'always' });
 const muestraFicha = (l, dedo, id) => {
   ficha.hidden = !l || (id >= 0 && !panel.hidden); if (l) { $('.ficha-t').textContent = l.t; $('.ficha-a').textContent = l.a; $('a', ficha).href = abre(l); }
   $$('.elegida', lista).forEach((x) => x.classList.remove('elegida')); const fila = id >= 0 && $(`[data-i="${id}"]`, lista); if (!fila) return;
@@ -144,14 +175,13 @@ const muestraFicha = (l, dedo, id) => {
 new IntersectionObserver(async ([e], o) => {
   if (!e.isIntersecting) return; o.disconnect(); biblio.cerca().catch(() => {});
   try {
-    const { crearTorre } = await import('./torre.js?v=20261222c'); await document.fonts?.load('600 30px "Source Serif 4"').catch(() => {});
-    torre = await crearTorre($('#torre'), { base: new URL('../../muestra/', import.meta.url).href, biblio, alElegir: muestraFicha, quieto });
+    const { crearTorre } = await import('./torre.js?v=20261222f'); await document.fonts?.load('600 30px "Source Serif 4"').catch(() => {});
+    torre = await crearTorre($('#torre'), { datos: new URL(`../../muestra/${T.torre}.json`, import.meta.url).href, biblio, alElegir: muestraFicha, quieto });
     if (!torre) throw new Error('sin WebGL2'); window.__torre = torre; if (quieto) torre.progreso(0.7); pinta(); biblio.cerca().then(() => torre.refresca()).catch(() => {}); if (hallo.r.length) enEstante(0);
   } catch (err) { console.warn('torre:', err); document.documentElement.classList.add('sin-gl'); }
 }, { rootMargin: '150% 0px' }).observe(escenas.torre);
 
 /* ---- Buscar: la lista enseña todos los resultados y el estante, los que se están mirando ---- */
-const IDIOMA = { es: 'castellano', en: 'inglés', fr: 'francés', de: 'alemán', it: 'italiano', pt: 'portugués', fi: 'finés', nl: 'neerlandés', hu: 'húngaro', ca: 'catalán', el: 'griego', la: 'latín', sv: 'sueco', da: 'danés', no: 'noruego', eo: 'esperanto', zh: 'chino', ja: 'japonés', tl: 'tagalo', pl: 'polaco', gl: 'gallego', cs: 'checo', ru: 'ruso', cy: 'galés', af: 'afrikáans', fy: 'frisón', is: 'islandés', ro: 'rumano', sl: 'esloveno', bg: 'búlgaro', sr: 'serbio', he: 'hebreo' };
 const q = $('#q'), msg = $('#buscaMsg'), hallo = { r: [], filtro: '', dePartida: [], n: 0, caben: 0, desde: 0, p: 0 }; let turno = 0;
 const crea = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; };
 function enEstante(desde) {
@@ -161,8 +191,8 @@ function enEstante(desde) {
 function masFilas() {
   const f = document.createDocumentFragment();
   for (const i of hallo.r.slice(hallo.n, hallo.n + 40)) {
-    const l = biblio.libros[i], li = crea('li'), t = crea('div', 'h-t', l.t), a = crea('div', 'h-a'), v = crea('a', 'h-leer', 'Leer'); li.dataset.i = i;
-    a.append(crea('span', '', l.a), crea('span', 'h-g', IDIOMA[l.g] || l.g)); if (/^[a-z-]{2,3}$/.test(l.g)) t.lang = l.g; v.href = abre(l); v.setAttribute('aria-label', `Leer ${l.t}`); v.dataset.umamiEvent = 'Free library read'; li.append(t, a, v); f.append(li);
+    const l = biblio.libros[i], li = crea('li'), t = crea('div', 'h-t', l.t), a = crea('div', 'h-a'), v = crea('a', 'h-leer', T.leer); li.dataset.i = i;
+    a.append(crea('span', '', l.a), crea('span', 'h-g', T.idioma(l.g))); if (/^[a-z-]{2,3}$/.test(l.g)) t.lang = l.g; v.href = abre(l); v.setAttribute('aria-label', T.leerLibro(l.t)); v.dataset.umamiEvent = 'Free library read'; li.append(t, a, v); f.append(li);
   }
   hallo.n += 40; lista.append(f);
 }
@@ -174,18 +204,18 @@ function pintaHallo() {
 function cierraBusca(limpia = true) { if (limpia) q.value = ''; turno++; hallo.r = hallo.dePartida = []; panel.hidden = true; msg.textContent = ''; escenas.torre.classList.remove('buscando'); torre?.cierra(); }
 async function busca() {
   const v = q.value.trim(), yo = ++turno; if (v.length < 2) return cierraBusca(false);
-  if (panel.hidden) msg.textContent = 'Buscando…';
-  try { await biblio.todo(); } catch { if (yo === turno) msg.textContent = 'No se pudo cargar la lista. Prueba otra vez en un momento.'; return; }
+  if (panel.hidden) msg.textContent = T.buscando;
+  try { await biblio.todo(); } catch { if (yo === turno) msg.textContent = T.sinLista; return; }
   if (yo !== turno) return; const x = biblio.buscar(v); msg.textContent = '';
   // La escena tiene que llenar la pantalla: si se busca con ella a medias, se encaja.
   const a0 = avance(); if (a0 < 0 || a0 > 1) escenas.torre.scrollIntoView({ block: a0 < 0 ? 'start' : 'end', behavior: 'instant' });
   escenas.torre.classList.add('buscando'); panel.hidden = false; panel.classList.toggle('vacio', !x.r.length); hallo.dePartida = x.r; hallo.filtro = ''; hallo.p = avance(); hallo.t = performance.now(); // la página puede venir aún desplazándose
-  hTit.textContent = !x.r.length ? `Nada con «${v}».` : `${num.format(x.r.length)} ${x.r.length === 1 ? 'libro' : 'libros'} con «${x.corregido || v}»`;
-  $('#hNota').textContent = !x.r.length ? 'Solo hay obras libres de derechos: si el autor murió hace menos de 80 años, casi seguro que no está. Prueba con otro título o con el apellido.' : x.corregido ? `No hay nada con «${v}». Esto es lo más parecido.` : '';
+  hTit.textContent = !x.r.length ? T.nada(v) : T.hay(num.format(x.r.length), x.r.length === 1, x.corregido || v);
+  $('#hNota').textContent = !x.r.length ? T.porQue : x.corregido ? T.parecido(v) : '';
   const au = $('#hAutores'), idi = $('#hIdiomas'); au.textContent = idi.textContent = '';
   if (x.autores.length > 1) for (const a of x.autores) { const b = crea('button', '', `${a.nombre} `); b.type = 'button'; b.append(crea('i', '', num.format(a.n))); b.addEventListener('click', () => { q.value = a.nombre; busca(); }); au.append(b); }
-  if (x.idiomas.length > 1) for (const [g, n] of [['', x.r.length], ...x.idiomas.slice(0, 6)]) { const b = crea('button', '', g ? `${IDIOMA[g] || g} ` : 'todos '); b.type = 'button'; b.dataset.g = g; b.append(crea('i', '', num.format(n))); b.addEventListener('click', () => { hallo.filtro = g; pintaHallo(); }); idi.append(b); }
-  $('#hCatalogo').href = `muestra/?q=${encodeURIComponent(x.corregido || v)}`; pintaHallo(); if (!x.r.length) torre?.cierra();
+  if (x.idiomas.length > 1) for (const [g, n] of [['', x.r.length], ...x.idiomas.slice(0, 6)]) { const b = crea('button', '', g ? `${T.idioma(g)} ` : `${T.todos} `); b.type = 'button'; b.dataset.g = g; b.append(crea('i', '', num.format(n))); b.addEventListener('click', () => { hallo.filtro = g; pintaHallo(); }); idi.append(b); }
+  $('#hCatalogo').href = `${T.catalogo}?q=${encodeURIComponent(x.corregido || v)}`; pintaHallo(); if (!x.r.length) torre?.cierra();
 }
 const avance = () => { const b = escenas.torre.getBoundingClientRect(); return -b.top / Math.max(1, b.height - innerHeight); };
 let reloj, relojL; q.addEventListener('focus', () => biblio.todo().catch(() => {}), { once: true });
@@ -209,22 +239,21 @@ addEventListener('resize', () => { torre?.refresca(); if (hallo.r.length) { clea
 let miro = false; $('#mirar').addEventListener('click', () => { miro = true; });
 $('#opciones').addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b || $('#opciones').dataset.hecho) return; $('#opciones').dataset.hecho = '1';
-  const bien = b.dataset.o === 'tierra'; $$('#opciones button').forEach((x) => { x.classList.toggle('bien', x.dataset.o === 'tierra'); if (x === b && !bien) x.classList.add('mal'); }); mide('Final question', { right: bien });
+  const bien = b.dataset.o === T.acierto; $$('#opciones button').forEach((x) => { x.classList.toggle('bien', x.dataset.o === T.acierto); if (x === b && !bien) x.classList.add('mal'); }); mide('Final question', { right: bien });
   setTimeout(() => {
-    $('#resTitulo').textContent = bien ? (miro ? 'Ahora sí.' : 'Te acordabas.') : 'Se te había ido.';
-    $('#resTexto').textContent = bien ? 'Acabas de hacer una de las cosas que mejor funcionan: sacarlo de la memoria. Falta repetirlo antes de que se borre.'
-      : { barro: 'El escultor también sale en el párrafo, pero para otra cosa.', loteria: 'La lotería también sale en el párrafo, pero para hablar de la suerte.', musculo: 'El músculo no sale en el párrafo, aunque suene bien.' }[b.dataset.o] + ' Lo leíste hace un momento. Era esto:';
-    const a = azar(7), v = $('#vuelve'), frase = 'tierras pobres, pero bien cultivadas y abonadas,', i0 = PARRAFO.indexOf(frase), cola = PARRAFO.slice(PARRAFO.indexOf('Consideremos')), des = PARRAFO.length - cola.length; let k = des; v.textContent = '';
-    cola.split(' ').forEach((w, i) => { const s = document.createElement('span'), m = k >= i0 && k < i0 + frase.length; if (m) { const mk = document.createElement('mark'); mk.textContent = w; if (w === 'abonadas,') mk.className = 'ult'; s.append(mk); } else s.textContent = w; k += w.length + 1; s.style.cssText = `--d:${(0.15 + i * 0.022).toFixed(2)}s;--x:${((a() - 0.5) * 360).toFixed(0)}px;--y:${(-80 - a() * 260).toFixed(0)}px;--g:${((a() - 0.5) * 120).toFixed(0)}deg`; v.append(s, ' '); });
+    $('#resTitulo').textContent = bien ? (miro ? T.bienMirando : T.bien) : T.mal;
+    $('#resTexto').textContent = bien ? T.porQueBien : T.porQueMal[b.dataset.o] + T.eraEsto;
+    const a = azar(7), v = $('#vuelve'), frase = T.clave, i0 = PARRAFO.indexOf(frase), cola = PARRAFO.slice(PARRAFO.indexOf(T.vuelveDesde)), des = PARRAFO.length - cola.length; let k = des; v.textContent = '';
+    cola.split(' ').forEach((w, i) => { const s = document.createElement('span'), m = k >= i0 && k < i0 + frase.length; if (m) { const mk = document.createElement('mark'); mk.textContent = w; if (k + w.length === i0 + frase.length) mk.className = 'ult'; s.append(mk); } else s.textContent = w; k += w.length + 1; s.style.cssText = `--d:${(0.15 + i * 0.022).toFixed(2)}s;--x:${((a() - 0.5) * 360).toFixed(0)}px;--y:${(-80 - a() * 260).toFixed(0)}px;--g:${((a() - 0.5) * 120).toFixed(0)}deg`; v.append(s, ' '); });
     const caja = $('#examen'); caja.classList.add('sale');
     setTimeout(() => { caja.hidden = true; const R = $('#resultado'); R.hidden = false; R.focus({ preventScroll: true }); $('#pregunta').scrollIntoView({ behavior: quieto ? 'auto' : 'smooth', block: 'start' }); }, quieto ? 0 : 420);
   }, quieto ? 0 : 750);
 });
 $('#carta3d').addEventListener('click', (e) => e.currentTarget.classList.toggle('vuelta'));
 $('#retar').addEventListener('click', async () => {
-  const url = 'https://bookreader.raiatech.com/es/?reto=1', texto = 'Lee un párrafo y dime si lo recuerdas dos minutos después.'; mide('Challenge');
+  const url = T.reto, texto = T.retoTexto; mide('Challenge');
   if (navigator.share) { try { await navigator.share({ text: texto, url }); return; } catch (e) { if (e.name === 'AbortError') return; } }
-  try { await navigator.clipboard.writeText(`${texto} ${url}`); $('#retoMsg').textContent = 'Enlace copiado. Pégaselo a quien quieras.'; } catch { $('#retoMsg').textContent = `Copia este enlace: ${url}`; }
+  try { await navigator.clipboard.writeText(`${texto} ${url}`); $('#retoMsg').textContent = T.copiado; } catch { $('#retoMsg').textContent = T.copia(url); }
 });
 
 /* ---- Lista de espera de Plus ---- */
@@ -232,13 +261,13 @@ $('#retar').addEventListener('click', async () => {
 const ESPERA = location.hostname === 'bookreader.raiatech.com' ? '/api/waitlist' : 'https://bookreader-sync.luisgonzalezb93.workers.dev/v1/waitlist';
 $('#plusForm').addEventListener('submit', async (e) => {
   e.preventDefault(); const f = e.target, m = $('#plusMsg'), b = $('button', f), mail = f.email.value.trim();
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(mail)) { m.textContent = 'Ese email no parece correcto.'; f.email.focus(); return; }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(mail)) { m.textContent = T.malEmail; f.email.focus(); return; }
   b.disabled = true;
-  try { const x = await fetch(ESPERA, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: mail, lang: 'es', want: '', website: f.website.value }) }); if (!x.ok) throw new Error(x.status); m.textContent = 'Hecho. Te escribiremos una vez, cuando salga Plus.'; mide('Waitlist', { want: 'none' }); } catch { m.textContent = 'No se pudo guardar. Inténtalo en un minuto.'; b.disabled = false; }
+  try { const x = await fetch(ESPERA, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: mail, lang: LENGUA, want: '', website: f.website.value }) }); if (!x.ok) throw new Error(x.status); m.textContent = T.hecho; mide('Waitlist', { want: 'none' }); } catch { m.textContent = T.fallo; b.disabled = false; }
 });
 
 /* ---- Estante final: una foto renderizada (scripts/estante). El sol entra con el scroll y el libro
-   de Cajal sale del estante: fotogramas de su recorte, con la luz y la sombra ya calculadas. ---- */
+   que se ha leído sale del estante: fotogramas de su recorte, con la luz y la sombra ya calculadas. ---- */
 (function estante() {
   const zona = $('#fin'), foto = $('.fin-foto', zona), cielo = $('.fin-cielo', zona), lienzo = $('canvas', zona), g = lienzo.getContext('2d'), N = 10;
   const chica = matchMedia('(max-width: 700px)'); let fotos = [], cargado = '', f = 0, meta = 0, corre = false, previo = 0;
@@ -250,7 +279,7 @@ $('#plusForm').addEventListener('submit', async (e) => {
   const lleva = (m) => { meta = m; if (!corre && f !== meta) { corre = true; previo = performance.now(); requestAnimationFrame(anima); } };
   async function carga() {
     const v = chica.matches ? 'movil' : 'ancha'; if (v === cargado) return; cargado = v;
-    const base = new URL('estante/', import.meta.url).href, nuevas = Array.from({ length: N }, (_, i) => { const m = new Image(); m.src = `${base}${v}-${String(i + 1).padStart(2, '0')}.webp?v=20261222d`; return m; });
+    const base = new URL(T.estante, import.meta.url).href, nuevas = Array.from({ length: N }, (_, i) => { const m = new Image(); m.src = `${base}${v}-${String(i + 1).padStart(2, '0')}.webp?v=20261222d`; return m; });
     await Promise.all(nuevas.map((m) => m.decode().catch(() => {}))); if (cargado !== v) return;
     fotos = nuevas; lienzo.width = fotos[N - 1].naturalWidth || 1; lienzo.height = fotos[N - 1].naturalHeight || 1; if (quieto) f = N; dibuja(); mira();
   }

@@ -13,7 +13,7 @@ async function preparar(page: Page) {
   const cuenta = { demos: 0, chats: [] as string[] };
   await page.addInitScript(() => localStorage.setItem('bookreader_demo_auto_webdriver', 'true'));
   await page.route('**/assets/muestra/**', (r) => r.fulfill({ path: path.join(MUESTRA, new URL(r.request().url()).pathname.split('/assets/muestra/')[1]) }));
-  await page.route('**/pg/66373', (r) => r.fulfill({ path: EPUB, headers: CORS }));
+  for (const n of ['66373', '244']) await page.route(`**/pg/${n}`, (r) => r.fulfill({ path: EPUB, headers: CORS }));
   await page.route('**/demo-token', (r) => {
     cuenta.demos++;
     return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ token: 'br-demo-x', remaining: 20, quota: 20, model: 'bookreader-fast' }) });
@@ -66,6 +66,13 @@ test('la tarjeta de la portada se guarda una sola vez y la URL queda limpia', as
     expect(await mazos(page)).toEqual([['¿Con qué compara Cajal al «peor dotado»?']]);
     expect(page.url()).not.toContain('tarjeta');
   }
+});
+
+test('la tarjeta de la portada en inglés también', async ({ page }) => {
+  await preparar(page);
+  await page.goto('/index.html?sample=pg:244&t=A%20Study%20in%20Scarlet&tarjeta=holmes');
+  await expect(page.locator('.pm-ok')).toBeVisible({ timeout: 30000 });
+  expect(await mazos(page)).toEqual([['What does Holmes say a brain is like?']]);
 });
 
 test('una tarjeta inventada o de otro libro no escribe nada', async ({ page }) => {

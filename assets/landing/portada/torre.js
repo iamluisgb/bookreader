@@ -213,11 +213,11 @@ function mueble() {
   return new Float32Array(o);
 }
 
-export async function crearTorre(canvas, { base, biblio, alElegir, quieto = false }) {
+export async function crearTorre(canvas, { datos: url, biblio, alElegir, quieto = false }) {
   const gl = canvas.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'high-performance' });
   if (!gl) return null;
   const movil = matchMedia('(pointer: coarse)').matches || innerWidth < 800;
-  const datos = await fetch(base + 'torre.json').then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); });
+  const datos = await fetch(url).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); });
   const L = colocar(datos), total = datos.total;
   const programa = (v, f) => {
     const p = gl.createProgram();

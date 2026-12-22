@@ -1,16 +1,16 @@
 # Escena «capas»: hoja, rotulador, nota con hilos y tarjeta. Cámara fija; cada fotograma es un instante p de 0 a 1.
-# Uso: python capas.py salida ancho muestras (base | p1,p2,… | lote:desde:hasta)
-import sys,json; sys.path.insert(0,__import__('os').path.dirname(__import__('os').path.abspath(__file__)))
+# Uso: python capas.py salida ancho muestras (base | p1,p2,… | lote:desde:hasta)   (LENG=en: impresos en inglés)
+import sys,json,os; sys.path.insert(0,__import__('os').path.dirname(__import__('os').path.abspath(__file__)))
 from base import *
 from mathutils import Euler,Matrix
-out,W,S,QUE=sys.argv[1],int(sys.argv[2]),int(sys.argv[3]),sys.argv[4]; H=round(W*.72); N=36
+out,W,S,QUE=sys.argv[1],int(sys.argv[2]),int(sys.argv[3]),sys.argv[4]; H=round(W*.72); N=36; SUF='' if os.environ.get('LENG','es')=='es' else '_'+os.environ['LENG']
 tr=lambda p,a,b:paso((p-a)/(b-a)); mz=lambda a,b,t:Vector(a).lerp(Vector(b),t)
 mesa(); sol,barra=luz(cielo=.55,sol=4.6)
 for cx in (-52,-12,30,70): barra(cx,0,1.3,140)
 for cy in (-24,24): barra(0,cy,160,1.3)
 PWH,PHH=15,21
 # --- hoja impresa, con la marca del rotulador en el propio papel
-m=mat_papel('hoja','imp_hoja.png',(.90,.885,.825,1)); fr=json.load(open('frase.json')); u=m.n('ShaderNodeUVMap',uv_map='cm'); sx=m.n('ShaderNodeSeparateXYZ'); m.l(u.outputs[0],sx.inputs[0]); X,Y=sx.outputs[0],sx.outputs[1]; ri=m.mat('MULTIPLY',m.mat('SUBTRACT',m.ruido(3,4),.5),.10)
+m=mat_papel('hoja','imp_hoja'+SUF+'.png',(.90,.885,.825,1)); fr=json.load(open('frase'+SUF+'.json')); u=m.n('ShaderNodeUVMap',uv_map='cm'); sx=m.n('ShaderNodeSeparateXYZ'); m.l(u.outputs[0],sx.inputs[0]); X,Y=sx.outputs[0],sx.outputs[1]; ri=m.mat('MULTIPLY',m.mat('SUBTRACT',m.ruido(3,4),.5),.10)
 marcas=[];largo=sum(r[2]-r[0] for r in fr)+.5*len(fr); acum=0; masc=None
 for r in fr:
     a,b,c,d=r[0]-.15,r[1]+.06,r[2]+.15,r[3]-.02; xf=m.n('ShaderNodeValue'); xf.outputs[0].default_value=0
@@ -23,14 +23,14 @@ def fh(u,v):
 hoja=rejilla('hoja',90,120,fh,m.m); so=hoja.modifiers.new('s','SOLIDIFY'); so.thickness=.02; so.offset=-1; uvs(hoja,'pag',lambda p:(p.x/PWH+.5,p.y/PHH+.5)); uvs(hoja,'cm',lambda p:(p.x+PWH/2,PHH/2-p.y))
 en_hoja=lambda x,y:Vector((x-PWH/2,PHH/2-y,.12))
 # --- nota
-NW,NH=12.4,8.4; nota=papelito('nota',NW,NH,mat_papel('nota','imp_nota.png',(.50,.84,.54,1)).m,4,.55)
+NW,NH=12.4,8.4; nota=papelito('nota',NW,NH,mat_papel('nota','imp_nota'+SUF+'.png',(.50,.84,.54,1)).m,4,.55)
 # --- tarjeta de cartulina con las esquinas redondas
 TW,TH=13,8.7
 def tarjeta():
     r=.75; o=[]; 
     for cx,cy,a0 in ((TW/2-r,TH/2-r,0),(-TW/2+r,TH/2-r,90),(-TW/2+r,-TH/2+r,180),(TW/2-r,-TH/2+r,270)): o+=[(cx+r*math.cos(math.radians(a0+k*9)),cy+r*math.sin(math.radians(a0+k*9))) for k in range(11)]
-    n=len(o); vs=[(x,y,.035) for x,y in o]+[(x,y,-.035) for x,y in o]; me=malla('tarjeta',vs,[tuple(range(n)),tuple(range(2*n-1,n-1,-1))]+[(i,i+n,(i+1)%n+n,(i+1)%n) for i in range(n)],mat_papel('cara','imp_cara.png',(.95,.945,.93,1)).m,False)
-    me.data.materials.append(mat_papel('dorso','imp_dorso.png',(.95,.945,.93,1)).m); me.data.materials.append(mat_papel('canto',None,(.95,.945,.93,1)).m); me.data.polygons[1].material_index=1
+    n=len(o); vs=[(x,y,.035) for x,y in o]+[(x,y,-.035) for x,y in o]; me=malla('tarjeta',vs,[tuple(range(n)),tuple(range(2*n-1,n-1,-1))]+[(i,i+n,(i+1)%n+n,(i+1)%n) for i in range(n)],mat_papel('cara','imp_cara'+SUF+'.png',(.95,.945,.93,1)).m,False)
+    me.data.materials.append(mat_papel('dorso','imp_dorso'+SUF+'.png',(.95,.945,.93,1)).m); me.data.materials.append(mat_papel('canto',None,(.95,.945,.93,1)).m); me.data.polygons[1].material_index=1
     for p in list(me.data.polygons)[2:]: p.material_index=2
     uv=me.data.uv_layers.new(name='pag')
     for p in me.data.polygons:

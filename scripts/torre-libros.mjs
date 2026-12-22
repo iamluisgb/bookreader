@@ -16,26 +16,53 @@ for (const b of cat.tecnicos) pon(`tec:${b.id}`, b.title, b.author, b.lang, 'inf
 for (const b of cat.wiki) pon(`ws:${b.id}`, b.title, b.author, 'es', b.gen || 'fil');
 for (const b of cat.se) pon(b.id, b.t, b.a, 'en', b.g || 'nov');
 const limpio = (s) => { s = String(s).replace(/[\t\r\n]+/g, ' ').trim(); return s.length <= 96 ? s : s.slice(0, 95).replace(/[\s,;:]+\S*$/, '') + '…'; };
-// Primero lo que está en castellano y lo técnico: son los estantes que la cámara recorre de cerca.
+// Dos juegos, uno por portada: `torre*` (/es/) y `torre-en*` (/). Cambia qué se ve de cerca y cómo se
+// escribe cada autor. En español van primero lo que está en castellano y lo técnico: son los estantes que la
+// cámara recorre de cerca. En inglés, los libros en inglés que alguien ha puesto en alguna lista, y lo técnico.
 // Por eso el fichero va en dos trozos: el primero basta para leer los lomos; el segundo, para buscar.
-const cerca = (b) => b.idioma === 'es' || b.id.startsWith('tec:');
+const conocido = new Set(completo.pg.filter((b) => b[3] === 'en' && b[7] > 0).map((b) => `pg:${b[0]}`));
+const CERCA = {
+  es: (b) => b.idioma === 'es' || b.id.startsWith('tec:'),
+  en: (b) => b.idioma === 'en' && (conocido.has(b.id) || b.id.startsWith('tec:')),
+};
 const orden = (x, y) => (x.g < y.g ? -1 : x.g > y.g ? 1 : 0);
-const A = [...vistos.values()].filter(cerca).sort(orden), B = [...vistos.values()].filter((b) => !cerca(b)).sort(orden);
 const cuenta = (l) => l.reduce((r, b) => { if (r.at(-1)?.[0] !== b.g) r.push([b.g, 0]); r.at(-1)[1]++; return r; }, []);
+const nombreEs = (b, a = autor(b.a)) => (a.coma && b.id.startsWith('el:') ? `${a.coma[1]} ${a.coma[0]}` : a.n);
+// El nombre inglés de un autor es el que más usan sus fichas en inglés: «Aristóteles» → «Aristotle».
+const nombreEn = new Map();
+{
+  const votos = new Map();
+  for (const b of vistos.values()) {
+    if (b.idioma !== 'en') continue; const k = nombreEs(b), v = votos.get(k) || new Map(), n = limpiaAutor(b.a).nombre.replace(/^Emperor of Rome /, '').replace(/^of Samosata Lucian$/, 'Lucian of Samosata');
+    v.set(n, (v.get(n) || 0) + 1); votos.set(k, v);
+  }
+  for (const [k, v] of votos) nombreEn.set(k, [...v].sort((x, y) => y[1] - x[1])[0][0]);
+}
 // Cada fichero: nº de autores nuevos, una línea por autor (nombre, otras formas) y una por obra
 // (id, título, nº de autor, idioma si no es el habitual del trozo). Los autores se numeran seguidos.
-const ids = new Map();
-const texto = (l, idioma, suelta) => {
-  const nuevos = [];
-  const obras = l.map((b) => {
-    const a = autor(b.a), n = a.coma && b.id.startsWith('el:') ? `${a.coma[1]} ${a.coma[0]}` : a.n;
-    if (!ids.has(n)) { ids.set(n, ids.size); nuevos.push({ n, otras: a.otras }); } else { const v = nuevos.find((x) => x.n === n); if (v && a.otras) v.otras = [...new Set(`${v.otras} ${a.otras}`.trim().split(' '))].join(' '); }
-    return [b.id, limpio(b.t), ids.get(n), b.idioma === idioma ? '' : b.idioma].join('\t').trimEnd();
-  });
-  return [nuevos.length, ...nuevos.map((a) => (a.otras ? `${a.n}\t${a.otras}` : a.n)), ...obras].join('\n');
-};
-writeFileSync(new URL('torre-cerca.txt', M), texto(A, 'es'));
-writeFileSync(new URL('torre-resto.txt', M), texto(B, 'en'));
+for (const lengua of ['es', 'en']) {
+  const A = [...vistos.values()].filter(CERCA[lengua]).sort(orden), B = [...vistos.values()].filter((b) => !CERCA[lengua](b)).sort(orden);
+  const ids = new Map();
+  const texto = (l, idioma) => {
+    const nuevos = [];
+    const obras = l.map((b) => {
+      const a = autor(b.a), n = nombreEs(b, a);
+      if (!ids.has(n)) { ids.set(n, ids.size); nuevos.push({ n, otras: a.otras }); } else { const v = nuevos.find((x) => x.n === n); if (v && a.otras) v.otras = [...new Set(`${v.otras} ${a.otras}`.trim().split(' '))].join(' '); }
+      return [b.id, limpio(b.t), ids.get(n), b.idioma === idioma ? '' : b.idioma].join('\t').trimEnd();
+    });
+    const linea = (a) => {
+      if (lengua === 'es') return a.otras ? `${a.n}\t${a.otras}` : a.n;
+      const n = nombreEn.get(a.n) || a.n, otras = [...new Set(`${a.otras} ${n === a.n ? '' : plano(a.n)}`.trim().split(' ').filter(Boolean))].join(' ');
+      return otras ? `${n}\t${otras}` : n;
+    };
+    return [nuevos.length, ...nuevos.map(linea), ...obras].join('\n');
+  };
+  const pre = lengua === 'es' ? 'torre' : 'torre-en';
+  writeFileSync(new URL(`${pre}-cerca.txt`, M), texto(A, lengua));
+  writeFileSync(new URL(`${pre}-resto.txt`, M), texto(B, 'en'));
+  writeFileSync(new URL(`${pre}.json`, M), JSON.stringify({ total: A.length + B.length, cerca: A.length, gen: [...cuenta(A), ...cuenta(B)] }));
+  console.log(lengua, A.length, '+', B.length, 'de', cat.total);
+}
 // Para el catálogo de /muestra/: solo los autores cuya ficha viene sucia o que tienen otras formas.
 // clave (sin tildes ni signos) → [nombre en español, nombre limpio, otras formas]
 const formas = {};
@@ -44,5 +71,3 @@ for (const b of vistos.values()) {
   if (k && !formas[k] && b.a !== 'Various' && (a.n !== l || /\[|BCE|\?|(^| )-( |$)/.test(b.a) || (a.otras && !b.a.includes('(')))) formas[k] = [a.n, l === a.n ? '' : l, a.otras].join('|').replace(/\|+$/, '');
 }
 writeFileSync(new URL('autores.json', M), JSON.stringify(formas));
-writeFileSync(new URL('torre.json', M), JSON.stringify({ total: A.length + B.length, cerca: A.length, gen: [...cuenta(A), ...cuenta(B)] }));
-console.log(A.length, '+', B.length, 'de', cat.total);
