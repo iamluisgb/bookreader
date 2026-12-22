@@ -3,6 +3,16 @@
 Registro histórico de lo entregado. Lo **pendiente** vive en [`BACKLOG.md`](BACKLOG.md).
 Los IDs (`E*`, `F*`, `T*`, `B*`) se conservan para trazar con el histórico de git.
 
+## 2026-12-22 — El servidor gasta menos en cada búsqueda
+
+- `search_library` leía el índice fichero a fichero, con una consulta a D1 y un apunte de cuota por cada uno.
+  Ahora lee en tres lotes (cabecera, particiones y bloques), y el resto de tools carga el manifest y el
+  catálogo juntos. La cuota sigue contando cada lectura de R2.
+- La sesión del agente se comprueba con una consulta en vez de dos, y los ficheros se descifran sin pasar por Blob.
+- Medido en local con 108 libros: de 46 a 28 ms de CPU por búsqueda y de 18 a 9 ms al listar estanterías, con
+  respuestas idénticas en 80 llamadas. Sigue por encima de los 10 ms del plan gratuito.
+- Test de presupuesto en `workers/sync/test/mcp-index.test.mjs`. Service worker v308.
+
 ## 2026-12-22 — Notas por capítulos, un solo buscador y las fuentes de cada respuesta
 
 - Panel izquierdo: el buscador queda siempre arriba y mira en el libro y en tus notas; debajo, dos pestañas,

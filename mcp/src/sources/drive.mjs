@@ -37,6 +37,7 @@ import {
 export const DEFAULT_BASE = 'bookreader/';
 // `books/<id>.json` y nada más: sin barras extra, sin `..`, sin rutas absolutas.
 const SAFE_BOOK_FILE = /^books\/[A-Za-z0-9._-]+\.json$/;
+const INDEX_FILE = /^index\/(b[a-z0-9]+\/\d{1,2}\.txt|d\/[a-z0-9]+\.txt)$/;
 
 /** ¿La ruta de un libro que viene del manifest es de fiar? */
 export function isSafeBookFile(file) {
@@ -61,16 +62,36 @@ export function createDriveSource({ provider, base = DEFAULT_BASE, cacheMs = 150
   /** @type {Promise<Load>|null} */
   let loading = null;
 
+  // El manifest y el catálogo. Que falle el catálogo no tumba nada: es opcional (ver load).
+  async function headFiles() {
+    const paths = [base + 'manifest.json', base + 'library.json'];
+    if (typeof provider.readMany === 'function') {
+      // En lote, un catálogo ilegible tumbaría también el manifest: entonces, de uno en uno.
+      try { return await readAll(paths); } catch (e) { if (e && e.capacity) throw e; }
+    }
+    return [await provider.read(paths[0]), await provider.read(paths[1]).catch(() => null)];
+  }
+
   const fresh = () => Boolean(cache && cacheMs > 0 && now() - cache.at < cacheMs);
 
-  async function readJson(path) {
-    const res = await provider.read(path);
+  const readJson = async (path) => parseJson(path, await provider.read(path));
+
+  function parseJson(path, res) {
     if (!res) return null;
     try {
       return scrub(JSON.parse(res.content));
     } catch (e) {
       throw new SourceError('«' + path + '» no es JSON válido: ' + e.message);
     }
+  }
+
+  // Varios ficheros, en el orden pedido. Con `provider.readMany` (el sync de BookReader) es UNA
+  // consulta y una reserva de cuota para todos; fichero a fichero, cada uno paga las suyas, y son
+  // las idas y vueltas lo que se come los 10 ms de CPU del Worker.
+  async function readAll(paths) {
+    if (typeof provider.readMany !== 'function') return Promise.all(paths.map((p) => provider.read(p)));
+    const got = await provider.readMany(paths);
+    return paths.map((p) => got.get(p) || null);
   }
 
   /**
@@ -82,11 +103,12 @@ export function createDriveSource({ provider, base = DEFAULT_BASE, cacheMs = 150
    *
    * @returns {Promise<Load>}
    */
-  async function load() {
+  async function load(files = null) {
     if (fresh()) return cache;
     if (!loading) {
       loading = (async () => {
-        const raw = await readJson(base + 'manifest.json');
+        const [man, lib] = files || await headFiles();
+        const raw = parseJson(base + 'manifest.json', man);
         if (!raw || typeof raw !== 'object' || !raw.books || typeof raw.books !== 'object') {
           throw new SourceError(
             'No hay un manifest.json utilizable en «' + base + '»: ¿sync activado alguna vez?',
@@ -96,7 +118,7 @@ export function createDriveSource({ provider, base = DEFAULT_BASE, cacheMs = 150
         // se puede leer (layout viejo, raíz que no es carpeta), se cae al manifest sin más.
         let library;
         try {
-          library = await readJson(base + 'library.json');
+          library = parseJson(base + 'library.json', lib);
         } catch {
           library = null;
         }
@@ -378,18 +400,43 @@ export function createDriveSource({ provider, base = DEFAULT_BASE, cacheMs = 150
     },
     /**
      * El índice de toda la biblioteca (IA10; formato en app/js/sync/library-index-build.js):
-     * `indexFile` da un fichero de `index/` en texto plano (el manifiesto, una partición o un
-     * delta) y `indexBlocks` bloques sueltos del almacén de pasajes de un libro (`specs` del
+     * `indexFiles` da ficheros de `index/` en texto plano (particiones y deltas), en lote,
+     * y `indexBlocks` bloques sueltos del almacén de pasajes de un libro (`specs` del
      * manifiesto). null si no están, o si el proveedor no lee por bloques.
      */
-    async indexFile(rel) {
-      if (!/^index\/(manifest\.json|b[a-z0-9]+\/\d{1,2}\.txt|d\/[a-z0-9]+\.txt)$/.test(rel)) return null;
-      const r = await provider.read(base + rel);
-      return r ? r.content : null;
+    async indexFiles(rels) {
+      const ok = rels.filter((rel) => INDEX_FILE.test(rel));
+      const got = await readAll(ok.map((rel) => base + rel));
+      const text = new Map(ok.map((rel, i) => [rel, got[i] ? got[i].content : null]));
+      return rels.map((rel) => text.get(rel) ?? null);
     },
-    async indexBlocks(bookId, specs) {
-      if (!/^[A-Za-z0-9._-]+$/.test(bookId) || typeof provider.readBlocks !== 'function') return null;
-      return provider.readBlocks(base + 'index/s/' + bookId + '.bin', specs);
+    /** El manifiesto del índice y, en la misma lectura, el catálogo (que queda cargado). */
+    async indexManifest() {
+      if (fresh() || loading || typeof provider.readMany !== 'function') {
+        const r = await provider.read(base + 'index/manifest.json');
+        return r ? r.content : null;
+      }
+      let got;
+      try {
+        got = await readAll(['index/manifest.json', 'manifest.json', 'library.json'].map((p) => base + p));
+      } catch (e) {
+        if (e && e.capacity) throw e;
+        const r = await provider.read(base + 'index/manifest.json');
+        return r ? r.content : null;
+      }
+      const [idx, man, lib] = got;
+      if (idx) await load([man, lib]);
+      return idx ? idx.content : null;
+    },
+    /** `asks`: [{ bookId, specs }] → los bloques de cada uno, en orden (null si no está su almacén). */
+    async indexBlocks(asks) {
+      const ok = asks.filter((a) => /^[A-Za-z0-9._-]+$/.test(a.bookId))
+        .map((a) => ({ bookId: a.bookId, path: base + 'index/s/' + a.bookId + '.bin', specs: a.specs }));
+      const got = typeof provider.readBlocksMany === 'function'
+        ? await provider.readBlocksMany(ok)
+        : await Promise.all(ok.map((a) => (typeof provider.readBlocks === 'function' ? provider.readBlocks(a.path, a.specs) : null)));
+      const byBook = new Map(ok.map((a, i) => [a.bookId, got[i]]));
+      return asks.map((a) => byBook.get(a.bookId) ?? null);
     },
     /**
      * Cambia el fichero de un libro. Solo existe si el proveedor sabe escribir (`update`: el del

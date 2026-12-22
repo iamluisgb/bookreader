@@ -247,12 +247,14 @@ export async function revokeTokenRoute(id, env, cors, who) {
 // Token → { user, raw, license } o un motivo para negarse. Revalida la licencia si toca.
 export async function authenticateAgent(env, token, now = Date.now(), fetchImpl = fetch) {
   if (!token.startsWith(MCP_TOKEN_PREFIX)) return { error: 'unauthorized' };
-  const row = await env.DB.prepare('SELECT id, user, name, scopes, wrapped, expires_at, last_used_at, checked_at FROM mcp_tokens WHERE hash = ?')
+  const row = await env.DB.prepare(`SELECT t.id, t.user, t.name, t.scopes, t.wrapped, t.expires_at, t.last_used_at, t.checked_at, u.id AS uid, u.lapsed_at
+     FROM mcp_tokens t LEFT JOIN users u ON u.id = t.user WHERE t.hash = ?`)
     .bind(await sha256Hex(token)).first();
   if (!row || row.expires_at <= now) return { error: 'unauthorized' };
   let props;
   try { props = await unwrap(token, row.wrapped); } catch { return { error: 'unauthorized' }; }
 
+  let u = row.uid ? { lapsed_at: row.lapsed_at } : null;
   if (now - row.checked_at > LICENSE_RECHECK_MS) {
     let verdict = null;
     try { verdict = await checkLicense(env, props.l, fetchImpl); } catch { /* Polar caído: se sigue con lo que había */ }
@@ -262,8 +264,8 @@ export async function authenticateAgent(env, token, now = Date.now(), fetchImpl 
       await env.DB.prepare('UPDATE users SET lapsed_at = COALESCE(lapsed_at, ?) WHERE id = ?').bind(now, row.user).run();
     }
     if (verdict) await env.DB.prepare('UPDATE mcp_tokens SET checked_at = ? WHERE id = ?').bind(now, row.id).run();
+    u = await env.DB.prepare('SELECT lapsed_at FROM users WHERE id = ?').bind(row.user).first();
   }
-  const u = await env.DB.prepare('SELECT lapsed_at FROM users WHERE id = ?').bind(row.user).first();
   if (!u || (u.lapsed_at && now - u.lapsed_at >= config(env).graceDays * DAY)) return { error: 'lapsed' };
 
   if (!row.last_used_at || now - row.last_used_at > LAST_USED_EVERY_MS) {
@@ -291,6 +293,21 @@ export function r2Provider(env, user, raw, { canWrite = false, agent = null, tra
   // Solo la carpeta: los ids de libros y mazos no salen a los logs.
   const note = (path, bytes) => trace && trace.push({ path: path.split('/').slice(0, 2).join('/'), bytes });
 
+  const bytesOf = async (obj) => new Uint8Array(await obj.arrayBuffer());
+
+  // Las filas de D1 de muchas rutas: Map<pid, key>.
+  async function keysOf(pids) {
+    const rows = new Map();
+    for (let i = 0; i < pids.length; i += READ_MANY_CHUNK) {
+      const part = pids.slice(i, i + READ_MANY_CHUNK);
+      const { results = [] } = await env.DB.prepare(
+        `SELECT path, key FROM objects WHERE user = ? AND path IN (${part.map(() => '?').join(',')})`,
+      ).bind(user, ...part).all();
+      for (const r of results) rows.set(r.path, r.key);
+    }
+    return rows;
+  }
+
   async function readRaw(path) {
     const k = await keys();
     const pid = await C.pathId(k, path);
@@ -303,7 +320,7 @@ export function r2Provider(env, user, raw, { canWrite = false, agent = null, tra
     const obj = await env.SYNC.get(row.key);
     if (!obj) return { k, pid, row: null, value: null };
     note(path, obj.size);
-    return { k, pid, row, value: JSON.parse(await C.decryptText(k, pid, await new Response(obj.body).blob())) };
+    return { k, pid, row, value: JSON.parse(await C.decryptText(k, pid, await bytesOf(obj))) };
   }
 
   const update = async (path, mutate, { dryRun = false } = {}) => {
@@ -347,7 +364,7 @@ export function r2Provider(env, user, raw, { canWrite = false, agent = null, tra
       const obj = await env.SYNC.get(row.key);
       if (!obj) return null;
       note(path, obj.size);
-      return { content: await C.decryptText(k, pid, await new Response(obj.body).blob()) };
+      return { content: await C.decryptText(k, pid, await bytesOf(obj)) };
     },
     // Muchos ficheros de una vez (list_books, list_decks, next_cards recorren la biblioteca):
     // las filas de D1 en consultas de hasta READ_MANY_CHUNK rutas, UNA reserva de cuota para
@@ -357,14 +374,7 @@ export function r2Provider(env, user, raw, { canWrite = false, agent = null, tra
     async readMany(paths) {
       const k = await keys();
       const pids = await Promise.all(paths.map((p) => C.pathId(k, p)));
-      const rows = new Map();
-      for (let i = 0; i < pids.length; i += READ_MANY_CHUNK) {
-        const part = pids.slice(i, i + READ_MANY_CHUNK);
-        const { results = [] } = await env.DB.prepare(
-          `SELECT path, key FROM objects WHERE user = ? AND path IN (${part.map(() => '?').join(',')})`,
-        ).bind(user, ...part).all();
-        for (const r of results) rows.set(r.path, r.key);
-      }
+      const rows = await keysOf(pids);
       const out = new Map(paths.map((p) => [p, null]));
       const todo = paths.map((p, i) => ({ path: p, pid: pids[i], key: rows.get(pids[i]) })).filter((t) => t.key);
       if (!todo.length) return out;
@@ -379,7 +389,7 @@ export function r2Provider(env, user, raw, { canWrite = false, agent = null, tra
           const obj = await env.SYNC.get(t.key);
           if (!obj) continue;
           note(t.path, obj.size);
-          out.set(t.path, { content: await C.decryptText(k, t.pid, await new Response(obj.body).blob()) });
+          out.set(t.path, { content: await C.decryptText(k, t.pid, await bytesOf(obj)) });
         }
       };
       await Promise.all(Array.from({ length: Math.min(READ_MANY_CONCURRENCY, todo.length) }, worker));
@@ -389,21 +399,28 @@ export function r2Provider(env, user, raw, { canWrite = false, agent = null, tra
     // lectura por rango de R2 por bloque, y solo se descifran esos. `specs`: [{ i, count,
     // offset, length }] (el mapa va en el manifiesto del índice).
     async readBlocks(path, specs) {
+      return (await this.readBlocksMany([{ path, specs }]))[0];
+    },
+    // Lo mismo para varios ficheros: una consulta a D1 y una reserva de cuota para todos.
+    async readBlocksMany(asks) {
       const k = await keys();
-      const pid = await C.pathId(k, path);
-      const row = await env.DB.prepare('SELECT key FROM objects WHERE user = ? AND path = ?').bind(user, pid).first();
-      if (!row) return null;
-      // Una reserva para todo el lote: una escritura en D1, no una por bloque.
-      if (!(await spend(env, 'b', Date.now(), specs.length))) {
+      const pids = await Promise.all(asks.map((a) => C.pathId(k, a.path)));
+      const rows = await keysOf(pids);
+      const total = asks.reduce((n, a, j) => n + (rows.has(pids[j]) ? a.specs.length : 0), 0);
+      if (total && !(await spend(env, 'b', Date.now(), total))) {
         await refused(env);
         throw Object.assign(new Error('capacity'), { capacity: true });
       }
       const dec = new TextDecoder();
-      note(path, specs.reduce((n, s) => n + s.length, 0));
-      return Promise.all(specs.map(async ({ i, count, offset, length }) => {
-        const obj = await env.SYNC.get(row.key, { range: { offset, length } });
-        if (!obj) throw new SourceError('Falta el almacén de pasajes: reconstruye el índice desde la app.');
-        return dec.decode(await C.openBlock(k, pid, new Uint8Array(await new Response(obj.body).arrayBuffer()), i, count));
+      return Promise.all(asks.map(({ path, specs }, j) => {
+        const key = rows.get(pids[j]);
+        if (!key) return null;
+        note(path, specs.reduce((n, s) => n + s.length, 0));
+        return Promise.all(specs.map(async ({ i, count, offset, length }) => {
+          const obj = await env.SYNC.get(key, { range: { offset, length } });
+          if (!obj) throw new SourceError('Falta el almacén de pasajes: reconstruye el índice desde la app.');
+          return dec.decode(await C.openBlock(k, pids[j], await bytesOf(obj), i, count));
+        }));
       }));
     },
   };
