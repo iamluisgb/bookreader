@@ -1,6 +1,6 @@
 // Fotogramas de «capas»: solo se guarda lo que cambia respecto a la mesa vacía. PNG → WebP con transparencia.
 // uso: node capas-a-web.js <carpeta> <prefijo>   (recorte: mitad derecha de la foto, de x0=50 % a x1=100 %)
-const L=require('./navegador.js'),fs=require('fs');const [,,dir,p]=process.argv,D=__dirname+'/../../assets/landing/portada/capas/',N=36,X0=.5;
+const L=require('./navegador.js'),fs=require('fs');const [,,dir,p]=process.argv,D=__dirname+'/../../assets/landing/portada/capas'+(process.env.LENG==='en'?'-en':'')+'/',N=36,X0=.5;
 (async()=>{fs.mkdirSync(D,{recursive:true});const b=await L.abre(),g=await b.newPage();const u=(f)=>fs.readFileSync(`${dir}/${f}`).toString('base64');let peso=0;const T=[0,0];
 const guarda=(n,w)=>{const d=Buffer.from(w,'base64');fs.writeFileSync(D+n,d);peso+=d.length;return d.length};
 await g.evaluate(async([a,X0])=>{const i=new Image();i.src='data:image/png;base64,'+a;await i.decode();const c=document.createElement('canvas'),W=Math.round(i.width*(1-X0));c.width=W;c.height=i.height;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(i,-i.width+W,0);window.B=x.getImageData(0,0,W,i.height)},[u(p+'_base.png'),X0]);
