@@ -9,11 +9,12 @@
 //   node scripts/capturas.mjs <lang> <shot> <salida.png>
 //
 //   lang:  es | en
-//   shot:  agente | sync | biblioteca
+//   shot:  agente | sync | biblioteca | studio
 //
 // Con salida .webp, la convierte el propio Chromium (calidad 0,82, como `cwebp -q 82`): no hace
 // falta cwebp en la máquina.
 
+/* global document, Image */
 import { spawn } from 'node:child_process';
 import { chromium } from '@playwright/test';
 import { resolve } from 'node:path';
@@ -27,7 +28,7 @@ const lang = process.argv[2] === 'en' ? 'en' : 'es';
 const shot = process.argv[3];
 const out = process.argv[4] || `/tmp/captura-${shot}-${lang}.png`;
 if (!shot) {
-  console.error('Uso: node scripts/capturas.mjs <es|en> <agente|sync|biblioteca> <salida.png>');
+  console.error('Uso: node scripts/capturas.mjs <es|en> <agente|sync|biblioteca|studio> <salida.png>');
   process.exit(1);
 }
 
@@ -42,6 +43,21 @@ const server = spawn(
 const killServer = () => server.kill();
 process.on('exit', killServer);
 await new Promise((ok) => setTimeout(ok, 800));
+
+// Con salida .webp, la conversión la hace la propia página.
+async function guardar(png) {
+  if (!out.endsWith('.webp')) return writeFileSync(out, png);
+  const webp = await page.evaluate(async (b64) => {
+    const img = new Image();
+    img.src = 'data:image/png;base64,' + b64;
+    await img.decode();
+    const c = document.createElement('canvas');
+    c.width = img.naturalWidth; c.height = img.naturalHeight;
+    c.getContext('2d').drawImage(img, 0, 0);
+    return c.toDataURL('image/webp', 0.82).split(',')[1];
+  }, png.toString('base64'));
+  writeFileSync(out, Buffer.from(webp, 'base64'));
+}
 
 const browser = await chromium.launch();
 const page = await browser.newPage({
@@ -115,21 +131,62 @@ if (shot === 'agente' || shot === 'sync') {
     timeout: 30000,
   });
   await page.waitForTimeout(1200);
-  const png = await page.locator('#library').screenshot({ path: out.endsWith('.webp') ? undefined : out });
-  if (out.endsWith('.webp')) {
-    const webp = await page.evaluate(async (b64) => {
-      const img = new Image();
-      img.src = 'data:image/png;base64,' + b64;
-      await img.decode();
-      const c = document.createElement('canvas');
-      c.width = img.naturalWidth; c.height = img.naturalHeight;
-      c.getContext('2d').drawImage(img, 0, 0);
-      return c.toDataURL('image/webp', 0.82).split(',')[1];
-    }, png.toString('base64'));
-    writeFileSync(out, Buffer.from(webp, 'base64'));
-  }
+  await guardar(await page.locator('#library').screenshot());
+} else if (shot === 'studio') {
+  // Un libro de la muestra con un apunte de cada tipo, escritos aquí: no se llama a ningún modelo.
+  const es = lang === 'es';
+  const libro = es ? 'niebla' : 'frankenstein';
+  await page.setInputFiles('#file-input', resolve(root, `assets/muestra/${libro}.epub`));
+  await page.waitForSelector('#epub-container iframe', { timeout: 60000, state: 'attached' });
+  await page.waitForTimeout(1500);
+  await page.evaluate(async ({ es }) => {
+    const DB = await import('/js/ai/db.js');
+    const S = await import('/js/library/store.js');
+    const bookId = (await S.getAllBooks())[0].id;
+    const now = Date.now(), hour = 36e5, whole = es ? 'Libro entero' : 'Whole book';
+    localStorage.setItem('bookreader_ai_key', JSON.stringify('captura'));
+    await DB.createConvo(bookId, 'hqa', '', es ? 'Niebla' : 'Frankenstein');
+    const add = (kind, result, scopeName, at) => DB.mergeArtifacts([{
+      uid: kind, id: kind, key: `${bookId}:${kind}:${kind}`, bookId, kind, result,
+      params: { scopeName }, segVersion: DB.SEG_VERSION, createdAt: at, updatedAt: at }]);
+    await add('summary', es
+      ? '# Resumen — XI\n\nAugusto visita a Eugenia y, a solas con ella, el cuerpo le traiciona. Ella le frena: tiene novio y piensa casarse.\n\n## Ideas principales\n\nLa niebla del título se vuelve física: le tapa los ojos.'
+      : '# Summary — Chapter 5\n\nVictor brings the creature to life and runs away from it the same night. Clerval finds him ill and nurses him for months.\n\n## Key ideas\n\nThe horror comes from the finished work, not from a mistake.',
+      es ? 'XI' : 'Chapter 5', now - hour);
+    await add('mindmap', es
+      ? { title: 'Niebla', branches: [
+        { label: 'Augusto Pérez', children: [{ label: 'Ocioso y solo' }, { label: 'Se enamora de unos ojos' }] },
+        { label: 'Eugenia', children: [{ label: 'Pianista a la fuerza' }, { label: 'Tiene novio' }] },
+        { label: 'El autor', children: [{ label: 'Decide su muerte' }] },
+        { label: 'Víctor y la nivola', children: [{ label: 'Diálogo sin plan' }] }] }
+      : { title: 'Frankenstein', branches: [
+        { label: 'Victor', children: [{ label: 'Wants to create life' }, { label: 'Abandons it' }] },
+        { label: 'The creature', children: [{ label: 'Learns to read' }, { label: 'Asks for a companion' }] },
+        { label: 'Walton', children: [{ label: 'Tells the story' }] },
+        { label: 'Elizabeth', children: [{ label: 'The wedding night' }] }] }, whole, now - 24 * hour);
+    await add('infographic', { kicker: es ? 'Miguel de Unamuno' : 'Mary Shelley',
+      thesis: es ? 'Un hombre se enamora de unos ojos antes de saber de quién son, y acaba discutiendo con su autor.'
+        : 'A man makes a living being and refuses to look after it. Everything else follows from that.',
+      ideasTitle: es ? 'Ideas clave' : 'Key ideas',
+      ideas: [es ? { head: 'La niebla', body: 'La vida se vive sin ver el final.' }
+        : { head: 'Responsibility', body: 'Making something does not end when it works.' }],
+      panels: [], aside: [], accent: '#15803d' }, whole, now - 72 * hour);
+    await DB.addDeck({ bookId, name: es ? 'Niebla' : 'Frankenstein', scope: es ? 'XI' : 'Chapter 5', cardType: 'basic', cards: es
+      ? [{ type: 'basic', front: '¿De qué color es la niebla que le tapa los ojos a Augusto?', back: 'Roja', chapter: 'XI' },
+        { type: 'basic', front: '¿Quién le toma el pulso?', back: 'Eugenia', chapter: 'XI' }]
+      : [{ type: 'basic', front: 'What does Victor do when the creature opens its eyes?', back: 'He runs out of the room', chapter: 'Chapter 5' },
+        { type: 'basic', front: 'Who nurses Victor back to health?', back: 'Clerval', chapter: 'Chapter 5' }] });
+  }, { es });
+  await page.goto(`http://localhost:${PORT}/`);
+  await page.locator('.lib-card, .lib-hero').first().click();
+  await page.waitForFunction(() => document.body.classList.contains('reading'));
+  await page.waitForTimeout(1200);
+  await page.click('#ai-toggle');
+  await page.click('.ai-tab[data-view="studio"]');
+  await page.waitForTimeout(1500);
+  await guardar(await page.locator('#ai-panel').screenshot());
 } else {
-  console.error(`Shot desconocido: ${shot} (agente | sync | biblioteca)`);
+  console.error(`Shot desconocido: ${shot} (agente | sync | biblioteca | studio)`);
   await browser.close();
   process.exit(1);
 }
