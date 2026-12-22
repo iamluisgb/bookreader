@@ -318,24 +318,31 @@ recalibrar dos presupuestos con lo que enseñaron. La valla ya ha pagado su cost
 Y dos rojos del 12-sep resultaron ser varianza al repetir 24 h después (P14 F7 y TEC9) — la regla
 del efecto mínimo detectable evitó "arreglar" dos cosas que no estaban rotas.
 
-### EV6 — Arnés de preguntas a la biblioteca (calidad × coste) · `M` · **pendiente**
+### EV6 — Arnés de preguntas a la biblioteca (calidad × coste) · `M` · **arnés listo; faltan las preguntas reales y la pasada**
 
 _Viene del GTD (proyecto `biblioteca-lista-para-agentes`, 12-dic-2026)._
 
 **El caso.** IA13 e IA14 se decidieron con baterías por libro. Falta medir lo mismo con preguntas
-reales a **toda la biblioteca**, y con el coste al lado: hoy no hay forma de comparar estrategias de
-contexto sin pasar por la UI.
+reales sobre **los libros de la biblioteca**, y con el coste al lado.
 
-**Qué hacer:**
-1. Sacar `buildContext` de `panel.js` a un módulo puro (sin DOM), testeable y llamable desde un eval.
-2. Caché de textos de los libros para que el arnés no recompile en cada pasada.
-3. Unas **50 preguntas** sacadas de las conversaciones reales del backup
-   (`bookreader-backup-eval.json`, que exporta Luis a Drive: es su tarea en el GTD).
-4. Tabla calidad × coste para tres estrategias: **S0** (lo de hoy), **S1** (libro entero si cabe en
-   ≤25k/≤60k tokens) y **S2** (prefijo de capítulo).
+**Hecho (2026-12-19).** [`evals/ev6.mjs`](evals/ev6.mjs), con el uso y el formato de las preguntas en
+[`docs/EVALS.md` § EV6](docs/EVALS.md):
+1. `buildContext` vive en [`app/js/ai/build-context.js`](app/js/ai/build-context.js), sin DOM. La app y
+   los evals usan el mismo código; `ia14-whole-vs-rag.mjs` ya no lleva su copia.
+2. Caché de textos en `evals/private/books/`, que aprovecha lo que ya bajaron IA10 e IA14.
+3. Cargador de preguntas: backup de la app, formato propio o la batería de IA14. Probado con un backup
+   sintético y con uno exportado por la app en un test.
+4. S0, S1 (≤25k y ≤60k) y S2 con su tabla de calidad y tokens reales.
 
-**Ojo.** IA14 dice «medido 2026-11-07: no se implementa». La pregunta de si correr S0/S1/S2 sigue
-viva la decide Luis (tarea en el GTD); este ítem es solo el arnés.
+**Falta:**
+- Las ~50 preguntas, del backup real (`bookreader-backup-eval.json`, que exporta Luis a Drive: es su
+  tarea en el GTD).
+- Correr la comparación. IA14 dice «medido 2026-11-07: no se implementa», así que la pregunta de si
+  S0/S1/S2 sigue viva la decide Luis (tarea en el GTD). Solo se ha hecho una prueba de humo con 3
+  preguntas de un libro, que no sirve para decidir.
+
+**Contrato antes de la pasada: sin escribir.** La métrica primaria y el umbral se fijan cuando se
+decida correrla (EV5).
 
 ### IA9 — Retrieval multi-fuente (cruzar libros, papers y posts) · `M`
 
@@ -4618,6 +4625,10 @@ lint y `npm test` en cada PR y en cada push a `main`. Queda:
 - Los tests de los Workers y del MCP (`test:gateway`, `test:share`, `test:sync`, `test:mcp`…) siguen
   siendo solo locales.
 - 6 avisos de ESLint (`no-unused-vars`) que no rompen el lint.
+- `tests/study-interaction.spec.ts:182` (swipe táctil sobre el dorso) es inestable desde antes del CI:
+  en local, 1 de 5 en `a367329` y 2 de 5 con los PR 4 y 9; en el CI del PR 9 falló en 1 de 4 tandas
+  (21-dic-2026). Sin causa todavía: el `touchStart` va justo tras pulsar «Mostrar respuesta». Ni
+  desactivarlo ni reintentarlo.
 
 ### TEC22 — En móvil, un salto con las barras apareciendo cae una página antes · `S` · **bug**
 

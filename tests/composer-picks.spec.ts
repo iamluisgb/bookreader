@@ -98,8 +98,20 @@ test('en la demo, el menú del modelo ofrece la salida a tu propia API key', asy
 });
 
 test('tras una respuesta larga, el botón redondo lleva a su inicio y desaparece', async ({ page }) => {
+  await page.addInitScript(() => {
+    (window as any).__focoCaja = 0;
+    document.addEventListener('focusin', (e) => {
+      if ((e.target as HTMLElement)?.id === 'ai-input') (window as any).__focoCaja = performance.now();
+    }, true);
+  });
   await setup(page);
   await ask(page, '¿Qué es Salamanca?');
+  // Al enfocar la caja de texto (lo hace la app al abrir el panel, y el test al escribir) el chat
+  // baja al final 300 ms después, por el teclado del móvil (panel.js). Con el modelo simulado la
+  // respuesta llega antes, y un clic dentro de ese margen se deshacía: forzado, falla igual en
+  // a367329. Se espera a que pase, contado desde el último foco.
+  await expect.poll(() => page.evaluate(() => performance.now() - (window as any).__focoCaja), { timeout: 5000 })
+    .toBeGreaterThan(400);
   const jump = page.locator('#ai-jump');
   await expect(jump).toBeVisible();
   await expect(jump).not.toHaveClass(/is-down/);                 // el inicio está ARRIBA
