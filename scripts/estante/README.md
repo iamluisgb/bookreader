@@ -15,3 +15,26 @@ fotografía. Aquí está la escena, para poder cambiar un libro, la luz o el enc
    saliendo del estante y un `.json` con el sitio del recorte, que va en `.fin-libro` de `portada.css`.
 5. `node a-webp.js f_m movil 1300 1238` y `node a-webp.js f_d ancha 1238 1178` los pasan a WebP y
    escriben la posición del recorte.
+
+# Cabecera y sección «capas»
+
+Misma mesa de roble y misma ventana. `base.py` tiene los materiales, el libro abierto, la luz y la función
+que traduce la cámara a CSS; necesita las mismas texturas (`get.py`) y se ejecuta con el mismo Python.
+
+- **Libro abierto** (`abierto.py`). Las páginas salen en blanco: el párrafo es HTML y va encima con la cámara
+  del render. Salen la foto con sol, sin sol y seis recortes de la nota cayendo.
+
+      python abierto.py f_ld 2200 52 ancha lote
+      python abierto.py f_lm 1500 52 movil lote
+      node libro-a-web.js . f_ld f_lm
+
+  El último paso escribe los WebP, `huecos.json` y el bloque `camara:ini … camara:fin` de `portada.css`.
+  Si se mueve la cámara hay que repetirlo: sin eso el texto deja de caer en la página.
+- **Capas** (`capas.py`). `node impresos.js` pinta la hoja, la nota y la tarjeta; luego 36 fotogramas con cámara
+  fija. A la web solo va lo que cambia respecto a la mesa.
+
+      python capas.py f_c 2200 64 base
+      python capas.py f_c 2200 44 lote:1:36
+      node capas-a-web.js . f_c
+
+  Para ver un instante suelto: `python capas.py x 900 12 0.1,0.58,1`.

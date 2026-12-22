@@ -26,7 +26,7 @@
 <link rel="icon" href="../app/icons/favicon.ico" sizes="32x32">
 <link rel="icon" href="../app/icons/icon.svg" type="image/svg+xml">
 <link rel="preload" href="../app/fonts/source-serif-4-600.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="../assets/landing/portada/portada.css?v=20261222a">
+<link rel="stylesheet" href="../assets/landing/portada/portada.css?v=20261222b">
 <script>document.documentElement.className = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'quieto' : 'mueve';</script>
 <!-- Umami Analytics: solo carga en producción (servimos el tracker en /u/s.js); en localhost/tests, nada -->
 <script>
@@ -57,19 +57,18 @@ if (location.hostname === 'bookreader.raiatech.com') {
     <p class="menudo">Gratis. Sin cuenta. En el navegador.</p>
   </div>
   <div class="escena" id="escena">
-    <div class="libro" id="libro">
-      <div class="lomo-sombra" aria-hidden="true"></div>
-      <div class="tapa tapa-izq" aria-hidden="true"></div><div class="tapa tapa-der" aria-hidden="true"></div>
-      <div class="canto canto-izq" aria-hidden="true"></div><div class="canto canto-der" aria-hidden="true"></div>
+    <div class="foto" id="foto"><div class="lente">
+      <picture><source media="(max-width: 1080px)" srcset="../assets/landing/portada/libro/movil-sol.webp"><img src="../assets/landing/portada/libro/ancha-sol.webp" alt="" decoding="async" fetchpriority="high"></picture>
+      <picture class="penumbra"><source media="(max-width: 1080px)" srcset="../assets/landing/portada/libro/movil-cielo.webp"><img src="../assets/landing/portada/libro/ancha-cielo.webp" alt="" decoding="async"></picture>
+      <canvas class="caida" id="caida" aria-hidden="true"></canvas>
       <figure class="pagina izq"><canvas id="neurona" width="800" height="1080" role="img" aria-label="Dibujo a tinta de una neurona, generado por ordenador"></canvas><figcaption>Neurona. Dibujo generado, a la manera de Cajal.</figcaption></figure>
       <article class="pagina der" id="pagina" aria-label="Página del libro">
         <p class="cabecera">Prólogo de la segunda edición</p>
         <p class="texto" id="parrafo">[…] <span>sigo creyendo que a todo hombre de regular entendimiento y ansioso de nombradía, le queda todavía ancho campo donde ejercitar su actividad y de </span><span role="button" tabindex="0" class="frase" data-r="0" aria-expanded="false">tentar la fortuna, que, a semejanza de la lotería, no sonríe siempre a los ricos,</span><span> sino que se complace, de vez en cuando, en alegrar el hogar de los humildes. Consideremos, además, que todo hombre puede ser, si se lo propone, </span><span role="button" tabindex="0" class="frase" data-r="1" aria-expanded="false"><em>escultor de su propio cerebro</em>,</span><span> y que aun el peor dotado es susceptible, </span><span role="button" tabindex="0" class="frase" data-r="2" aria-expanded="false">al modo de las tierras pobres, pero bien cultivadas y abonadas, de rendir copiosa mies.</span></p>
         <p class="folio">Ramón y Cajal, <cite>Reglas y consejos</cite> · p. IX–X</p>
       </article>
-      <div class="hojas" id="hojas" aria-hidden="true"></div>
       <aside class="papelito" id="papelito" aria-live="polite" hidden><button type="button" class="cerrar" aria-label="Cerrar la explicación"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button><p id="respuesta"></p><small>Respuesta de ejemplo. En la app preguntas lo que quieras.</small></aside>
-    </div>
+    </div></div>
     <p class="pista" id="pista">Toca una frase subrayada y te la explico</p>
   </div>
 </section>
@@ -81,13 +80,7 @@ if (location.hostname === 'bookreader.raiatech.com') {
       <div class="paso"><h2>Comprueba de dónde sale.</h2><p>La respuesta lleva su cita. La tocas y estás en la frase del libro. Así decides tú si te fías.</p></div>
       <div class="paso"><h2>Recuérdalo dentro de un mes.</h2><p>Lo importante se vuelve tarjeta. Aparece justo antes de que se te vaya, cada vez más tarde. También se exporta a Anki.</p></div>
     </div>
-    <div class="pila" aria-hidden="true"><div class="mundo">
-      <div class="capa c-hoja"><p class="cabecera">Prólogo de la segunda edición</p><p>[…] tentar la fortuna, que, a semejanza de la lotería, no sonríe siempre a los ricos, sino que se complace, de vez en cuando, en alegrar el hogar de los humildes. Consideremos, además, que todo hombre puede ser, si se lo propone, <em>escultor de su propio cerebro</em>, y que aun el peor dotado es susceptible, al modo de las tierras pobres, pero bien cultivadas y abonadas, de <span class="objetivo">rendir copiosa mies</span>.</p></div>
-      <i class="hilo h1"></i><i class="hilo h2"></i>
-      <div class="capa c-marca"><i style="--y:0"></i><i style="--y:1"></i></div>
-      <div class="capa c-resp"><div class="q">¿Qué quiere decir «copiosa mies»?</div><div class="a">Una cosecha abundante. Cajal compara al peor dotado con una tierra pobre: bien trabajada, también da.<span class="cita">Prólogo, p. X</span></div></div>
-      <div class="carta" id="cartaDemo"><div class="cara"><small>Reglas y consejos · p. X</small><p>¿Con qué compara Cajal al «peor dotado»?</p></div><div class="cara dorso"><small>Te la vuelvo a preguntar</small><ol class="plazos"><li>hoy</li><li>3 días</li><li>9 días</li><li>1 mes</li><li>3 meses</li></ol></div></div>
-    </div></div>
+    <div class="toma" aria-hidden="true"><picture><source media="(max-width: 1080px)" srcset="../assets/landing/portada/capas/movil-mesa.webp"><img src="../assets/landing/portada/capas/ancha-mesa.webp" alt="" loading="lazy" decoding="async"></picture><canvas id="toma"></canvas></div>
   </div>
 </section>
 
@@ -183,6 +176,6 @@ if (location.hostname === 'bookreader.raiatech.com') {
   <p><img src="../assets/landing/luis.webp" alt="" width="36" height="36" loading="lazy"><span>Lo hace <a href="https://luisgonzalezbernal.com/">Luis González</a>, en España. <a href="https://github.com/iamluisgb/bookreader">El código es público</a>.</span></p>
   <nav aria-label="Pie"><a href="por-que/">Por qué</a><a href="muestra/">Libros gratis</a><a href="blog/">Blog</a><a href="ayuda/">Ayuda</a><a href="privacidad/">Privacidad</a><span class="lang-pick" role="group" aria-label="Idioma"><span aria-current="true">Español</span><a href="../?lang=en" hreflang="en" lang="en" data-umami-event="Language" data-umami-event-to="en" data-umami-event-where="footer">English</a></span></nav>
 </footer>
-<script type="module" src="../assets/landing/portada/portada.js?v=20261222a"></script>
+<script type="module" src="../assets/landing/portada/portada.js?v=20261222b"></script>
 </body>
 </html>
