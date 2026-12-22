@@ -26,7 +26,7 @@
 <link rel="icon" href="../app/icons/favicon.ico" sizes="32x32">
 <link rel="icon" href="../app/icons/icon.svg" type="image/svg+xml">
 <link rel="preload" href="../app/fonts/source-serif-4-600.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="../assets/landing/portada/portada.css?v=20261222b">
+<link rel="stylesheet" href="../assets/landing/portada/portada.css?v=20261222c">
 <script>document.documentElement.className = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'quieto' : 'mueve';</script>
 <!-- Umami Analytics: solo carga en producción (servimos el tracker en /u/s.js); en localhost/tests, nada -->
 <script>
@@ -89,9 +89,17 @@ if (location.hostname === 'bookreader.raiatech.com') {
     <canvas id="torre" aria-label="Torre de libros en 3D: un lomo por cada obra del catálogo" role="img"></canvas>
     <div class="torre-txt t1"><h2>¿Sin libro a mano?</h2><p>Acércate a este estante. Cada lomo es una obra libre y real.</p></div>
     <div class="torre-txt t2"><h2><span class="cifra">47.710</span> libros gratis.</h2><p>Clásicos en dominio público y técnicos con licencia abierta. Se abren con un toque.</p></div>
+    <div class="hallados" id="hallados" role="region" aria-label="Resultados de la búsqueda" hidden>
+      <div class="h-cab"><p class="h-tit" id="hTit" role="status"></p><button type="button" class="h-cerrar" id="hCerrar" aria-label="Cerrar la búsqueda">×</button></div>
+      <p class="h-nota" id="hNota"></p>
+      <div class="h-chips" id="hAutores" role="group" aria-label="Autores"></div>
+      <div class="h-chips" id="hIdiomas" role="group" aria-label="Idioma"></div>
+      <ol class="lista" id="lista"></ol>
+      <p class="h-pie"><a id="hCatalogo" href="muestra/">Filtrar por género y época en el catálogo</a></p>
+    </div>
     <div class="torre-pie">
       <div class="ficha" id="ficha" hidden><p class="ficha-t"></p><p class="ficha-a"></p><a class="boton boton-verde" data-umami-event="Free library read">Leer ahora</a></div>
-      <form class="busca" id="busca" role="search"><label class="oculto" for="q">Busca un título o un autor</label><input id="q" type="search" autocomplete="off" placeholder="Busca: Quijote, Galdós, Darwin…"><button class="boton boton-claro" type="submit">Buscar</button></form>
+      <form class="busca" id="busca" role="search"><label class="oculto" for="q">Busca un título o un autor</label><input id="q" type="search" autocomplete="off" placeholder="Busca: Quijote, Aristóteles…"><button class="boton boton-claro" type="submit">Buscar</button></form>
       <p class="busca-msg" id="buscaMsg" role="status"></p>
     </div>
   </div>
@@ -176,6 +184,6 @@ if (location.hostname === 'bookreader.raiatech.com') {
   <p><img src="../assets/landing/luis.webp" alt="" width="36" height="36" loading="lazy"><span>Lo hace <a href="https://luisgonzalezbernal.com/">Luis González</a>, en España. <a href="https://github.com/iamluisgb/bookreader">El código es público</a>.</span></p>
   <nav aria-label="Pie"><a href="por-que/">Por qué</a><a href="muestra/">Libros gratis</a><a href="blog/">Blog</a><a href="ayuda/">Ayuda</a><a href="privacidad/">Privacidad</a><span class="lang-pick" role="group" aria-label="Idioma"><span aria-current="true">Español</span><a href="../?lang=en" hreflang="en" lang="en" data-umami-event="Language" data-umami-event-to="en" data-umami-event-where="footer">English</a></span></nav>
 </footer>
-<script type="module" src="../assets/landing/portada/portada.js?v=20261222b"></script>
+<script type="module" src="../assets/landing/portada/portada.js?v=20261222c"></script>
 </body>
 </html>

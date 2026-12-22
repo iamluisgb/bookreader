@@ -108,9 +108,17 @@
   }
   // Huellas de búsqueda, puestas en el único sitio donde entran filas (también las del fondo): un
   // campo que el filtro lee y nadie asigna mata render() sin dejar rastro en la página.
+  // formas: autores con la ficha sucia («BCE- BCE Aristotle») o con otro nombre en otro idioma;
+  // scripts/torre-libros.mjs → [nombre en español, nombre limpio, otras formas].
+  var formas = {};
+  function claveAutor(s) {
+    return (s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  }
   function ponerClave(b) {
+    var f = formas[claveAutor(b.author)], otras = '';
+    if (f) { f = f.split('|'); otras = ' ' + (ES ? f[1] || '' : f[0]) + ' ' + (f[2] || ''); b.author = (ES ? f[0] : f[1] || f[0]); }
     b.ft = ' ' + fold(b.title) + ' ';
-    b.fa = ' ' + fold(b.author) + ' ';
+    b.fa = ' ' + fold(b.author + otras) + ' ';
     b.key = b.ft + b.fa;
     return b;
   }
@@ -477,10 +485,12 @@
   Promise.all([
     fetch(base + 'assets/muestra/catalogo.json').then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }),
     fetch(base + 'assets/muestra/catalogo-es.json').then(function (r) { return r.ok ? r.json() : { pg: [], el: [] }; }).catch(function () { return { pg: [], el: [] }; }),
+    fetch(base + 'assets/muestra/autores.json').then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { return {}; }),
   ])
     .then(function (res) {
       var c = res[0];
       var curada = res[1];
+      formas = res[2] || {};
       portada = c.portada || [];
       var tec = c.tecnicos.map(function (b) {
         return { id: 'tec:' + b.id, kind: 'tec', title: b.title, author: b.author, lang: b.lang, format: b.format, license: b.license, home: b.home, src: 'tec', gen: 'pro', year: null, pop: 6, sourceName: new URL(b.home).hostname.replace(/^www\./, '') };
