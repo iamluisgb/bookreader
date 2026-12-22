@@ -16,6 +16,7 @@ import { icon } from '../ui/icons.js';
 import { t } from '../i18n.js';
 import { initAiMax, setAiMax } from './maximize.js';
 import * as Dock from './dock.js';
+import { paintSources, markActive } from './sources.js';
 import { diagramCode, hydrateDiagrams } from './diagram.js';
 import * as Hints from '../ui/hints.js';
 import { escapeHtml } from '../ui/escape.js';
@@ -2341,6 +2342,7 @@ function saveRequested(text) {
 }
 
 function addMessageActions(bubble, answerText, question, { autoRun = false, truncated = false } = {}) {
+  paintSources(bubble, { anchors, corpus: annotatedText });
   const bar = document.createElement('div');
   bar.className = 'ai-bubble-actions';
 
@@ -3253,8 +3255,8 @@ Hazlo concreto y utilizable tal cual (casillas si es una checklist, pasos con pl
 function onMessagesClick(e) {
   const dg = e.target.closest('[data-dg-act="notebook"]');
   if (dg) { saveDiagramToNotebook(dg); return; }
-  const cite = e.target.closest('.ai-cite');
-  if (cite) navigateCite(cite.dataset.id);
+  const cite = e.target.closest('.ai-cite[data-id], .ai-source');
+  if (cite) { navigateCite(cite.dataset.id); markActive(els.messages, cite); }
 }
 
 // ---- Diagramas a la libreta ------------------------------------------------------------
@@ -3356,6 +3358,7 @@ function repaintCites() {
     if (!raw) continue;                       // en streaming o ya sin citas pendientes
     const text = div.querySelector('.ai-bubble-text');
     if (text) text.innerHTML = renderWithCitations(raw, anchors);
+    paintSources(div, { anchors, corpus: annotatedText });
   }
 }
 

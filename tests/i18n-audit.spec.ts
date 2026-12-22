@@ -50,7 +50,7 @@ test('auditoría EN: lector + sidebar + biblioteca + panel + modales sin españo
 
   // 3) sidebar: todas las pestañas
   await page.locator('#sidebar-toggle').click();
-  for (const tab of ['contents', 'search', 'bookmarks', 'highlights']) {
+  for (const tab of ['contents', 'notes']) {
     await page.locator(`.tab-btn[data-tab="${tab}"]`).click();
   }
   await page.locator('#reading-settings').click();   // ajustes de lectura: engranaje, no pestaña

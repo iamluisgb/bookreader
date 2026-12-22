@@ -106,6 +106,8 @@ Catálogo con ejemplos vivos: `app/patterns.html`.
 | Control segmentado | `.segmented` > `.segmented-btn(.active)` | elegir 1 de 2–5 opciones que cambian la vista (modo de lectura, ajuste PDF, pestañas) |
 | Opción de respuesta | `.choice` > `.choice-btn(.is-active)`; al corregir `.is-answer` | responder una pregunta (matriz de estudio). Cada opción parece pulsable sola; elegida en tinta; al corregir, la buena con `--success` y la fallada con `--danger`, tachada. No es el segmentado: ese cambia la vista |
 | Chip de cita | `.ai-cite` | ir del texto del agente al pasaje |
+| Fuente de una respuesta | `.ai-sources` > `.ai-source(.is-active)` | las frases del libro que sostienen la respuesta, debajo de ella; la abierta y su chip van en `.is-active` |
+| Frase subrayada | `.hl-clamp > mark` con `--hl-color` | enseñar un subrayado fuera de la página con el trazo del rotulador, línea a línea |
 | Acción destructiva | `.sel-act--danger`, `.dlg-danger` | borrar; usa `--danger` |
 
 **Estados:** para código nuevo, `.is-*` (`.is-active`, `.is-busy`, `.is-error`). `.active`

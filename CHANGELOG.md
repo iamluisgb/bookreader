@@ -3,6 +3,19 @@
 Registro histórico de lo entregado. Lo **pendiente** vive en [`BACKLOG.md`](BACKLOG.md).
 Los IDs (`E*`, `F*`, `T*`, `B*`) se conservan para trazar con el histórico de git.
 
+## 2026-12-22 — Notas por capítulos, un solo buscador y las fuentes de cada respuesta
+
+- Panel izquierdo: el buscador queda siempre arriba y mira en el libro y en tus notas; debajo, dos pestañas,
+  Índice y Notas. Con el libro al lado (≥1024), saltar ya no cierra el panel.
+- Índice: capítulos leídos en tono bajo, avance dentro del actual, colores subrayados y, si el capítulo es
+  solo un número, su primera frase (`app/js/toc-marks.js`).
+- Notas: marcadores en una línea y subrayados por capítulo en el orden del libro, con el trazo del rotulador,
+  filtro por color y las acciones Preguntar, Tarjeta, Compartir y Eliminar.
+- Chat: debajo de cada respuesta, las frases del libro que la sostienen (`app/js/ai/sources.js`).
+- Al recargar un EPUB, navegar mientras terminaba de abrirse devolvía a la página anterior
+  (`EpubReader.movedSinceOpen`).
+- `tests/notes-panel.spec.ts`, `tests/chat-sources.spec.ts`. Service worker v307.
+
 ## 2026-12-22 — Studio con vistas previas, y los artefactos al lado del libro
 
 - Resumen, mapa, infografía, tarjetas y «Explícamelo tú» se abren dentro del panel del agente, que se

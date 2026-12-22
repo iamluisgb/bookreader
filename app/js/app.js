@@ -7,7 +7,8 @@ import * as PdfReader from './pdf-reader.js';
 import * as Storage from './storage.js';
 import * as AiDB from './ai/db.js';
 import { hydrateIcons, icon } from './ui/icons.js';
-import { setSidebar, toggleSidebar, initSidebarState } from './ui/sidebar.js';
+import { setSidebar, toggleSidebar, initSidebarState, isSidebarOpen, closeIfCovering } from './ui/sidebar.js';
+import * as TocMarks from './toc-marks.js';
 import { initReadingPop, isReadingPopOpen } from './ui/reading-pop.js';
 import * as Samples from './samples.js';
 import { brandMark, startBookSplash, buildVersion, vigilarBuild } from './ui/brand.js';
@@ -15,7 +16,7 @@ import { mergeFileMeta, editBookMeta } from './library/book-meta.js';
 import { countBookWords, countPdfWords, updateProgressDetail, getCurrentPct, WORDS_PER_LOCATION } from './progress.js';
 import * as FeatureGuide from './ui/feature-guide.js';
 import * as ReadingLog from './reading-log.js';
-import { initHighlights, loadSharedHighlights, setupHighlights, setupPdfSelection, drawPdfHighlights, placePendingPdfHighlights, placePendingEpubHighlights, renderHighlights, applyStoredHighlights, repaintStoredHighlights, hideHighlightTooltip, pdfHighlightAt, pdfFractionalRects, pdfRectToBox, setBookMeta } from './highlights-ui.js';
+import { initHighlights, loadSharedHighlights, setupHighlights, setupPdfSelection, drawPdfHighlights, placePendingPdfHighlights, placePendingEpubHighlights, renderHighlights, goToHighlight, applyStoredHighlights, repaintStoredHighlights, hideHighlightTooltip, pdfHighlightAt, pdfFractionalRects, pdfRectToBox, setBookMeta } from './highlights-ui.js';
 import { initBookmarkButton, updateBookmarkButton, renderBookmarks } from './bookmarks-ui.js';
 import * as Library from './library/view.js';
 import * as LibStore from './library/store.js';
@@ -1018,7 +1019,9 @@ async function openBookRecordNow(record, { fromRoute = false, loc = null, stream
       // La posición de la URL manda; si no, la lastPosition_ que el lector ya restauró
       // (se guarda en síncrono en cada relocated → siempre fresca). El lastCfi de la
       // biblioteca va con rebote y puede estar rancio: solo como fallback.
-      if (loc) await seekTo(loc);
+      // Y ninguna de las dos si el lector ya se ha movido mientras el libro se paginaba.
+      if (EpubReader.movedSinceOpen()) { /* donde está él */ }
+      else if (loc) await seekTo(loc);
       else if (!EpubReader.restoredSavedPosition() && record.lastCfi) {
         try { await EpubReader.goTo(record.lastCfi); } catch (e) { /* posición no válida */ }
       }
@@ -1663,37 +1666,56 @@ function initSearch() {
   let timer;
   const run = async () => {
     const q = input.value.trim();
-    const box = document.getElementById('search-results');
-    if (q.length < 2) { box.innerHTML = ''; return; }
+    const searching = q.length >= 2;
+    document.getElementById('sidebar').classList.toggle('is-searching', searching);
+    if (!searching) { document.getElementById('search-results').innerHTML = ''; return; }
     const corpus = await ensureSearchCorpus();
-    if (!corpus) { box.innerHTML = `<p class="empty-state">${t('Preparando el libro para búsqueda…')}</p>`; return; }
-    renderSearchResults(Search.searchPassages(corpus.annotatedText, corpus.anchors, q, { limit: 120 }), q);
+    if (input.value.trim() !== q) return;   // siguió escribiendo mientras cargaba
+    renderSearchResults({
+      notes: Search.searchNotes(Highlights.getAll(), q),
+      passages: corpus && Search.searchPassages(corpus.annotatedText, corpus.anchors, q, { limit: 120 }),
+    }, q);
   };
-  input.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(run, 200); });
-  // Al abrir la pestaña Buscar, enfocar el campo.
-  document.querySelector('.tab-btn[data-tab="search"]')?.addEventListener('click', () => setTimeout(() => input.focus(), 50));
-  // Buscador en la cabecera (estilo Play Books): abre la sidebar en la pestaña
-  // Buscar y enfoca el campo, reutilizando el handler de la pestaña.
+  input.addEventListener('input', () => { clearTimeout(timer); if (input.value.trim().length < 2) run(); else timer = setTimeout(run, 200); });
+  input.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || !input.value) return;
+    e.preventDefault(); e.stopPropagation();   // primero se vacía; otro Escape ya cierra el panel
+    input.value = ''; run();
+  });
+  // La lupa de la cabecera abre el panel con el cursor en el buscador.
   document.getElementById('header-search')?.addEventListener('click', () => setSidebar(true, 'search'));
 }
 
-function renderSearchResults(results, query) {
+// Primero lo que el lector marcó, luego el libro. `passages` null = el libro aún se está preparando.
+function renderSearchResults({ notes, passages }, query) {
   const box = document.getElementById('search-results');
-  if (!results.length) { box.innerHTML = `<p class="empty-state">${t('Sin resultados para «{q}»', { q: escapeHtml(query) })}</p>`; return; }
-  box.innerHTML = `<p class="search-count">${t('{n} resultado{s}', { n: results.length, s: results.length === 1 ? '' : 's' })}</p>`;
-  for (const r of results) {
+  box.innerHTML = '';
+  const line = (cls, text) => { const p = document.createElement('p'); p.className = cls; p.textContent = text; box.appendChild(p); };
+  const hit = (r, meta, go, color) => {
     const item = document.createElement('button');
-    item.className = 'search-hit';
-    const meta = [r.chapter, r.page != null ? t('pág. {n}', { n: r.page }) : ''].filter(Boolean).join(' · ');
+    item.className = 'search-hit' + (color ? ' search-hit--note' : '');
+    if (color) item.style.setProperty('--hl-color', color);
     item.innerHTML =
       `<span class="search-hit-ctx">${escapeHtml(r.before)}<mark>${escapeHtml(r.match)}</mark>${escapeHtml(r.after)}</span>` +
       (meta ? `<span class="search-hit-meta">${escapeHtml(meta)}</span>` : '');
     item.addEventListener('click', async () => {
-      if (r.loc != null) await goToLocator(r.loc);
-      document.getElementById('sidebar').classList.remove('open');
+      box.querySelector('.is-active')?.classList.remove('is-active');
+      item.classList.add('is-active');
+      closeIfCovering();
+      await go();
     });
     box.appendChild(item);
+  };
+  const metaOf = (chapter, page) => [TocMarks.chapterName(chapter), page != null ? t('pág. {n}', { n: page }) : ''].filter(Boolean).join(' · ');
+  if (notes.length) {
+    line('search-count', t('En tus notas'));
+    for (const r of notes) hit(r, metaOf(r.hl.page != null ? '' : r.hl.chapter, r.hl.page), () => goToHighlight(r.hl), r.hl.color);
   }
+  if (!passages) { line('empty-state', t('Preparando el libro para búsqueda…')); return; }
+  if (!passages.length) { if (!notes.length) line('empty-state', t('Sin resultados para «{q}»', { q: query })); return; }
+  line('search-count', notes.length ? t('En el libro · {n}', { n: passages.length })
+    : t('{n} resultado{s}', { n: passages.length, s: passages.length === 1 ? '' : 's' }));
+  for (const r of passages) hit(r, metaOf(r.chapter, r.page), async () => { if (r.loc != null) await goToLocator(r.loc); });
 }
 
 // Reinicia el corpus y limpia la caja al abrir otro libro.
@@ -1703,6 +1725,8 @@ function resetSearch() {
   const box = document.getElementById('search-results');
   if (input) input.value = '';
   if (box) box.innerHTML = '';
+  document.getElementById('sidebar')?.classList.remove('is-searching');
+  TocMarks.paintOpenings(null);
 }
 
 // ============ SIDEBAR ============
@@ -1715,7 +1739,11 @@ function initSidebar() {
   initSidebarState();
   toggle.addEventListener('click', () => toggleSidebar());
   close.addEventListener('click', () => setSidebar(false));
-  window.addEventListener('sidebar:change', (e) => { if (e.detail.open) markCurrentToc(true); });
+  window.addEventListener('sidebar:change', (e) => { if (e.detail.open) { markCurrentToc(true); paintOpenings(); } });
+  window.addEventListener('notes:count', () => {
+    const n = Highlights.getAll().length + Bookmarks.getAll().length;
+    document.getElementById('notes-count').textContent = n ? String(n) : '';
+  });
   initBookHeader();
   initReadingPop();
   initFooterChapter();
@@ -2069,6 +2097,7 @@ async function loadEpub(buffer, bookId, aiBookId, persist = null) {
       // El índice ya se pintó; ahora sí se sabe la página de cada sección. Con esas
       // páginas se coloca el minimapa (capítulos y subrayados en el libro entero).
       fillTocPages().then(refreshMinimap, refreshMinimap);
+      renderBookmarks();   // sus páginas, con el libro ya paginado
     } catch (locErr) {
       console.warn('Could not generate locations:', locErr);
       totalWords = countBookWords();
@@ -2252,7 +2281,7 @@ async function loadPdfTOC() {
       a.addEventListener('click', async (e) => {
         e.preventDefault();
         await PdfReader.goTo(it.page);
-        document.getElementById('sidebar').classList.remove('open');
+        closeIfCovering();
       });
     } else {
       a.style.opacity = '0.6';   // entrada sin destino resoluble
@@ -2262,6 +2291,7 @@ async function loadPdfTOC() {
   };
   addTocTree(items, addLink);
   markCurrentToc();
+  renderHighlights();   // con índice, los subrayados se agrupan por capítulo y no por página
 }
 
 // Pinta el árbol del índice ENTERO, a cualquier profundidad. Antes loadTOC y loadPdfTOC
@@ -2320,8 +2350,20 @@ function markCurrentToc(scroll = false) {
     current.classList.add('current');
     current.setAttribute('aria-current', 'location');
   }
+  const at = EpubReader.isLoaded() ? EpubReader.getPageInfo(EpubReader.getCurrentCfi())
+    : { page: PdfReader.getCurrentPage(), total: PdfReader.getTotalPages() };
+  TocMarks.markReading(current, at?.page, at?.total);
+  if (isSidebarOpen()) paintOpenings();
   if (scroll && current) current.scrollIntoView({ block: 'center' });
   setFooterChapter(current);
+}
+
+// Primera frase de los capítulos que son solo un número. El corpus se lee de disco la primera
+// vez, así que solo se pide con el panel abierto.
+async function paintOpenings() {
+  const id = currentBook?.id;
+  const corpus = await ensureSearchCorpus();
+  if (corpus && currentBook?.id === id) TocMarks.paintOpenings(corpus.annotatedText);
 }
 
 // El pie del lector dice DÓNDE se está leyendo, no solo cuánto se lleva. Reusa la
@@ -2385,6 +2427,7 @@ function loadTOC() {
     a.addEventListener('click', async (e) => {
       e.preventDefault();
       await EpubReader.goTo(item.href);
+      closeIfCovering();
     });
     tocList.appendChild(a);
     return a;
@@ -2468,6 +2511,8 @@ function refreshMinimap() {
         go: () => PdfReader.goTo(page) });
     }
   } else { Minimap.clear(); return; }
+  TocMarks.paintDots(marks.filter((m) => m.kind === 'hl'));
+  markCurrentToc();   // ya hay páginas: el capítulo actual puede decir cuánto llevas
   const frac = (page) => (total > 1 ? (page - 1) / (total - 1) : 0);
   Minimap.setMarks(marks.map((m) => ({ ...m, f: frac(m.page) })));
 }
@@ -2488,8 +2533,7 @@ async function paletteCommands() {
   if (reading) {
     add(G.book, t('Buscar en el libro'), click('header-search'), { keywords: 'search find' });
     add(G.book, t('Índice'), () => setSidebar(true, 'contents'), { hint: '[', keywords: 'contents toc capitulos' });
-    add(G.book, t('Subrayados'), () => setSidebar(true, 'highlights'), { keywords: 'highlights notas' });
-    add(G.book, t('Marcadores'), () => setSidebar(true, 'bookmarks'), { keywords: 'bookmarks' });
+    add(G.book, t('Notas'), () => setSidebar(true, 'notes'), { keywords: 'highlights subrayados marcadores bookmarks notes' });
     add(G.book, t('Marcar página'), click('bookmark-toggle'), { keywords: 'bookmark' });
     add(G.book, t('Agente de IA'), click('ai-toggle'), { hint: ']', keywords: 'ai agent chat preguntar' });
     add(G.book, t('Pantalla completa'), click('immersive-toggle'), { keywords: 'fullscreen inmersivo focus' });

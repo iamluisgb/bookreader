@@ -19,13 +19,14 @@ book) and the **contents and notes** button. Top right:
 - **…** opens the rest: app settings and library.
 - **✦** opens or closes the agent.
 
-The side panel has four tabs: **Contents** (the table of contents), **Search**, **Bookmarks** and
-**Highlights**. You do not need to select anything to ask the agent.
+The side panel has **search** at the top (it looks in the book and in your notes) and two tabs:
+**Contents** and **Notes**, with your bookmarks and highlights. You do not need to select anything to ask the agent.
 
 ## The table of contents knows where you are
 
 Each entry shows its page and the section you are in is marked. Books with several levels expand.
 Tapping an entry jumps to the passage, including in scroll mode.
+The coloured dots show which chapters you have highlighted.
 
 !!! warning "A PDF with no table of contents"
     A PDF's table of contents comes from its **bookmarks**. If it was generated without them, it
@@ -68,7 +69,9 @@ time, not pages. The figure uses your real pace, so it ignores skimming.
 
 ## Bookmarks, highlights and notes
 
-- **Bookmark**: marks a page in the bookmark list.
+- **Bookmark**: marks a page. It shows at the top of the **Notes** tab.
+- **Highlights**: in **Notes**, by chapter and in book order. The coloured dots filter, and you can ask
+  the agent about each one, turn it into a card, share it or delete it.
 - **Select text** to highlight it, add a note, copy it, share it or ask the agent. Explained in
   [Ask the book](ask-the-book.md).
 

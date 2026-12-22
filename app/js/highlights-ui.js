@@ -22,6 +22,8 @@ import * as PdfTouchSelect from './pdf-touch-select.js';
 import * as Storage from './storage.js';
 import { locate } from './pdf-anchor.js';
 import { locateMany as locateEpub } from './epub-anchor.js';
+import { closeIfCovering } from './ui/sidebar.js';
+import { chapterName, tocEntryAtPage } from './toc-marks.js';
 
 const DEFAULT_COLOR = '#ffd54f';
 const COLORS = ['#ffd54f', '#81c784', '#64b5f6', '#f06292'];
@@ -1145,73 +1147,140 @@ function unplacedLabel(hl) {
   return t('Sin colocar: el texto no está en este libro');
 }
 
+// ============ LISTA DE SUBRAYADOS (pestaña Notas) ============
+// Cada subrayado se ve como en la página —un trazo de su color bajo la frase, en la letra del
+// libro—, agrupado por capítulo y en el orden del libro: es lo que deja releer lo marcado como
+// un extracto. La fecha sigue ahí, en pequeño.
+
+const COLOR_NAMES = { '#ffd54f': 'Amarillo', '#81c784': 'Verde', '#64b5f6': 'Azul', '#f06292': 'Rosa' };
+let colorFilter = null;   // color elegido, o null = todos
+
+let cfiCmp = null;
+function inBookOrder(a, b) {
+  const la = !unplacedLabel(a), lb = !unplacedLabel(b);
+  if (la !== lb) return la ? -1 : 1;                // los que no tienen sitio, al final
+  if (la && a.page != null && b.page != null) {
+    const top = (h) => Math.min(...(h.rects || []).map((r) => r.top ?? 0));
+    return a.page - b.page || top(a) - top(b);
+  }
+  if (la && a.cfi && b.cfi) {
+    try { cfiCmp ||= new window.ePub.CFI(); return cfiCmp.compare(a.cfi, b.cfi); } catch { /* CFI ajeno o roto */ }
+  }
+  return (a.timestamp || 0) - (b.timestamp || 0);
+}
+
+function groupOf(hl) {
+  if (unplacedLabel(hl)) return t('Sin colocar');
+  if (hl.page != null) return chapterName(tocEntryAtPage(hl.page)) || t('Página {n}', { n: hl.page });
+  return chapterName(hl.chapter);
+}
+
+// Ir al pasaje. Uno ambiguo lleva al primer sitio donde aparece su texto (P61); uno que no está
+// en el libro no lleva a ninguna parte.
+export async function goToHighlight(hl) {
+  const pend = hl.unplaced || {};
+  if (hl.page != null) {
+    const to = pend.reason === 'ambiguous' && (pend.pages || [])[0] || hl.page;
+    await PdfReader.goTo(to);
+    drawPdfHighlights(to);
+  } else {
+    const to = hl.cfi || (pend.hrefs || [])[0];
+    if (!to) return;
+    await EpubReader.goTo(to);
+  }
+  closeIfCovering();
+}
+
+function noteItem(hl, { mine }) {
+  const item = document.createElement('div');
+  item.className = 'highlight-item' + (mine ? '' : ' highlight-item--shared');
+  item.style.setProperty('--hl-color', hl.color || '#f9a825');
+  const sinColocar = mine ? unplacedLabel(hl) : '';
+  if (sinColocar) item.classList.add('highlight-unplaced');
+  const actBtn = (cls, name, label) => `<button class="${cls} note-act" title="${label}" aria-label="${label}">${icon(name, { size: 'sm' })}</button>`;
+  item.innerHTML = `
+    <button class="highlight-text"><span class="hl-clamp"><mark>${escapeHtml(dehyphenate(hl.text))}</mark></span></button>
+    ${hl.note ? `<div class="highlight-note">${icon('note', { size: 'sm' })}<span>${escapeHtml(hl.note)}</span></div>` : ''}
+    ${sinColocar ? `<div class="highlight-unplaced-note">${escapeHtml(sinColocar)}</div>` : ''}
+    <div class="highlight-meta">
+      ${hl.timestamp ? `<span class="highlight-when" title="${escapeHtml(fullWhen(hl.timestamp))}">${escapeHtml(whenLabel(hl.timestamp))}</span>` : ''}
+      <span class="note-acts">
+        ${actBtn('highlight-ask', 'sparkles', t('Preguntar'))}
+        ${actBtn('highlight-card', 'cards', t('Tarjeta'))}
+        ${mine ? actBtn('highlight-share', 'share', t('Compartir')) + actBtn('highlight-delete', 'trash', t('Eliminar')) : ''}
+      </span>
+    </div>`;
+  const on = (sel, fn) => item.querySelector(sel)?.addEventListener('click', (e) => { e.stopPropagation(); fn(); });
+  item.addEventListener('click', () => goToHighlight(hl));
+  const agent = (fn) => async () => { closeIfCovering(); fn(await import('./ai/panel.js')); };
+  on('.highlight-ask', agent((p) => p.quoteSelection(hl.text)));
+  on('.highlight-card', agent((p) => p.cardFromSelection(hl.text)));
+  on('.highlight-share', () => shareHighlight(hl.text));
+  // Mismo borrado reversible que en el lector: quita el resaltado de la página, refresca
+  // la lista (y el botón de exportar) y ofrece Deshacer.
+  on('.highlight-delete', () => deleteWithUndo(hl));
+  return item;
+}
+
+function groupHead(cls, text) {
+  const head = document.createElement('div');
+  head.className = cls;
+  head.textContent = text;
+  return head;
+}
+
+// Un botón por color USADO; con uno solo no hay nada que filtrar.
+function renderColorFilter(highlights) {
+  const box = document.getElementById('hl-filter');
+  if (!box) return;
+  const used = [...new Set(highlights.map((h) => h.color))].sort((a, b) => COLORS.indexOf(a) - COLORS.indexOf(b));
+  if (!used.includes(colorFilter)) colorFilter = null;
+  box.replaceChildren();
+  if (used.length < 2) return;
+  for (const c of used) {
+    const b = document.createElement('button');
+    b.className = 'hl-dot';
+    b.style.setProperty('--hl-color', c);
+    const label = t(COLOR_NAMES[c] || 'Otro color');
+    b.title = label;
+    b.setAttribute('aria-label', label);
+    b.setAttribute('aria-pressed', String(colorFilter === c));
+    b.addEventListener('click', () => {
+      colorFilter = colorFilter === c ? null : c;
+      renderHighlights();
+      document.querySelectorAll('#hl-filter .hl-dot')[used.indexOf(c)]?.focus({ preventScroll: true });
+    });
+    box.appendChild(b);
+  }
+}
+
 export function renderHighlights() {
   const list = document.getElementById('highlights-list');
-  const highlights = Highlights.getAll();
+  const highlights = Highlights.getAll().sort(inBookOrder);
   const exportBtn = document.getElementById('export-highlights-btn');
-
   if (exportBtn) exportBtn.disabled = highlights.length === 0;
+  const bar = document.querySelector('.notes-bar');
+  if (bar) bar.hidden = highlights.length === 0;
+  renderColorFilter(highlights);
 
   list.innerHTML = '';
   if (highlights.length === 0) {
-    list.innerHTML = `<p class="empty-state">${t('No hay subrayados aún')}</p>`;
+    list.innerHTML = `<p class="empty-state">${t('Subraya una frase y aparecerá aquí')}</p>`;
   }
-
-  highlights.sort((a, b) => b.timestamp - a.timestamp).forEach(hl => {
-    const item = document.createElement('div');
-    item.className = 'highlight-item';
-    item.style.setProperty('--hl-color', hl.color);   // tiñe la ficha (ver .highlight-item)
-    const sinColocar = unplacedLabel(hl);
-    if (sinColocar) item.classList.add('highlight-unplaced');
-    item.innerHTML = `
-      <div class="highlight-text">"${escapeHtml(dehyphenate(hl.text))}"</div>
-      ${hl.note ? `<div class="highlight-note">${icon('note', { size: 'sm' })}<span>${escapeHtml(hl.note)}</span></div>` : ''}
-      ${sinColocar ? `<div class="highlight-unplaced-note">${escapeHtml(sinColocar)}</div>` : ''}
-      <div class="highlight-meta">
-        ${hl.chapter ? `<span>${escapeHtml(hl.chapter)}</span>` : ''}
-        ${hl.timestamp ? `<span class="highlight-when" title="${escapeHtml(fullWhen(hl.timestamp))}">${escapeHtml(whenLabel(hl.timestamp))}</span>` : ''}
-        <button class="highlight-share" title="Compartir">${icon('share', { size: 'md' })}</button>
-        <button class="highlight-delete" title="Eliminar">${icon('xmark', { size: 'md' })}</button>
-      </div>
-    `;
-
-    item.addEventListener('click', async () => {
-      if (hl.page != null) {                 // PDF: navegar a la página y re-pintar
-        // Uno ambiguo lleva a la primera página donde aparece el texto (P61).
-        const to = hl.unplaced && hl.unplaced.reason === 'ambiguous' && (hl.unplaced.pages || [])[0] || hl.page;
-        await PdfReader.goTo(to);
-        drawPdfHighlights(to);
-      } else {
-        // Sin CFI todavía (P61): uno ambiguo lleva al primer sitio donde aparece; uno que no
-        // está en el libro no lleva a ninguna parte.
-        const to = hl.cfi || (hl.unplaced && (hl.unplaced.hrefs || [])[0]);
-        if (!to) return;
-        await EpubReader.goTo(to);
-      }
-      document.getElementById('sidebar').classList.remove('open');
-    });
-
-    item.querySelector('.highlight-share').addEventListener('click', (e) => {
-      e.stopPropagation();
-      shareHighlight(hl.text);
-    });
-
-    // Mismo borrado reversible que en el lector: quita el resaltado de la página, refresca
-    // la lista (y el botón de exportar) y ofrece Deshacer.
-    item.querySelector('.highlight-delete').addEventListener('click', (e) => {
-      e.stopPropagation();
-      deleteWithUndo(hl);
-    });
-
-    list.appendChild(item);
-  });
+  let group = null;
+  for (const hl of highlights) {
+    if (colorFilter && hl.color !== colorFilter) continue;
+    const g = groupOf(hl);
+    if (g !== group) { group = g; if (g) list.appendChild(groupHead('highlight-chapter', g)); }
+    list.appendChild(noteItem(hl, { mine: true }));
+  }
   renderSharedList(list);
+  window.dispatchEvent(new CustomEvent('notes:count'));
 }
 
 // Lo ajeno, debajo de lo tuyo y agrupado por quién lo manda: se lee y lleva al pasaje,
 // pero no se borra ni se edita (no es tuyo; se quita reimportando o borrando el dossier).
 function renderSharedList(list) {
-  if (!shared.items.length) return;
   const byFrom = new Map();
   for (const h of shared.items) {
     const k = h.from || '';
@@ -1219,25 +1288,7 @@ function renderSharedList(list) {
     byFrom.get(k).push(h);
   }
   for (const [from, items] of byFrom) {
-    const head = document.createElement('div');
-    head.className = 'highlight-shared-head';
-    head.textContent = from ? t('De {name}', { name: from }) : t('Compartidos');
-    list.appendChild(head);
-    for (const hl of items) {
-      const item = document.createElement('div');
-      item.className = 'highlight-item highlight-item--shared';
-      item.style.setProperty('--hl-color', hl.color || '#f9a825');
-      item.innerHTML = `
-        <div class="highlight-text">"${escapeHtml(dehyphenate(hl.text))}"</div>
-        ${hl.note ? `<div class="highlight-note">${icon('note', { size: 'sm' })}<span>${escapeHtml(hl.note)}</span></div>` : ''}
-        ${hl.chapter ? `<div class="highlight-meta"><span>${escapeHtml(hl.chapter)}</span></div>` : ''}
-      `;
-      item.addEventListener('click', async () => {
-        if (hl.page != null) { await PdfReader.goTo(hl.page); drawPdfHighlights(hl.page); }
-        else if (hl.cfi) await EpubReader.goTo(hl.cfi);
-        document.getElementById('sidebar').classList.remove('open');
-      });
-      list.appendChild(item);
-    }
+    list.appendChild(groupHead('highlight-shared-head', from ? t('De {name}', { name: from }) : t('Compartidos')));
+    for (const hl of items) list.appendChild(noteItem(hl, { mine: false }));
   }
 }

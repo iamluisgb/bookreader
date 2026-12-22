@@ -236,8 +236,8 @@ test.describe('Subrayado · edición desde el lector', () => {
   });
 });
 
-// La lista de la sidebar ordena por fecha de creación (lo último subrayado, arriba). Sin
-// fecha a la vista ese orden era adivinanza: se muestra junto al capítulo, relativa mientras
+// La lista de la sidebar va en el orden del libro (pág. 1 antes que pág. 3), así que la fecha
+// ya no la dice el orden: se muestra bajo cada subrayado, relativa mientras
 // signifique algo y como fecha corta a partir de la semana.
 test('la lista de subrayados muestra cuándo se hizo cada uno', async ({ page }) => {
   await page.goto('/index.html');
@@ -260,7 +260,7 @@ test('la lista de subrayados muestra cuándo se hizo cada uno', async ({ page })
 
   const items = page.locator('.highlight-item');
   await expect(items).toHaveCount(2);
-  // El más reciente va primero (orden por timestamp, descendente).
+  // Orden del libro: la página 1 delante de la 3, aunque se subrayara después.
   await expect(items.nth(0).locator('.highlight-text')).toContainText('de hace un rato');
   await expect(items.nth(0).locator('.highlight-when')).toHaveText(/hace|ago/);
   // Y el de hace 40 días se muestra como FECHA, no como "hace 40 días". No se puede

@@ -19,13 +19,14 @@ estantería sin cerrar el libro) y el botón del **índice y las notas**. Arriba
 - **…** abre el resto: ajustes generales y biblioteca.
 - **✦** abre o cierra el agente.
 
-El panel lateral tiene cuatro pestañas: **Contenido** (el índice), **Buscar**, **Marcadores** y
-**Subrayados**. No hace falta seleccionar nada para preguntarle al agente.
+El panel lateral tiene arriba el **buscador** (mira en el libro y en tus notas) y dos pestañas:
+**Índice** y **Notas**, con tus marcadores y subrayados. No hace falta seleccionar nada para preguntarle al agente.
 
 ## El índice dice dónde estás
 
 En el índice, cada entrada lleva su página y la sección en la que estás queda marcada. Si el libro
 tiene varios niveles, se despliegan. Tocar una entrada salta al pasaje, también en modo scroll.
+Los puntos de color dicen en qué capítulos has subrayado.
 
 !!! warning "Un PDF sin índice"
     El índice de un PDF sale de sus **marcadores**. Si el PDF se generó sin ellos, se lee igual,
@@ -68,7 +69,9 @@ lectura, no en páginas. La cifra se calcula con tu ritmo real, así que no cuen
 
 ## Marcadores, subrayados y notas
 
-- **Marcador**: deja una página señalada en la lista de marcadores.
+- **Marcador**: deja una página señalada. Sale arriba en la pestaña **Notas**.
+- **Subrayados**: en **Notas**, por capítulos y en el orden del libro. Los puntos de color filtran, y
+  cada uno se puede preguntar al agente, convertir en tarjeta, compartir o borrar.
 - **Selecciona texto** para subrayarlo, ponerle una nota, copiarlo, compartirlo o preguntarle al
   agente. Está explicado en [Pregúntale al libro](ask-the-book.md).
 
