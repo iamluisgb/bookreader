@@ -119,7 +119,7 @@ function pinta() {
   pide = false; const H = innerHeight, y = scrollY;
   for (const k in escenas) { const b = escenas[k].getBoundingClientRect(); if (b.bottom < -H * 0.3 || b.top > H * 1.3) { if (k === 'torre') torre?.activa(false); continue; } if (k === 'torre') torre?.activa(b.bottom > 0 && b.top < H); if (!quieto) PINTA[k](lim(-b.top / Math.max(1, b.height - H))); }
   const cx = (el) => { const b = el.getBoundingClientRect(); return b.top <= 40 && b.bottom > 40; };
-  barra.classList.toggle('noche', cx(escenas.torre) || cx(escenas.olvido) || cx($('.examen')));
+  barra.classList.toggle('noche', cx(escenas.torre) || cx(escenas.olvido) || cx($('.examen')) || cx($('.plus')));
   if (Math.abs(y - antes) > 6) { barra.classList.toggle('esconde', y > antes && y > 120); antes = y; }
 }
 const pideP = () => { if (!pide) { pide = true; requestAnimationFrame(pinta); } };
