@@ -168,10 +168,26 @@ $('#plusForm').addEventListener('submit', async (e) => {
   try { const x = await fetch('/api/waitlist', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: mail, lang: 'es', want: '', website: f.website.value }) }); if (!x.ok) throw new Error(x.status); m.textContent = 'Hecho. Te escribiremos una vez, cuando salga Plus.'; mide('Waitlist', { want: 'none' }); } catch { m.textContent = 'No se pudo guardar. Inténtalo en un minuto.'; b.disabled = false; }
 });
 
-/* ---- Estante final: los lomos se asoman al acercarte ---- */
+/* ---- Estante final: una foto renderizada (scripts/estante). El sol entra con el scroll y el libro
+   de Cajal sale del estante: fotogramas de su recorte, con la luz y la sombra ya calculadas. ---- */
 (function estante() {
-  const T = [['Niebla', '#b9c2bd', '#14191a'], ['Fortunata y Jacinta', '#7a2e2b', '#fff'], ['Pro Git', '#c9502f', '#fff'], ['Soliloquios', '#d3c7a8', '#1b1710'], ['La Regenta', '#243a5c', '#fff'], ['Reglas y consejos', '#7ff0a4', '#06210f'], ['Frankenstein', '#26262d', '#fff'], ['Eloquent JavaScript', '#e2b93b', '#1b1710'], ['Don Quijote', '#5b3b52', '#fff'], ['Civil Disobedience', '#3f6f86', '#fff'], ['Vidas paralelas', '#83622f', '#fff'], ['Bodas de sangre', '#8f2f43', '#fff'], ['Los nueve libros de la historia', '#38686b', '#fff'], ['El origen de las especies', '#d9ddd5', '#14191a']];
-  const c = $('#estante'), a = azar(47); const v = T.map(([t, k, i]) => { const d = document.createElement('div'); d.className = 'vol'; d.style.cssText = `--t:${k};--k:${i};width:${(42 + a() * 24).toFixed(0)}px;height:${(66 + a() * 28).toFixed(0)}%`; const s = document.createElement('span'); s.textContent = t; d.append(s); c.append(d); return d; });
-  v[5].style.setProperty('--z', '46px');
-  if (!quieto) c.addEventListener('pointermove', (e) => { for (const d of v) { const b = d.getBoundingClientRect(), k = Math.max(0, 1 - Math.abs(e.clientX - b.left - b.width / 2) / 150); d.style.setProperty('--z', `${(k * k * 90).toFixed(0)}px`); d.style.setProperty('--rx', `${(-k * k * 9).toFixed(1)}deg`); } });
+  const zona = $('#fin'), foto = $('.fin-foto', zona), cielo = $('.fin-cielo', zona), lienzo = $('canvas', zona), g = lienzo.getContext('2d'), N = 10;
+  const chica = matchMedia('(max-width: 700px)'); let fotos = [], cargado = '', f = 0, meta = 0, corre = false, previo = 0;
+  const dibuja = () => {
+    const i = Math.floor(f), k = f - i, pon = (n, a) => { const m = fotos[n - 1]; if (n > 0 && m?.naturalWidth) { g.globalAlpha = a; g.drawImage(m, 0, 0, lienzo.width, lienzo.height); } };
+    g.clearRect(0, 0, lienzo.width, lienzo.height); pon(i, 1); if (k) pon(i + 1, k);
+  };
+  const anima = (t) => { const d = Math.min(50, t - previo) / 1000; previo = t; f = meta > f ? Math.min(meta, f + d * 9) : Math.max(meta, f - d * 14); dibuja(); if (f !== meta) requestAnimationFrame(anima); else corre = false; };
+  const lleva = (m) => { meta = m; if (!corre && f !== meta) { corre = true; previo = performance.now(); requestAnimationFrame(anima); } };
+  async function carga() {
+    const v = chica.matches ? 'movil' : 'ancha'; if (v === cargado) return; cargado = v;
+    const base = new URL('estante/', import.meta.url).href, nuevas = Array.from({ length: N }, (_, i) => { const m = new Image(); m.src = `${base}${v}-${String(i + 1).padStart(2, '0')}.webp`; return m; });
+    await Promise.all(nuevas.map((m) => m.decode().catch(() => {}))); if (cargado !== v) return;
+    fotos = nuevas; lienzo.width = fotos[N - 1].naturalWidth || 1; lienzo.height = fotos[N - 1].naturalHeight || 1; if (quieto) f = N; dibuja(); mira();
+  }
+  function mira() {
+    if (quieto) return; const b = foto.getBoundingClientRect(), H = innerHeight, p = (H - b.top) / Math.min(b.height, H);
+    if (p < -0.2 || b.bottom < -80) return; cielo.style.opacity = 1 - suave((p - 0.45) / 0.4); if (fotos.length) lleva(p > 0.86 ? N : p < 0.55 ? 0 : meta);
+  }
+  new IntersectionObserver(([e], o) => { if (e.isIntersecting) { o.disconnect(); carga(); chica.addEventListener('change', carga); addEventListener('scroll', mira, { passive: true }); mira(); } }, { rootMargin: '120% 0px' }).observe(zona);
 })();
