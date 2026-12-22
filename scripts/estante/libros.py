@@ -10,7 +10,7 @@ def lib(id,w,h,tipo,color,tinta,html,**k): L.append(dict(id=id,w=w,h=h,tipo=tipo
 def pie(H,t,W,f=F,s=34): return hor(t,H-150,s,f,W)
 W,H=340,1950; lib('niebla',3.4,19.5,'tela','#7f8f8c','oro',dob(110)+hor('Unamuno',160,62,F,W)+fil(260,3)+ver('NIEBLA',330,420,190,F,H,'.08em',W)+orn(H-330,120)+dob(H-180),out=0)
 W,H=520,2320; lib('fortunata',5.2,23.2,'piel','#5a1916','oro',hor('Fortunata<br>y Jacinta',640,96,F,W)+hor('B. P. Galdós',1130,60,F,W)+orn(300,150)+orn(1480,150)+orn(1850,150)+hor('1887',H-190,50,F,W),bandas=[.09,.25,.41,.57,.73,.89],etiqueta=[.262,.398],out=0)
-W,H=420,2400; lib('progit',4.2,24.0,'papel','#a02c12','blanco',ver('Pro Git',360,420,240,O,H,'.01em',W)+hor('Chacon<br>Straub',120,60,O,W)+hor('CC',H-200,70,O,W),out=0)
+W,H=420,2400; lib('odisea',4.2,24.0,'tela','#8a3a1c','oro',dob(140)+dob(H-190)+hor('Homero',215,76,CZ,W)+fil(330,3)+ver('La Odisea',420,560,200,CZ,H,'.03em',W)+orn(H-470,150),out=0)
 W,H=360,1880; lib('soliloquios',3.6,18.8,'pergamino','#d9c9a0','negro',ver('Soliloquios',180,640,150,F,H,'.03em',W)+fil(1330,4)+ver('Marco Aurelio',1390,150,84,F,H,'.03em',W),out=0)
 W,H=480,2350; lib('regenta',4.8,23.5,'tela','#1c3050','oro',dob(140)+dob(H-190)+hor('Clarín',215,74,P,W)+fil(330,3)+ver('La Regenta',420,560,215,P,H,'.01em',W)+orn(H-470,170,'❧'),out=0)
 W,H=460,2160; lib('cajal',4.6,21.6,'tela','#1c6b3d','oro',dob(110)+dob(H-150)+hor('Ramón<br>y Cajal',175,72,G,W)+fil(360,3)+ver('Reglas y consejos',420,330,170,G,H,'.0em',W)+orn(H-290,110),out=1.9,cinta=1)
