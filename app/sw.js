@@ -1,4 +1,4 @@
-const CACHE_NAME = 'bookreader-v302';
+const CACHE_NAME = 'bookreader-v303';
 // Ficheros compartidos con la app (share target) a la espera de que la app los recoja.
 const INBOX = 'bookreader-inbox';
 // NIVEL 1 — el shell: HTML, CSS, fuentes y módulos propios. Se guarda al instalar. Aquí no entra
@@ -123,6 +123,7 @@ const ASSETS = [
   './js/ai/markdown.js',
   './js/ai/render.js',
   './js/ai/attenuation.js',
+  './js/ai/build-context.js',
   './js/ai/context.js',
   './js/ai/cloze-check.js',
   './js/ai/chapter-gate.js',

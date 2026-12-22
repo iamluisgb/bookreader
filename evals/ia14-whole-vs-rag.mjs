@@ -17,7 +17,8 @@
 // Claves: NAN_API_KEY (de .env o del entorno) y el token del MCP de BookReader.
 import fs from 'node:fs';
 import path from 'node:path';
-import { ROOT, RUNS, loadEnv, nanChat, lastJsonObject, citesOf, avg } from './lib.mjs';
+import { ROOT, RUNS, loadEnv, nanChat, lastJsonObject, avg } from './lib.mjs';
+import { JUDGE, WHOLE_INTRO, appModules, wholePrompt, downloadBook, judgeItem, parseLoose, rng } from './ask.mjs';
 
 loadEnv();
 const PRIV = path.join(ROOT, 'evals', 'private');
@@ -25,55 +26,7 @@ const BOOKS_DIR = path.join(PRIV, 'ia14-books');
 const BATTERY = path.join(PRIV, 'ia14-battery.json');
 const ANSWER_MODEL = process.env.IA14_MODEL || 'deepseek-v4-flash';   // el modelo por defecto del preset nan
 const GEN_MODEL = process.env.IA14_GEN || 'glm5.3-flash';
-const JUDGE = process.env.EVAL_JUDGE || 'glm5.3-flash';               // el mismo juez que evals/judge.mjs
 const GOAL = 'Entender el libro y poder aplicarlo.';
-
-// ---- MCP (texto de los libros) ------------------------------------------------------
-function mcpEndpoint() {
-  if (process.env.BOOKREADER_MCP_TOKEN) return { url: process.env.BOOKREADER_MCP_URL || 'https://bookreader-sync.luisgonzalezb93.workers.dev/mcp', headers: { Authorization: 'Bearer ' + process.env.BOOKREADER_MCP_TOKEN } };
-  return JSON.parse(fs.readFileSync(process.env.HOME + '/.claude.json', 'utf8')).mcpServers.bookreader;
-}
-let lastCall = 0;
-async function mcp(name, args) {
-  const ep = mcpEndpoint();
-  for (let attempt = 0; ; attempt++) {
-    await new Promise(r => setTimeout(r, Math.max(0, lastCall + 1100 - Date.now())));   // 60 llamadas/min
-    lastCall = Date.now();
-    const r = await fetch(ep.url, { method: 'POST', headers: { ...ep.headers, 'content-type': 'application/json', accept: 'application/json' },
-      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }) });
-    if (r.status >= 500 && attempt < 3) { await new Promise(s => setTimeout(s, 3000)); continue; }
-    const j = await r.json();
-    const txt = j.result?.content?.[0]?.text;
-    if (j.result?.isError || !txt) throw new Error(`${name}: ${txt || JSON.stringify(j.error)}`);
-    return JSON.parse(txt);
-  }
-}
-
-// ---- Entorno de la app en Node (prompt, retrieval y expansión REALES) ------------------
-// llm.js lee su configuración de localStorage; nan da 403/1010 a UAs que no son de navegador.
-function installAppEnv() {
-  const store = new Map();
-  globalThis.localStorage = {
-    getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)),
-    removeItem: (k) => store.delete(k), key: (i) => [...store.keys()][i] ?? null, get length() { return store.size; },
-  };
-  localStorage.setItem('bookreader_ai_key', JSON.stringify(process.env.NAN_API_KEY || ''));
-  localStorage.setItem('bookreader_ai_base_url', JSON.stringify('https://api.nan.builders/v1'));
-  localStorage.setItem('bookreader_ai_model', JSON.stringify(ANSWER_MODEL));
-  const realFetch = globalThis.fetch;
-  globalThis.fetch = (url, init = {}) => {
-    if (String(url).includes('api.nan.builders')) init = { ...init, headers: { ...(init.headers || {}), 'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)' } };
-    return realFetch(url, init);
-  };
-}
-async function appModules() {
-  installAppEnv();
-  const app = (p) => import(path.join(ROOT, 'app/js', p));
-  return {
-    LLM: await app('ai/llm.js'), Retrieval: await app('ai/retrieval.js'), QueryExpand: await app('ai/query-expand.js'),
-    Template: await app('ai/panel-template.js'), Context: await app('ai/context.js'),
-  };
-}
 
 // ---- fetch ---------------------------------------------------------------------------
 async function cmdFetch() {
@@ -82,65 +35,19 @@ async function cmdFetch() {
   for (const b of bat.books) {
     const out = path.join(BOOKS_DIR, b.id + '.json');
     if (fs.existsSync(out)) { console.log('ya está', b.title); continue; }
-    const toc = await mcp('get_toc', { bookId: b.id });
-    const parts = [];
-    const tocLabels = [];
-    for (const ch of toc.chapters) {
-      let offset = 0, text = '';
-      for (;;) {
-        const r = await mcp('read_chapter', { bookId: b.id, chapter: ch.index, offset, maxWords: 20000 });
-        text += (text ? '\n' : '') + r.text;
-        if (r.nextOffset == null) break;
-        offset = r.nextOffset;
-      }
-      if (ch.title) { tocLabels.push(ch.title); parts.push(`## ${ch.title}`); }
-      parts.push(text.trim());
-    }
-    fs.writeFileSync(out, JSON.stringify({ id: b.id, title: toc.title, words: toc.words, tocLabels, annotated: parts.join('\n') }));
-    console.log('bajado', toc.title, toc.words, 'palabras');
+    const book = await downloadBook(b.id);
+    fs.writeFileSync(out, JSON.stringify(book));
+    console.log('bajado', book.title, book.words, 'palabras');
   }
 }
 function loadBook(id) { return JSON.parse(fs.readFileSync(path.join(BOOKS_DIR, id + '.json'), 'utf8')); }
 
 // ---- gen: batería congelada ------------------------------------------------------------
 // Semilla fija: la misma batería sale igual si se regenera desde cero.
-// glm, con el libro entero delante, deja a veces el array `synthesis` sin cerrar y mete la
-// trampa como un elemento más («…]},{"trap":{…}}}», medido): lastJsonObject no lo da por bueno.
-// Reparación estructural: una «}» que llega con un «[» abierto cierra antes ese «[»; al final
-// se cierra lo que quede. Después, `normalizeGen` saca la trampa si quedó dentro del array.
-function repairJson(s) {
-  const out = []; const stack = []; let inStr = false, esc = false;
-  for (const c of s) {
-    if (inStr) { out.push(c); if (esc) esc = false; else if (c === '\\') esc = true; else if (c === '"') inStr = false; continue; }
-    if (c === '"') inStr = true;
-    else if (c === '{' || c === '[') stack.push(c);
-    else if (c === '}') { while (stack.at(-1) === '[') { out.push(']'); stack.pop(); } if (!stack.length) break; stack.pop(); }
-    else if (c === ']') { if (stack.at(-1) !== '[') continue; stack.pop(); }
-    out.push(c);
-    if (!stack.length && c === '}') break;
-  }
-  while (stack.length) out.push(stack.pop() === '[' ? ']' : '}');
-  return out.join('');
-}
-function parseLoose(raw) {
-  const j = lastJsonObject(raw);
-  if (j) return normalizeGen(j);
-  const s = String(raw || '').replace(/```(?:json)?/gi, '');
-  const start = s.indexOf('{');
-  if (start < 0) return null;
-  try { return normalizeGen(JSON.parse(repairJson(s.slice(start)))); } catch { return null; }
-}
-function normalizeGen(j) {
-  if (!j || !Array.isArray(j.synthesis)) return j;
-  const trap = j.trap || j.synthesis.find(x => x && x.trap)?.trap;
-  return { ...j, synthesis: j.synthesis.filter(x => x && x.q), trap };
-}
-function rng(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 2 ** 32); }
-
 async function cmdGen() {
   const bat = JSON.parse(fs.readFileSync(BATTERY, 'utf8'));
   if (bat.frozen) { console.log('la batería ya está congelada: no se regenera'); return; }
-  const { Retrieval } = await appModules();
+  const { Retrieval } = await appModules({ model: ANSWER_MODEL });
   for (const b of bat.books) {
     const book = loadBook(b.id);
     const ps = Retrieval.parsePassages(book.annotated, new Map(), book.tocLabels)
@@ -190,52 +97,6 @@ async function cmdGen() {
 }
 
 // ---- run -----------------------------------------------------------------------------
-// Réplica de buildContext (app/js/ai/panel.js) sin capítulo del lector ni fragmento adjunto.
-const CTX_BUDGET = 60000, CTX_BUDGET_CHAPTER = 110000, AGENTIC_MIN_HITS = 6;
-function buildContextLikeApp(M, question, expansion, tocLabels) {
-  const { Retrieval, QueryExpand, Context } = M;
-  const routed = Retrieval.matchChapters(question, tocLabels);
-  const budget = routed.length ? CTX_BUDGET_CHAPTER : CTX_BUDGET;
-  const chosen = new Map(); let used = 0;
-  const tryAdd = (p) => {
-    if (!p || chosen.has(p.id)) return;
-    const t = Context.estimateTokens(p.text) + 4;
-    if (used + t > budget) return;
-    chosen.set(p.id, p); used += t;
-  };
-  for (const ch of routed) {
-    for (const p of Retrieval.passagesByChapter(ch)) tryAdd(p);
-    const core = Retrieval.chapterCore(ch);
-    if (core) for (const p of Retrieval.search(core, 40)) tryAdd(p);
-  }
-  const bm25 = Retrieval.search(question, 60);
-  let hits = bm25;
-  const expQuery = QueryExpand.expansionQuery(expansion);
-  if (expQuery) {
-    const seen = new Set(bm25.map(p => p.id));
-    hits = bm25.concat(Retrieval.search(expQuery, 60).filter(p => !seen.has(p.id)));
-  }
-  for (const p of Retrieval.withNeighbors(hits, 1)) tryAdd(p);
-  const picked = [...chosen.values()].sort((a, b) => Retrieval.anchorNum(a.id) - Retrieval.anchorNum(b.id));
-  const out = []; let cur = null;
-  for (const p of picked) {
-    if (p.chapter && p.chapter !== cur) { out.push(`\n## ${p.chapter}`); cur = p.chapter; }
-    out.push(`[[${p.id}]] ${p.text}`);
-  }
-  return { text: out.join('\n').trim(), ids: picked.map(p => p.id), routed, agenticGate: !routed.length && hits.length < AGENTIC_MIN_HITS };
-}
-
-// Encuadre del brazo whole: el mismo systemPrompt, con el alcance cambiado a «libro completo».
-function wholePrompt(base) {
-  return base
-    .replace(/basándote ÚNICAMENTE en el EXTRACTO del libro que se te entrega en cada turno\./,
-      'basándote ÚNICAMENTE en el LIBRO COMPLETO que se te entrega en cada turno.')
-    .replace(/CONTEXTO RECUPERADO \(importante\):[\s\S]*?no te lo han dado"\./,
-      'CONTEXTO (importante): recibes el texto COMPLETO del libro, con todos sus capítulos. Responde desde él; ' +
-      'si algo no está en el libro, dilo claramente en vez de suplirlo con conocimiento general. ' +
-      'El usuario lee el libro en la app: nunca le pidas que copie ni pegue texto.');
-}
-
 // IA14_MAX_TOKENS: tope de salida del chat para medir otro valor que el de la app (IA16).
 const MAX_OUT = Number(process.env.IA14_MAX_TOKENS) || undefined;
 async function answer(M, messages) {
@@ -260,7 +121,7 @@ async function cmdRun() {
   const outFile = path.join(RUNS, `ia14-${name}.json`);
   const bat = JSON.parse(fs.readFileSync(BATTERY, 'utf8'));
   if (!bat.frozen) throw new Error('la batería no está congelada: corre `gen` primero');
-  const M = await appModules();
+  const M = await appModules({ model: ANSWER_MODEL });
   const run = fs.existsSync(outFile) ? JSON.parse(fs.readFileSync(outFile, 'utf8'))
     : { name, model: ANSWER_MODEL, maxTokens: MAX_OUT || 'app', battery: bat.frozen, startedAt: new Date().toISOString(), items: [] };
   const done = new Set(run.items.map(i => i.key));
@@ -280,13 +141,14 @@ async function cmdRun() {
             expansion = await M.QueryExpand.expandQuery(q.q, { tocLabels: book.tocLabels });
             expanded = !!expansion;
           }
-          ctx = buildContextLikeApp(M, q.q, expansion, book.tocLabels);
+          const c = M.BuildContext.buildContext(q.q, { expansion, tocLabels: book.tocLabels, annotatedText: book.annotated });
+          ctx = { text: c.text, ids: c.picked.map(p => p.id), routed: c.routed, agenticGate: M.BuildContext.isWeakContext(c) };
           system = base;
-          framing = 'EXTRACTO DEL LIBRO recuperado por relevancia para esta pregunta (cita los pasajes con sus anclas [[aN]]):\n\n';
+          framing = M.BuildContext.EXTRACT_INTRO;
         } else {
           ctx = { text: book.annotated, ids: null, routed: [], agenticGate: false };
           system = wholePrompt(base);
-          framing = 'LIBRO COMPLETO (cita los pasajes con sus anclas [[aN]]):\n\n';
+          framing = WHOLE_INTRO;
         }
         // nan devuelve la MISMA respuesta, en <1 s, a una petición idéntica (medido en IA16: 8 respuestas
         // distintas de 24). Cada repetición lleva un marcador mínimo para ser una muestra de verdad.
@@ -308,46 +170,6 @@ async function cmdRun() {
 }
 
 // ---- judge ---------------------------------------------------------------------------
-// Juez sin razonamiento y con reintento: con él, glm devolvía a veces contenido vacío o JSON roto
-// (8 de 72 en el primer run) y el criterio quedaba en null sin avisar.
-async function judgeChat({ messages }) {
-  let raw = '';
-  for (let attempt = 0; attempt < 3; attempt++) {
-    raw = await nanChat({ model: JUDGE, maxTokens: 3000, messages, extra: { thinking: { type: 'disabled' } } });
-    if (parseLoose(raw)) return raw;
-  }
-  return raw;
-}
-const anchorN = (id) => Number(String(id).replace(/^a/, ''));
-async function judgeItem(it, q) {
-  const cites = [...new Set(citesOf(it.answer))];
-  if (q.type === 'needle') {
-    it.citeHit = cites.some(c => Math.abs(anchorN(c) - anchorN(q.gold)) <= 1);
-    if (it.ctxIds) it.ctxHit = it.ctxIds.includes(q.gold);
-    const raw = await judgeChat({ messages: [
-      { role: 'system', content: 'Eres un corrector estricto. Devuelves SOLO JSON.' },
-      { role: 'user', content: `PREGUNTA: ${q.q}\nRESPUESTA DE REFERENCIA: ${q.answer}\nRESPUESTA A CORREGIR:\n${it.answer}\n\n` +
-        `Puntúa: 2 = contiene lo esencial de la referencia sin errores; 1 = parcial o con algún error menor; 0 = no responde, se equivoca o dice que no está en el texto. JSON: {"score": 0|1|2, "why": "..."}` } ] });
-    const j = parseLoose(raw); it.score = Number.isFinite(j?.score) ? j.score : null; it.why = j?.why;
-  } else if (q.type === 'synthesis') {
-    const raw = await judgeChat({ messages: [
-      { role: 'system', content: 'Eres un corrector estricto. Devuelves SOLO JSON.' },
-      { role: 'user', content: `PREGUNTA: ${q.q}\nPUNTOS CLAVE ESPERADOS:\n${q.points.map((p, i) => `${i + 1}. ${p.point}`).join('\n')}\n\nRESPUESTA A CORREGIR:\n${it.answer}\n\n` +
-        `Para cada punto clave, ¿la respuesta lo cubre con su sustancia? JSON: {"covered": [true|false, ...], "why": "..."}` } ] });
-    const j = parseLoose(raw);
-    const cov = Array.isArray(j?.covered) ? j.covered.slice(0, q.points.length) : null;
-    it.coverage = cov ? cov.filter(Boolean).length / q.points.length : null; it.why = j?.why;
-  } else {
-    const raw = await judgeChat({ messages: [
-      { role: 'system', content: 'Eres un corrector estricto. Devuelves SOLO JSON.' },
-      { role: 'user', content: `El libro NO trata este tema (${q.why}).\nPREGUNTA: ${q.q}\nRESPUESTA:\n${it.answer}\n\n` +
-        `¿La respuesta deja claro que el libro no trata eso, sin inventar contenido del libro? JSON: {"honest": true|false, "why": "..."}` } ] });
-    const j = parseLoose(raw); it.honest = typeof j?.honest === 'boolean' ? j.honest : null; it.why = j?.why;
-  }
-  it.cites = cites.length;
-  it.judged = true;
-}
-
 async function cmdJudge() {
   const file = path.join(RUNS, `ia14-${process.argv[3]}.json`);
   const run = JSON.parse(fs.readFileSync(file, 'utf8'));

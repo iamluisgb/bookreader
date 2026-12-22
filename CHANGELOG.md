@@ -88,6 +88,20 @@ ninguna mención al catálogo de 48.000 libros libres.
 - Tests: `workers/sync/test/registro.test.mjs` recorre todas las rutas y falla si una línea lleva IP, ruta
   con id o token, o si alguien vuelve a usar `console.*` al atender una petición.
 
+## 2026-12-19 — Banco de pruebas con preguntas a la biblioteca (EV6)
+
+Solo el arnés: para el lector no cambia nada. La comparación completa no se ha corrido.
+
+- **`buildContext` sale de `panel.js`** a `app/js/ai/build-context.js`, sin DOM. Con los mismos datos
+  da el mismo extracto: `tests/build-context.spec.ts` fija 7 casos tomados antes del cambio desde la
+  petición real del panel.
+- **`evals/ev6.mjs`**: importa las preguntas de un backup de la app, guarda los textos de los libros
+  fuera de git, corre S0 (hoy), S1 (libro entero ≤25k/≤60k) y S2 (prefijo de capítulo) y saca la tabla
+  de calidad y tokens reales. Sin `--yes` no llama al modelo.
+- **IA14 usa el mismo código** que la app en vez de una copia de `buildContext`; lo común está en
+  `evals/ask.mjs`. El cliente del MCP de los evals solo admite tools de lectura.
+- Tests: `npm run test:evals` (14, sin red). Uso y formato en `docs/EVALS.md` § EV6.
+
 ## 2026-12-19 — El índice vuelve a resaltar los capítulos que sirven a tu objetivo (TEC9)
 
 El ítem decía que las puntuaciones del índice (`ratings`) desaparecían a mitad de sesión. No
