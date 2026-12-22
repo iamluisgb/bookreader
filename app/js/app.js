@@ -1260,7 +1260,8 @@ function initReaderReflow() {
   let last = '';
   const check = () => {
     const s = (document.getElementById('sidebar')?.classList.contains('open') ? 'S' : '') +
-              (document.body.classList.contains('ai-open') ? 'A' : '');
+              (document.body.classList.contains('ai-open') ? 'A' : '') +
+              (document.body.classList.contains('ai-dock') ? 'D' : '');   // artefacto al lado (ai/dock.js)
     if (s === last) return;
     last = s;
     reflowReaderAfterTransition();

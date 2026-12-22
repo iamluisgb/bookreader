@@ -65,19 +65,19 @@ test('Studio conserva el historial: generar dos no sobrescribe; borrar uno deja 
   // Studio con el resumen como invitación vacía.
   await page.click('.ai-tab[data-view="studio"]');
   await expect(studio).toBeVisible();
-  await expect(studio.locator('.studio-empty [data-act="gen"][data-kind="summary"]')).toBeVisible();
+  await expect(studio.locator('.studio-make [data-act="gen"][data-kind="summary"]')).toBeVisible();
 
   // Genera el PRIMER resumen desde Studio.
-  await studio.locator('.studio-empty [data-act="gen"][data-kind="summary"]').click();
+  await studio.locator('.studio-make [data-act="gen"][data-kind="summary"]').click();
   await generateSummary(page);
 
-  // Vuelve: 1 artefacto + botón "Nuevo".
+  // Vuelve: 1 artefacto, con su texto a la vista, y la fila de crear en el mismo sitio.
   await page.click('.ai-tab[data-view="studio"]');
   await expect(summaryCards).toHaveCount(1);
-  await expect(studio.locator('.studio-new[data-kind="summary"]')).toBeVisible();
+  await expect(summaryCards.locator('.sp-sheet')).toContainText('mundo de niebla');
 
-  // Genera un SEGUNDO resumen con "Nuevo" → NO sobrescribe: ahora hay 2.
-  await studio.locator('.studio-new[data-kind="summary"]').click();
+  // Genera un SEGUNDO resumen → NO sobrescribe: ahora hay 2.
+  await studio.locator('.studio-make [data-kind="summary"]').click();
   await generateSummary(page);
   await page.click('.ai-tab[data-view="studio"]');
   await expect(summaryCards).toHaveCount(2);
@@ -165,7 +165,7 @@ async function seedDecks(page: any, bookId: string) {
 }
 
 function flashGroup(page: any) {
-  return page.locator('#ai-view-studio .studio-group[data-kind="flashcards"]');
+  return page.locator('#ai-view-studio');
 }
 
 // Dos mazos CON vencidas hoy cada uno (srs a mano, mismo patrón que seedDecks):
@@ -232,18 +232,18 @@ test('Studio: el tile de Flashcards lista los mazos del libro con resumen y acci
   await expect(group.locator('.studio-deck-summary')).toHaveText('Mazos: 2 · Tarjetas: 5 · Para hoy: 2');
 
   // Una fila por mazo, con «N tarjetas · M para hoy».
-  const rows = group.locator('.studio-card.studio-generated');
+  const rows = group.locator('.studio-generated[data-kind="flashcards"]');
   await expect(rows).toHaveCount(2);
   await expect(rows.filter({ hasText: 'Capítulo 1' })).toContainText('3 tarjetas · 2 para hoy');
   await expect(rows.filter({ hasText: 'Capítulo 2' })).toContainText('2 tarjetas · 0 para hoy');
 
-  // Head con «Nuevo» y acceso al gestor de mazos; SIN invitación vacía.
-  await expect(group.locator('.studio-new[data-kind="flashcards"]')).toBeVisible();
+  // Cada mazo enseña una pregunta suya, y se llega al gestor.
+  await expect(rows.filter({ hasText: 'Capítulo 1' }).locator('.sp-card')).toHaveText('nueva');
   await expect(group.locator('[data-act="manage"]')).toHaveText('Gestionar mazos');
-  await expect(group.locator('.studio-empty')).toHaveCount(0);
 
-  // El resto de tipos no cambian: el resumen sigue siendo una invitación vacía.
-  await expect(page.locator('#ai-view-studio .studio-empty [data-act="gen"][data-kind="summary"]')).toBeVisible();
+  // Con obra dentro, la fila de crear es compacta: un botón por tipo, sin explicación.
+  await expect(group.locator('.studio-make .studio-gen')).toHaveCount(5);
+  await expect(group.locator('.studio-make .studio-value')).toHaveCount(0);
 });
 
 test('Studio: clic en la fila de un mazo abre el Modo Estudiar con ese mazo', async ({ page }) => {
@@ -251,7 +251,7 @@ test('Studio: clic en la fila de un mazo abre el Modo Estudiar con ese mazo', as
   await seedDecks(page, await currentBookId(page));
 
   await page.click('.ai-tab[data-view="studio"]');
-  const row = flashGroup(page).locator('.studio-card.studio-generated').filter({ hasText: 'Capítulo 1' });
+  const row = flashGroup(page).locator('.studio-generated[data-kind="flashcards"]').filter({ hasText: 'Capítulo 1' });
   await row.locator('[data-act="study"]').click();
 
   const study = page.locator('#ai-study');
@@ -263,7 +263,7 @@ test('Studio: clic en la fila de un mazo abre el Modo Estudiar con ese mazo', as
   // Cerrar vuelve al Studio con los datos frescos (misma fila).
   await study.locator('.ai-ob-close').click();
   await expect(study).toHaveCount(0);
-  await expect(flashGroup(page).locator('.studio-card.studio-generated')).toHaveCount(2);
+  await expect(flashGroup(page).locator('.studio-generated[data-kind="flashcards"]')).toHaveCount(2);
 });
 
 test('Studio: la papelera pide confirmación y borra el mazo de IndexedDB', async ({ page }) => {
@@ -272,7 +272,7 @@ test('Studio: la papelera pide confirmación y borra el mazo de IndexedDB', asyn
   await seedDecks(page, bookId);
 
   await page.click('.ai-tab[data-view="studio"]');
-  const rows = flashGroup(page).locator('.studio-card.studio-generated');
+  const rows = flashGroup(page).locator('.studio-generated[data-kind="flashcards"]');
   await rows.filter({ hasText: 'Capítulo 1' }).locator('.studio-del').click();
 
   // Confirmación con mensaje propio (mazo + estado de repaso).
@@ -289,7 +289,7 @@ test('Studio: la papelera pide confirmación y borra el mazo de IndexedDB', asyn
   expect(remaining).toEqual(['Capítulo 2']);
 });
 
-test('Studio: «Estudiar todo · N» repasa lo vencido de TODOS los mazos del libro', async ({ page }) => {
+test('Studio: «Repasar» trae lo vencido de TODOS los mazos del libro', async ({ page }) => {
   await setupEs(page);
   await seedDecksTwoDue(page, await currentBookId(page));
 
@@ -299,7 +299,9 @@ test('Studio: «Estudiar todo · N» repasa lo vencido de TODOS los mazos del li
   // Acción primaria del tile con la suma de vencidas (2 + 2).
   const all = group.locator('[data-act="study-book"]');
   await expect(all).toBeVisible();
-  await expect(all).toContainText('Estudiar todo · 4');
+  await expect(all).toHaveText('Repasar');
+  await expect(group.locator('.studio-today')).toContainText('4 tarjetas de este libro para hoy');
+  await expect(group.locator('.studio-today-q')).toHaveText(/^[pq]\d$/);   // una pregunta de verdad
 
   // Abre la sesión del libro (scope book) con el título del libro.
   await all.click();
@@ -316,28 +318,28 @@ test('Studio: «Estudiar todo · N» repasa lo vencido de TODOS los mazos del li
   // Cerrar vuelve al Studio (onClose re-renderiza).
   await study.locator('.ai-ob-close').click();
   await expect(study).toHaveCount(0);
-  await expect(group.locator('.studio-card.studio-generated')).toHaveCount(2);
+  await expect(group.locator('.studio-generated[data-kind="flashcards"]')).toHaveCount(2);
 });
 
-test('Studio: sin nada vencido hoy, el tile NO ofrece «Estudiar todo»', async ({ page }) => {
+test('Studio: sin nada vencido hoy, no se ofrece repasar', async ({ page }) => {
   await setupEs(page);
   await seedDeckNothingDue(page, await currentBookId(page));
 
   await page.click('.ai-tab[data-view="studio"]');
   const group = flashGroup(page);
-  await expect(group.locator('.studio-card.studio-generated')).toHaveCount(1);   // la fila del mazo sigue
+  await expect(group.locator('.studio-generated[data-kind="flashcards"]')).toHaveCount(1);   // la fila del mazo sigue
   await expect(group.locator('[data-act="study-book"]')).toHaveCount(0);
 });
 
-test('Studio: sin mazos, el tile de Flashcards sigue siendo la invitación vacía con «Crear»', async ({ page }) => {
+test('Studio vacío: la fila de crear se estira y explica cada tipo', async ({ page }) => {
   await setupEs(page);
 
   await page.click('.ai-tab[data-view="studio"]');
-  const group = flashGroup(page);
-  await expect(group.locator('.studio-empty')).toBeVisible();
-  await expect(group.locator('.studio-empty [data-act="gen"][data-kind="flashcards"]')).toHaveText(/Crear/);
-  await expect(group.locator('.studio-new[data-kind="flashcards"]')).toHaveCount(0);
-  await expect(group.locator('.studio-card.studio-generated')).toHaveCount(0);
+  const make = page.locator('#ai-view-studio .studio-make.is-first');
+  await expect(make).toBeVisible();
+  await expect(make.locator('.studio-value')).toHaveCount(5);
+  await expect(make.locator('[data-act="gen"][data-kind="flashcards"]')).toContainText('repaso espaciado');
+  await expect(page.locator('#ai-view-studio .studio-gallery')).toHaveCount(0);
 });
 
 test('Studio: un mazo con matrices enseña un botón «Matriz» por cada una y abre la que se pulsa', async ({ page }) => {
@@ -361,7 +363,7 @@ test('Studio: un mazo con matrices enseña un botón «Matriz» por cada una y a
   }, bookId);
 
   await page.click('.ai-tab[data-view="studio"]');
-  const rows = flashGroup(page).locator('.studio-card.studio-generated');
+  const rows = flashGroup(page).locator('.studio-generated[data-kind="flashcards"]');
   const withMatrix = rows.filter({ hasText: 'Capítulo 1' });
   await expect(withMatrix.locator('[data-act="practice"]')).toHaveCount(2);
   await expect(withMatrix.locator('[data-act="practice"]').first()).toHaveAttribute('title', 'Practicar la matriz: Aislamiento');
@@ -374,5 +376,5 @@ test('Studio: un mazo con matrices enseña un botón «Matriz» por cada una y a
   await expect(practice.locator('.wgt-title')).toHaveText('Serializabilidad');
   await practice.locator('.ai-ob-close').click();
   await expect(practice).toHaveCount(0);
-  await expect(flashGroup(page).locator('.studio-card.studio-generated')).toHaveCount(2);
+  await expect(flashGroup(page).locator('.studio-generated[data-kind="flashcards"]')).toHaveCount(2);
 });

@@ -13,6 +13,7 @@ import * as Retrieval from './retrieval.js';
 import { estimateTokens } from './context.js';
 import { icon } from '../ui/icons.js';
 import { escapeHtml } from '../ui/escape.js';
+import * as Dock from './dock.js';
 import { confirmBox } from '../ui/dialog.js';
 import { buildApkg, buildAnkiTxt } from './anki-export.js';
 import { downloadText } from '../backup.js';
@@ -78,7 +79,7 @@ export function open(context) {
       <button class="ai-ob-close" title="${t('Cerrar')}" aria-label="${t('Cerrar')}">${icon('xmark', { size: 'lg' })}</button>
       <div class="ai-ob-body"></div>
     </div>`;
-  document.body.appendChild(overlay);
+  Dock.present(overlay);
   // Cerrar el modal ya NO cancela la generación (F4): el trabajo sigue en segundo plano y
   // el chip de jobs-ui avisa al terminar. Para cancelar de verdad está la × del chip.
   overlay.addEventListener('mousedown', (e) => { if (e.target === overlay) closeModal(); });
@@ -98,7 +99,7 @@ function onKey(e) {
 
 function closeModal() {
   document.removeEventListener('keydown', onKey);
-  if (overlay) { overlay.remove(); overlay = null; }
+  Dock.dismiss(overlay); overlay = null;
   if (unsubJobs) { unsubJobs(); unsubJobs = null; }
   generating = false;
 }

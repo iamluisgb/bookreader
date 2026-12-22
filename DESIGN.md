@@ -59,7 +59,7 @@ Nombres por **rol**, nunca por valor ni por pantalla (`--text-soft`, no `--gray-
 | Elevación | `--shadow-1/2/3`, `--shadow` | |
 | Radios | `--r-xs 4` · `--r-sm 8` · `--r-md 10` · `--r-lg 14` · `--r-xl 20` · `--r-pill` | `0` y `50%` (círculos) se permiten |
 | Espacio | `--s-1..8` (4, 8, 12, 16, 20, 24, 32, 40) | |
-| Letra | `--font-ui` (sistema), `--font-reader` (serif del libro), `--font-display` (Source Serif 4, marca), `--font-mono` | la serif de display es para la landing; dentro de la app la única serif es la del libro |
+| Letra | `--font-ui` (sistema), `--font-reader` (serif del libro), `--font-display` (Source Serif 4, marca), `--font-mono` | la serif de display es la voz de lo que habla DEL libro: landing, Studio y resúmenes. Los controles, siempre `--font-ui` |
 | Escala | `--fs-2xs 11` · `--fs-xs 12` · `--fs-sm 13` · `--fs-md 14` · `--fs-lg 16` · `--fs-xl 20` · `--fs-2xl 26` · `--fs-3xl 30` | ni un tamaño fuera de la escala (excepciones con nombre en el test) |
 | Capas | `--z-content 20` · `--z-chrome 40` · `--z-scrim 90` · `--z-panel 100` · `--z-popover 200` · `--z-modal 300` · `--z-overlay 400` · `--z-tooltip 500` · `--z-toast 600` · `--z-status 900` · `--z-picker 1000` · `--z-dialog 3000` · `--z-screen 9000` | variantes dentro de una capa: `calc(var(--z-popover) + 50)`. Dentro de un componente, enteros 1–10 |
 | Motion | `--ease`, `--ease-out-soft`, `--transition-fast/normal/panel` | respetar `prefers-reduced-motion` |

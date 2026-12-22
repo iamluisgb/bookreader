@@ -51,7 +51,7 @@ export function setAiMax(on) {
 
 // Algo modal o flotante abierto encima: su Esc va primero.
 const somethingOnTop = () => !!document.querySelector(
-  '.dlg-overlay, [aria-modal="true"], .lib-menu, .reader-more-menu, .reading-pop:not([hidden]), .mm-card, .ig-card');
+  '.dlg-overlay, [aria-modal="true"], .lib-menu, .reader-more-menu, .reading-pop:not([hidden]), .mm-card, .ig-card, .is-docked');
 
 export function initAiMax() {
   document.getElementById('ai-max')?.addEventListener('click', () => setAiMax(!isAiMax()));

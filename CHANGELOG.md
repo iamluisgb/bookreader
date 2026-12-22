@@ -3,6 +3,16 @@
 Registro histórico de lo entregado. Lo **pendiente** vive en [`BACKLOG.md`](BACKLOG.md).
 Los IDs (`E*`, `F*`, `T*`, `B*`) se conservan para trazar con el histórico de git.
 
+## 2026-12-22 — Studio con vistas previas, y los artefactos al lado del libro
+
+- Resumen, mapa, infografía, tarjetas y «Explícamelo tú» se abren dentro del panel del agente, que se
+  ensancha: una cita mueve el libro y el artefacto sigue a la vista (en móvil la hoja baja a media altura).
+  «Ver a pantalla completa» los saca al diálogo de siempre. `app/js/ai/dock.js`.
+- Studio: una fila para crear, la pregunta que toca hoy y una galería donde cada pieza enseña su contenido
+  (`studio-preview.js`). Lo que habla del libro va en `--font-display`.
+- Mapa: el encuadre sigue al tamaño del lienzo hasta que el lector lo mueve.
+- `tests/dock.spec.ts`. Service worker v306.
+
 ## 2026-12-22 — Libros que no se abrían por el índice, y páginas vacías
 
 - Índice: en los EPUB que escriben sus rutas con `%20` o acentos codificados (o sin subcarpeta), pulsar un

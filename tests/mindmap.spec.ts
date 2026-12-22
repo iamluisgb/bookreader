@@ -104,7 +104,8 @@ test('clic en una hoja abre su detalle, y desde ahí salta al libro', async ({ p
   await expect(pop).toBeVisible();
   await expect(pop.locator('blockquote')).toBeVisible();   // la cita real del pasaje
   await pop.locator('.mm-pop-act[data-act="cite"]').click();
-  await expect(page.locator('#ai-mindmap')).toHaveCount(0);
+  await expect(page.locator('g.ai-cite-hl')).not.toHaveCount(0);
+  await expect(page.locator('#ai-panel #ai-mindmap')).toBeVisible();   // acoplado (ai/dock.js)
 });
 
 // Reabrir un mapa YA generado entra por `renderResult` sin pasar por el setup, que era el
@@ -383,13 +384,14 @@ test('el formato Vertical repinta el mapa a un lado, y el lienzo usa la pantalla
   await page.waitForSelector('#ai-mindmap', { timeout: 5000 });
   await page.click('#mm-generate');
   await page.waitForSelector('.mm-canvas svg', { timeout: 20000 });
+  await page.click('#ai-mindmap .dock-expand');   // al lado del libro es estrecho: siempre a un lado
   const sides = () => page.evaluate(() => {
     const root = document.querySelector('.mm-node.mm-root, .mm-node[data-id="r"]') as SVGGraphicsElement | null;
     const rx = root ? root.getBoundingClientRect().x : 0;
     const xs = [...document.querySelectorAll('.mm-branch')].map(b => b.getBoundingClientRect().x);
     return new Set(xs.map(x => (x > rx ? 'der' : 'izq'))).size;
   });
-  expect(await sides()).toBe(2);
+  await expect.poll(sides).toBe(2);
   await page.click('.mm-format button[data-f="portrait"]');
   await expect.poll(sides).toBe(1);
   // La raíz va ARRIBA, encima de todas las ramas: a media altura quedaba fuera de la vista.

@@ -15,6 +15,7 @@ import { getTemplate, objectiveTemplates, isValidField, aiWritableFields, isAiWr
 import { icon } from '../ui/icons.js';
 import { t } from '../i18n.js';
 import { initAiMax, setAiMax } from './maximize.js';
+import * as Dock from './dock.js';
 import { diagramCode, hydrateDiagrams } from './diagram.js';
 import * as Hints from '../ui/hints.js';
 import { escapeHtml } from '../ui/escape.js';
@@ -739,6 +740,7 @@ function clearRef() {
 }
 
 function showView(view) {
+  Dock.closeDocked();   // cambiar de vista (o preguntar por un pasaje) deja ver lo que se pide
   els.tabs.querySelectorAll('.ai-tab').forEach(b => b.classList.toggle('active', b.dataset.view === view));
   els.chatView.classList.toggle('active', view === 'chat');
   els.noteView.classList.toggle('active', view === 'notebook');

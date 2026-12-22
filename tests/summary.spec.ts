@@ -80,12 +80,13 @@ test('el modo Breve produce lista plana sin secciones de marco', async ({ page }
   await expect(page.locator('.sum-doc')).not.toContainText('Ideas principales');   // Breve no usa framing
 });
 
-test('clic en una cita del resumen salta al libro y cierra el modal', async ({ page }) => {
+test('clic en una cita del resumen salta al libro y el resumen sigue a su lado', async ({ page }) => {
   await setup(page);
   await openFromStudio(page, 'summary');
   await page.waitForSelector('#ai-summary', { timeout: 5000 });
   await page.click('#sum-generate');
   await page.waitForSelector('.sum-doc .ai-cite', { timeout: 20000 });
   await page.locator('.sum-doc .ai-cite').first().click();
-  await expect(page.locator('#ai-summary')).toHaveCount(0);   // el modal se cierra al navegar
+  await expect(page.locator('g.ai-cite-hl')).not.toHaveCount(0);
+  await expect(page.locator('#ai-panel #ai-summary .sum-doc')).toBeVisible();   // acoplado (ai/dock.js)
 });

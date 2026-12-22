@@ -87,8 +87,8 @@ test.describe('P29 · infografía de punta a punta', () => {
 
     // El Studio ofrece el tipo nuevo junto a resumen y mapa.
     await page.click('.ai-tab[data-view="studio"]');
-    await expect(page.locator('.studio-empty [data-act="gen"][data-kind="infographic"]')).toBeVisible();
-    await page.click('.studio-empty [data-act="gen"][data-kind="infographic"]');
+    await expect(page.locator('.studio-make [data-act="gen"][data-kind="infographic"]')).toBeVisible();
+    await page.click('.studio-make [data-act="gen"][data-kind="infographic"]');
 
     // Setup → generar → carrusel (el formato por defecto, IG2) → póster.
     await page.waitForSelector('#ig-generate', { timeout: 5000 });
@@ -175,7 +175,7 @@ test.describe('P29 · infografía de punta a punta', () => {
     await expect(page.locator('#ai-status')).toContainText('Listo', { timeout: 30000 });
 
     await page.click('.ai-tab[data-view="studio"]');
-    await page.click('.studio-empty [data-act="gen"][data-kind="infographic"]');
+    await page.click('.studio-make [data-act="gen"][data-kind="infographic"]');
     await page.waitForSelector('#ig-scope', { timeout: 5000 });
 
     // Como en el resumen: «Libro entero» por defecto y un capítulo por opción.
@@ -226,7 +226,7 @@ test.describe('P29 · infografía de punta a punta', () => {
     await page.click('#ai-ob-start');
     await expect(page.locator('#ai-status')).toContainText('Listo', { timeout: 30000 });
     await page.click('.ai-tab[data-view="studio"]');
-    await page.click('.studio-empty [data-act="gen"][data-kind="infographic"]');
+    await page.click('.studio-make [data-act="gen"][data-kind="infographic"]');
     await page.waitForSelector('#ig-generate', { timeout: 5000 });
     await page.click('#ig-generate');
     await expect(page.locator('#ig-slides .ig-slide svg').first()).toBeVisible({ timeout: 30000 });

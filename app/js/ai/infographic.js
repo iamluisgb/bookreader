@@ -24,6 +24,7 @@ import { posterFaceCss } from '../ui/svg-fonts.js';
 import { rasterizeSvg } from '../ui/svg-raster.js';
 import { icon } from '../ui/icons.js';
 import { escapeHtml } from '../ui/escape.js';
+import * as Dock from './dock.js';
 import { getBook } from '../library/store.js';
 
 const KIND = 'infographic';
@@ -60,7 +61,7 @@ export function open(context) {
       <button class="ai-ob-close" title="${t('Cerrar')}" aria-label="${t('Cerrar')}">${icon('xmark', { size: 'lg' })}</button>
       <div class="ai-ob-body"></div>
     </div>`;
-  document.body.appendChild(overlay);
+  Dock.present(overlay);
   overlay.addEventListener('mousedown', (e) => {
     if (e.target === overlay) closeModal();
   });
@@ -83,11 +84,12 @@ function route() {
 }
 
 function closeModal() {
+  document.removeEventListener('keydown', onKey);
   if (runUnsub) {
     runUnsub();
     runUnsub = null;
   }
-  if (overlay) overlay.remove();
+  Dock.dismiss(overlay);
   overlay = null;
 }
 

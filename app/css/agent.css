@@ -330,7 +330,6 @@ body.ai-open .reader-main { margin-right: var(--ai-panel-width); }
 
 /* ==== Studio: galería per-libro de artefactos (historial de resúmenes/mapas + flashcards) ==== */
 #ai-view-studio { overflow-y: auto; padding: 14px 16px; }
-.studio-book { font-size: var(--fs-sm); font-weight: 600; color: var(--text); margin-bottom: 8px; }
 .studio-hint { font-size: var(--fs-xs); color: var(--text-soft); margin: 2px 0 8px; line-height: 1.45; }
 .studio-group { margin-bottom: 18px; }
 .studio-group-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
@@ -342,59 +341,9 @@ body.ai-open .reader-main { margin-right: var(--ai-panel-width); }
   border: 1px solid var(--accent); border-radius: var(--r-pill); background: transparent; color: var(--accent);
 }
 .studio-new:hover { background: var(--accent-soft); }
-/* Tarjeta de artefacto: zona clicable (abrir) + botón borrar */
-.studio-card {
-  display: flex; align-items: stretch; gap: 4px; margin-bottom: 8px;
-  border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface-1);
-  overflow: hidden;
-}
-.studio-card-main {
-  flex: 1; min-width: 0; text-align: left; cursor: pointer;
-  background: none; border: none; padding: 12px 14px; color: var(--text);
-}
-.studio-card-main:hover { background: var(--surface-3); }
-.studio-del {
-  flex: none; width: 40px; display: inline-flex; align-items: center; justify-content: center;
-  background: none; border: none; border-left: 1px solid var(--border); color: var(--text-soft); cursor: pointer;
-}
-.studio-del:hover { background: var(--surface-3); color: var(--danger); }
 .studio-meta { font-size: var(--fs-sm); color: var(--text-soft); margin: 0; line-height: 1.4; }
 .studio-value { font-size: var(--fs-sm); color: var(--text-soft); margin: 0; line-height: 1.45; }
-/* Invitación (tipo sin artefactos aún) */
-.studio-empty {
-  flex-direction: column; align-items: flex-start; gap: 10px; padding: 12px 14px;
-  background: var(--surface-0); border-style: dashed;
-}
-.studio-gen {
-  padding: 6px 14px; font-size: var(--fs-sm); cursor: pointer;
-  display: inline-flex; align-items: center; gap: 5px;
-  border: 1px solid var(--accent); border-radius: var(--r-sm);
-  background: transparent; color: var(--accent); font-weight: 600;
-}
-.studio-gen:hover { background: var(--accent-soft); }
 .studio-link { background: none; border: none; color: var(--accent); cursor: pointer; font: inherit; font-size: inherit; padding: 0 0 0 2px; }
-/* Fila de mazo (grupo Flashcards): nombre + contador, mismas .studio-card que los artefactos */
-.studio-deck-name { display: block; font-size: var(--fs-sm); font-weight: 600; color: var(--text); margin-bottom: 2px; }
-/* La fila del mazo se estudia al pulsarla: sin esta pista, la fila parece solo informativa. */
-.studio-deck-go {
-  margin-left: auto; display: inline-flex; align-items: center; gap: 5px;
-  font-size: var(--fs-xs); font-weight: 600; color: var(--accent); white-space: nowrap;
-}
-/* «Estudiar todo · N» es LA acción del grupo cuando hay vencidas: relleno acentuado
-   para que no compita con las secundarias (Nuevo / Gestionar / Estudiar por mazo). */
-.studio-gen.studio-all {
-  justify-content: center; background: var(--accent); border-color: var(--accent);
-  color: var(--on-accent); font-weight: 600;
-}
-.studio-gen.studio-all:hover { filter: brightness(1.06); }
-.studio-deck-summary { margin: 0 2px 8px; }
-.studio-manage {
-  display: inline-flex; align-items: center; cursor: pointer; margin-top: 2px;
-  padding: 5px 12px; font-size: var(--fs-sm); font-weight: 600;
-  border: 1px solid var(--border); border-radius: var(--r-sm);
-  background: transparent; color: var(--text-soft);
-}
-.studio-manage:hover { background: var(--surface-3); color: var(--text); }
 /* Estados en curso / error, dentro del grupo del tipo */
 .studio-running, .studio-error { flex-direction: column; align-items: stretch; gap: 8px; padding: 12px 14px; }
 .studio-errmsg { color: var(--danger); }
@@ -599,6 +548,70 @@ body.ai-open .reader-main { margin-right: var(--ai-panel-width); }
 /* Conversación huérfana (plantilla eliminada tras consolidar a T1–T5). */
 .ai-nb-orphan { text-align: center; color: var(--text-soft); font-size: var(--fs-md); padding: 24px 12px; }
 .ai-nb-orphan p { margin-bottom: 14px; }
+
+/* ---- Artefactos al lado del libro (ai/dock.js) ------------------------------------------
+   El mismo overlay de siempre, dentro del panel del agente. El panel se ensancha (nunca por
+   debajo de lo que el lector eligió con el tirador) y el libro se repagina al lado. */
+body.ai-dock { --ai-panel-width: max(var(--ai-dock-w, 400px), min(600px, 46vw)); }
+body.ai-dock #ai-panel .panel-resizer { display: none; }
+.dock-head { display: contents; }
+.dock-title { display: none; }
+.dock-expand {
+  position: absolute; top: 16px; right: 60px; z-index: 2;
+  width: 36px; height: 36px; display: inline-flex; align-items: center; justify-content: center;
+  border: none; border-radius: 50%; background: var(--surface-3); color: var(--text-soft); cursor: pointer;
+  transition: background var(--transition-fast), color var(--transition-fast);
+}
+.dock-expand:hover { background: var(--border); color: var(--text); }
+.ai-onboarding.is-docked {
+  position: absolute; inset: 0; z-index: 5; padding: 0;
+  align-items: stretch; background: var(--surface-1);
+}
+.ai-onboarding.is-docked .ai-ob-card {
+  display: flex; flex-direction: column;
+  max-width: none; width: 100%; max-height: none; height: 100%; padding: 0;
+  border: none; border-radius: 0; box-shadow: none; overflow: hidden;
+}
+.is-docked .dock-head {
+  display: flex; align-items: center; gap: var(--s-2); flex: none;
+  min-height: var(--header-height); padding: 0 var(--s-3);
+  border-bottom: 1px solid var(--border-soft);
+}
+.is-docked .dock-title {
+  display: block; flex: 1; min-width: 0; font-size: var(--fs-md); font-weight: 600;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+/* Si lo primero del cuerpo ya es el título, la cabecera no lo repite. */
+.is-docked .dock-head:has(+ .ai-ob-body > h2:first-child) .dock-title { visibility: hidden; }
+.is-docked :is(.ai-ob-close, .dock-expand) { position: static; flex: none; background: none; }
+.is-docked :is(.ai-ob-close, .dock-expand):hover { background: var(--surface-3); }
+.ai-onboarding.is-docked .ai-ob-body {
+  flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+  padding: var(--s-5) var(--s-6) calc(var(--s-7) + env(safe-area-inset-bottom));
+}
+/* La flecha de la cabecera ya vuelve; «Volver» a la configuración es lo mismo que «Regenerar». */
+.is-docked .sum-resulthead > .ai-ob-back { display: none; }
+.is-docked .sum-resulthead { float: right; margin-left: var(--s-3); padding: 6px 0; }
+.is-docked .sum-resulthead .fc-txt-btn { font-size: var(--fs-sm); }
+.is-docked .mm-stage { clear: right; }
+.is-docked .mm-canvas { height: max(320px, calc(100dvh - 330px)); }
+.is-docked .ig-stage { max-height: max(320px, calc(100dvh - 290px)); }
+@media (min-width: 1024px) {
+  /* La esquina es del ✦, como en la barra del agente. */
+  .is-docked .dock-head { padding-right: calc(var(--agent-rail-w, 0px) + 16px); }
+}
+@media (min-width: 768px) and (max-width: 1023px) {
+  /* En tableta el agente tapa el libro; un artefacto, no: se reparten la pantalla. */
+  body.ai-dock { --ai-panel-width: 50vw; }
+  body.ai-open.ai-dock #ai-panel { width: var(--ai-panel-width); }
+  body.ai-open.ai-dock .reader-main { margin-right: var(--ai-panel-width); }
+}
+@media (max-width: 767px) {
+  .ai-onboarding.is-docked { top: 26px; }   /* el tirador de la hoja sigue a mano */
+  .dock-expand { display: none; }
+  .ai-onboarding.is-docked .ai-ob-body { padding-left: var(--s-4); padding-right: var(--s-4); }
+  .is-docked .mm-canvas { height: max(260px, calc(var(--ai-sheet-h, 92dvh) - 300px)); }
+}
 
 /* ---- Flashcards para Anki (modal, reusa el patrón del onboarding) ---- */
 .fc-card { max-width: 640px; max-height: 90vh; overflow-y: auto; }

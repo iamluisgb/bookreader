@@ -1665,7 +1665,6 @@ body { font-family: var(--font-ui); -webkit-font-smoothing: antialiased; }
 .btn:disabled { opacity: 0.4; cursor: default; transform: none; }
 .primary-btn { padding: 10px 18px; font-size: var(--fs-md); }
 .lib-upload { border-radius: var(--r-pill); }
-.studio-gen { border-radius: var(--r-pill); padding: 7px 14px; }
 .studio-new { border-radius: var(--r-pill); }
 
 /* Foco visible y consistente en todo lo pulsable. */
@@ -1873,39 +1872,105 @@ body:not(.ai-open) #ai-panel { box-shadow: none; }
 .ai-send:disabled { opacity: 0.35; cursor: default; transform: none; }
 @media (pointer: coarse) { .ai-composer .ai-compose-box textarea { font-size: var(--fs-lg); } }
 
-/* Studio en mosaico: cada tipo es una baldosa; con historial, ocupa el ancho entero. */
-.studio-book { font-size: var(--fs-sm); color: var(--text-soft); font-weight: 500; margin-bottom: 12px; }
-.studio-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px; }
-.studio-group {
-  margin: 0; padding: 14px;
-  display: flex; flex-direction: column; gap: 8px;
-  background: var(--surface-0);
-  border: 1px solid var(--border-soft);
-  border-radius: var(--r-lg);
-  box-shadow: var(--shadow-1);
+/* ---- Studio: crear, lo de hoy y la galería (ai/studio.js) -------------------------------- */
+.studio-make { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin-bottom: var(--s-4); }
+.studio-make .studio-gen {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+  min-width: 0; min-height: 64px; padding: var(--s-2) 2px; cursor: pointer;
+  background: var(--surface-2); color: var(--text);
+  border: 1px solid var(--border); border-radius: var(--r-md);
+  transition: border-color var(--transition-fast), background var(--transition-fast);
 }
-.studio-group--wide { grid-column: 1 / -1; }
-.studio-group-head { margin: 0; }
-.studio-ico {
-  width: 30px; height: 30px; border-radius: var(--r-sm);
-  display: inline-flex; align-items: center; justify-content: center;
-  background: var(--accent-soft); color: var(--accent);
+.studio-make .studio-gen:hover { border-color: var(--text-faint); background: var(--surface-3); }
+.studio-gen-name { font-size: var(--fs-xs); font-weight: 600; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+/* Sin nada creado todavía: la misma fila, en lista y explicada. */
+.studio-make.is-first { grid-template-columns: 1fr; gap: var(--s-2); }
+.is-first .studio-gen {
+  display: grid; grid-template-columns: 24px 1fr; justify-items: start; align-items: center;
+  column-gap: var(--s-3); row-gap: 2px; padding: var(--s-3) var(--s-4); text-align: left;
 }
-.studio-group-name { font-size: var(--fs-md); }
-.studio-card { border: none; background: transparent; margin: 0; }
-.studio-empty { padding: 0; gap: 10px; flex: 1; border: none; background: transparent; }
-.studio-empty .studio-value { flex: 1; }
-.studio-generated { background: var(--surface-1); border-radius: var(--r-md); }
-.studio-generated + .studio-generated { margin-top: 6px; }
-.studio-del { border-left: none; }
-/* P43 · Botón de la matriz en la fila del mazo: icono y palabra, porque solo el icono no se
-   entendía como «practicar». Mismo acento que «Estudiar», que es la otra acción de la fila. */
+.is-first .studio-gen .icon { grid-row: 1 / 3; }
+.is-first .studio-gen-name { font-size: var(--fs-md); }
+
+/* Lo de hoy: tinta (como la acción principal), con la pregunta en serif. La
+   segunda carta asoma por debajo: es un mazo. */
+.studio-today {
+  display: flex; align-items: center; gap: var(--s-4); margin: 0 0 var(--s-5); padding: var(--s-4) var(--s-4) var(--s-4) var(--s-5);
+  background: var(--btn-bg); color: var(--btn-ink); border-radius: var(--r-lg);
+  box-shadow: 0 6px 0 -2px color-mix(in srgb, var(--btn-bg) 55%, var(--surface-1));
+}
+.studio-today-body { flex: 1; min-width: 0; }
+.studio-today-q {
+  margin: 0 0 6px; font-family: var(--font-display); font-size: var(--fs-xl); line-height: 1.3; text-wrap: balance;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden;
+}
+.studio-today-n { margin: 0; font-size: var(--fs-sm); opacity: 0.75; }
+.studio-today-go {
+  flex: none; min-height: 40px; padding: 0 var(--s-4); cursor: pointer; border: none; border-radius: var(--r-pill);
+  background: var(--brand); color: var(--on-brand); font-size: var(--fs-md); font-weight: 600;
+}
+.studio-today-go:hover { filter: brightness(1.08); }
+
+.studio-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(158px, 1fr)); gap: var(--s-3); align-items: start; }
+.studio-card { position: relative; display: flex; background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--r-lg); overflow: hidden; }
+.studio-card-main { flex: 1; min-width: 0; padding: var(--s-3) 14px; text-align: left; cursor: pointer; background: none; border: none; color: var(--text); }
+.studio-deck-name { display: block; font-size: var(--fs-sm); font-weight: 600; color: var(--text); }
+.studio-running, .studio-error { margin-bottom: var(--s-4); }
+.studio-gallery .studio-card { flex-direction: column; transition: border-color var(--transition-fast), box-shadow var(--transition-fast); }
+.studio-gallery .studio-card:hover { border-color: var(--text-faint); box-shadow: var(--shadow-2); }
+.studio-gallery .studio-card-main { display: flex; flex-direction: column; padding: 0; }
+.studio-card-foot { display: block; width: 100%; padding: 10px 40px 12px 12px; }
+.studio-card-foot .studio-deck-name { overflow-wrap: anywhere; }
+.studio-card-foot .studio-meta { display: block; margin-top: 2px; font-size: var(--fs-xs); color: var(--text-soft); }
+.studio-del {
+  position: absolute; right: 4px; bottom: 6px; width: 36px; height: 36px;
+  display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+  background: none; border: none; border-radius: var(--r-sm); color: var(--text-faint);
+}
+.studio-del:hover { background: var(--surface-3); color: var(--danger); }
+.studio-practices { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 40px 12px 12px; }
 .studio-practice {
-  flex: none; display: inline-flex; flex-direction: column; align-items: center; justify-content: center;
-  gap: 2px; padding: 0 var(--s-2); background: none; border: none; cursor: pointer;
-  color: var(--accent); font-size: var(--fs-xs); font-weight: 600;
+  display: inline-flex; align-items: center; gap: 5px; min-height: 32px; padding: 0 10px; cursor: pointer;
+  background: var(--fill); color: var(--text); border: none; border-radius: var(--r-pill);
+  font-size: var(--fs-xs); font-weight: 600;
 }
-.studio-practice:hover { background: var(--surface-3); }
+.studio-practice:hover { background: var(--fill-strong); }
+.studio-foot { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--s-2); margin-top: var(--s-4); }
+.studio-foot .studio-meta { font-size: var(--fs-xs); }
+.studio-manage {
+  padding: 6px 0; background: none; border: none; cursor: pointer;
+  color: var(--text); font-size: var(--fs-sm); font-weight: 600; text-decoration: underline; text-underline-offset: 3px;
+}
+
+/* Vistas previas (ai/studio-preview.js). Cada tipo, su forma y su tono. */
+.sp { display: block; width: 100%; height: 138px; overflow: hidden; position: relative; }
+.sp .sp-text { display: block; font-family: var(--font-display); font-size: var(--fs-md); line-height: 1.45; }
+.sp-sheet { padding: 14px 14px 0; background: color-mix(in srgb, var(--series-2) 14%, var(--surface-2)); }
+.sp-sheet .sp-text { height: 100%; mask-image: linear-gradient(black 45%, transparent 96%); -webkit-mask-image: linear-gradient(black 45%, transparent 96%); }
+.sp-map { background: color-mix(in srgb, var(--series-1) 13%, var(--surface-2)); }
+.sp-map svg { display: block; width: 100%; height: 100%; }
+.sp-map path { fill: none; stroke-width: 3; }
+.sp-map text { font-size: var(--fs-2xs); font-weight: 600; text-anchor: middle; fill: var(--text); font-family: var(--font-ui); }
+.sp-c1 { --sp-c: var(--series-2); } .sp-c2 { --sp-c: var(--series-1); }
+.sp-c3 { --sp-c: var(--series-3); } .sp-c4 { --sp-c: var(--series-4); }
+.sp-map path { stroke: var(--sp-c); }
+.sp-map rect { fill: color-mix(in srgb, var(--sp-c, var(--text)) 32%, var(--surface-2)); }
+.sp-map .sp-hub { fill: var(--btn-bg); }
+.sp-map .sp-hub-t { fill: var(--btn-ink); }
+.sp-poster { padding: 14px; background: var(--sp-bg, var(--fill)); color: var(--sp-ink, var(--text)); }
+.sp-poster .sp-title { display: block; margin-bottom: 6px; font-family: var(--font-display); font-size: var(--fs-xl); font-weight: 600; line-height: 1.15; }
+.sp-poster .sp-text { font-size: var(--fs-sm); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
+.sp-card { display: flex; align-items: center; padding: 14px; background: color-mix(in srgb, var(--series-5) 18%, var(--surface-2)); }
+.sp-sheetlet {
+  flex: 1; min-width: 0; padding: 12px 14px; background: var(--surface-2); border-radius: var(--r-md);
+  box-shadow: 5px 5px 0 color-mix(in srgb, var(--series-5) 38%, var(--surface-2));
+}
+.sp-card .sp-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; line-height: 1.4; }
+
+/* Lo que llegó en un dossier (share/studio-shared.js): agrupado por quién lo manda. */
+.studio-shared { margin: var(--s-5) 0 0; padding-top: var(--s-4); border-top: 1px solid var(--border-soft); }
+.studio-shared .studio-card { margin-top: var(--s-2); }
+.studio-ico { color: var(--text-soft); }
 
 /* Aviso de una vez (coachmark): tinta, como un tooltip del sistema. */
 .ai-coachmark { border-radius: var(--r-md); }
