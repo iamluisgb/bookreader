@@ -16,6 +16,12 @@ fotografía. Aquí está la escena, para poder cambiar un libro, la luz o el enc
 5. `node a-webp.js f_m movil 1300 1238` y `node a-webp.js f_d ancha 1238 1178` los pasan a WebP y
    escriben la posición del recorte.
 
+## En inglés
+
+`/` lleva sus propias fotos en `estante-en/` y `capas-en/`. Los mismos pasos con `LENG=en` delante de cada
+orden de `escena.py`, `capas.py`, `a-webp.js` y `capas-a-web.js`, y `node impresos.js en`. `libros.py` y
+`lomos.js` ya sacan los dos estantes. Las medidas de los libros son las mismas: `.fin-libro` no cambia.
+
 # Cabecera y sección «capas»
 
 Misma mesa de roble y misma ventana. `base.py` tiene los materiales, el libro abierto, la luz y la función
