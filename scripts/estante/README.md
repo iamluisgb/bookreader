@@ -1,0 +1,17 @@
+# Estante final de la portada
+
+La foto del cierre (`assets/landing/portada/estante/`) es un render de Blender (Cycles), no una
+fotografía. Aquí está la escena, para poder cambiar un libro, la luz o el encuadre.
+
+1. `python3 get.py` baja a `tex/` las texturas y el entorno de Poly Haven (CC0). Crea antes `tex/`.
+2. `python3 libros.py` escribe `libros.json`: título, medidas, encuadernación, color y tinta.
+3. `node lomos.js` pinta cada lomo en `tex/lomo_<id>.png` con Playwright (blanco = tinta u oro).
+4. `escena.py`, con Python 3.13 y `bpy==5.3.1`, hace el render. Móvil y escritorio:
+
+       LOTE=f_m LIM=5 N=10 python escena.py x.png 1000 1300 130 movil todo 0
+       LOTE=f_d LIM=5 N=10 python escena.py x.png 2200 1238 110 ancha todo 0
+
+   Salen `_sol` y `_cielo` (la misma escena con y sin sol), diez recortes del libro de Cajal
+   saliendo del estante y un `.json` con el sitio del recorte, que va en `.fin-libro` de `portada.css`.
+5. `node a-webp.js f_m movil 1300 1238` y `node a-webp.js f_d ancha 1238 1178` los pasan a WebP y
+   escriben la posición del recorte.
