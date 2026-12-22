@@ -120,7 +120,7 @@ test.describe('F3: cabecera móvil a dieta', () => {
     await expect(page.locator('.reader-more-menu [data-act="bookmark"]')).toHaveText('Página marcada');
     await page.locator('.reader-more-menu [data-act="search"]').click();
     await expect(page.locator('#sidebar')).toHaveClass(/open/);
-    await expect(page.locator('#tab-search')).toBeVisible();
+    await expect(page.locator('#search-input')).toBeFocused();
   });
 
   test('tocar el capítulo del pie abre el índice', async ({ page }) => {
