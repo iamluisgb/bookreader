@@ -7,6 +7,7 @@ Los IDs (`E*`, `F*`, `T*`, `B*`) se conservan para trazar con el histórico de g
 
 - La cabecera y la sección de capas son renders (`scripts/estante/abierto.py`, `capas.py`); el texto del libro
   sigue siendo HTML.
+- Estante final: *La Odisea* ocupa el sitio de *Pro Git*, que no pegaba entre los clásicos.
 - Biblioteca (`torre.js`): lomos curvos con tela, cuero y madera (`scripts/estante/texturas.py`), lámpara con
   sombras, y solo se dibuja cuando algo se mueve.
 - Buscar enseña **todos** los resultados: lista con autor, idioma y «Leer», castellano primero, y los mismos
