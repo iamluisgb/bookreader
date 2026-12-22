@@ -3,6 +3,15 @@
 Registro histórico de lo entregado. Lo **pendiente** vive en [`BACKLOG.md`](BACKLOG.md).
 Los IDs (`E*`, `F*`, `T*`, `B*`) se conservan para trazar con el histórico de git.
 
+## 2026-12-22 — Portada nueva en español y primer minuto de la app
+
+- `/es/` cambia entera: lees un párrafo de Cajal, bajas, y al final te lo pregunta. La tarjeta se guarda en
+  la app con un toque. Código en `assets/landing/portada/`; el estante final es un render (`scripts/estante/`).
+  La portada en inglés sigue siendo la anterior. `/es/` ya no cambia de libro con `?para=` ni de tema.
+- Al abrir una muestra por primera vez, la app propone qué hacer (`app/js/primer-minuto.js`) y acepta
+  `&tarjeta=` para guardar la tarjeta de la portada. Service worker v304.
+- El test del outline del BOE esperaba un dato antes de que se guardara: ahora lo espera.
+
 ## 2026-12-21 — The Time Machine no se ofrece hasta 2027 (P40)
 
 - H. G. Wells murió en agosto de 1946: en España sus obras no son de dominio público hasta el 1-ene-2027.

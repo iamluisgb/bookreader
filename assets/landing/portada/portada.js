@@ -125,7 +125,7 @@ const muestraFicha = (l) => { ficha.hidden = !l; if (!l) return; $('.ficha-t').t
 new IntersectionObserver(async ([e], o) => {
   if (!e.isIntersecting) return; o.disconnect();
   try {
-    const { crearTorre } = await import('./torre.js'); await document.fonts?.load('600 30px "Source Serif 4"').catch(() => {});
+    const { crearTorre } = await import('./torre.js?v=20261222a'); await document.fonts?.load('600 30px "Source Serif 4"').catch(() => {});
     torre = await crearTorre($('#torre'), { base: new URL('../../muestra/', import.meta.url).href, alElegir: muestraFicha, quieto });
     if (!torre) throw new Error('sin WebGL2'); window.__torre = torre; if (quieto) torre.progreso(0.7); pinta();
   } catch (err) { console.warn('torre:', err); document.documentElement.classList.add('sin-gl'); }
@@ -160,12 +160,13 @@ $('#retar').addEventListener('click', async () => {
 });
 
 /* ---- Lista de espera de Plus ---- */
+// En el dominio propio, por él (algunos bloqueadores cortan workers.dev); en local, directo.
+const ESPERA = location.hostname === 'bookreader.raiatech.com' ? '/api/waitlist' : 'https://bookreader-sync.luisgonzalezb93.workers.dev/v1/waitlist';
 $('#plusForm').addEventListener('submit', async (e) => {
   e.preventDefault(); const f = e.target, m = $('#plusMsg'), b = $('button', f), mail = f.email.value.trim();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(mail)) { m.textContent = 'Ese email no parece correcto.'; f.email.focus(); return; }
-  if (location.hostname !== 'bookreader.raiatech.com') { m.textContent = 'Maqueta: aquí no se guarda nada.'; return; }
   b.disabled = true;
-  try { const x = await fetch('/api/waitlist', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: mail, lang: 'es', want: '', website: f.website.value }) }); if (!x.ok) throw new Error(x.status); m.textContent = 'Hecho. Te escribiremos una vez, cuando salga Plus.'; mide('Waitlist', { want: 'none' }); } catch { m.textContent = 'No se pudo guardar. Inténtalo en un minuto.'; b.disabled = false; }
+  try { const x = await fetch(ESPERA, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: mail, lang: 'es', want: '', website: f.website.value }) }); if (!x.ok) throw new Error(x.status); m.textContent = 'Hecho. Te escribiremos una vez, cuando salga Plus.'; mide('Waitlist', { want: 'none' }); } catch { m.textContent = 'No se pudo guardar. Inténtalo en un minuto.'; b.disabled = false; }
 });
 
 /* ---- Estante final: una foto renderizada (scripts/estante). El sol entra con el scroll y el libro

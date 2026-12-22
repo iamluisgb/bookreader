@@ -27,11 +27,10 @@ test.describe('landing · un libro por público', () => {
     expect(await page.evaluate(() => window.scrollY)).toBe(0);
   });
 
-  test('?para= abre directamente ese libro, también tras la redirección a /es/', async ({ browser }) => {
-    const ctx = await browser.newContext({ locale: 'es-ES' });
+  test('?para= abre directamente ese libro', async ({ browser }) => {
+    const ctx = await browser.newContext({ locale: 'en-US' });
     const page = await ctx.newPage();
     await page.goto(BASE + '/?para=certificaciones');
-    await expect(page).toHaveURL(BASE + '/es/?para=certificaciones');
     await expect(page.locator('.picker button[data-book="aws"]')).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('#bk-q')).toContainText('Standard-IA');
     await ctx.close();

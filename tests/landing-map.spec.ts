@@ -41,7 +41,7 @@ test.describe('landing · diagrama, práctica y manifiesto', () => {
 
   test('sin movimiento, las barras de memoria se ven llenas', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await page.goto(BASE + '/es/?lang=es');
+    await page.goto(BASE + '/?lang=en');
     const w = await page.locator('#quiz .mem-bar i').first().evaluate((el) => el.getBoundingClientRect().width);
     expect(w).toBeGreaterThan(20);
     await expect(page.locator('#quiz .quiz-opt')).toHaveCount(4);
@@ -53,19 +53,19 @@ test.describe('landing · diagrama, práctica y manifiesto', () => {
       sent = JSON.parse(route.request().postData() || '{}');
       await route.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true}' });
     });
-    await page.goto(BASE + '/es/?lang=es');
+    await page.goto(BASE + '/?lang=en');
     const form = page.locator('#plus-form');
     await form.scrollIntoViewIfNeeded();
     await form.locator('input[type="email"]').fill('nope');
     await form.locator('button[type="submit"]').click();
-    await expect(form.locator('.plus-msg')).toHaveText('Ese email no parece correcto.');
+    await expect(form.locator('.plus-msg')).toHaveText('That email doesn’t look right.');
     expect(sent).toBeNull();
     await form.locator('input[type="email"]').fill('ana@example.com');
     await form.locator('.plus-want label', { hasText: 'Sync' }).click();
     await form.locator('button[type="submit"]').click();
     await expect(form).toHaveClass(/done/);
-    await expect(form.locator('.plus-msg')).toContainText('Hecho');
-    expect(sent).toEqual({ email: 'ana@example.com', lang: 'es', want: 'sync', website: '' });
+    await expect(form.locator('.plus-msg')).toContainText('Done');
+    expect(sent).toEqual({ email: 'ana@example.com', lang: 'en', want: 'sync', website: '' });
   });
 
   test('Plus: si el worker falla, el formulario lo dice y deja reintentar', async ({ page }) => {
@@ -81,7 +81,6 @@ test.describe('landing · diagrama, práctica y manifiesto', () => {
   test('la portada dice qué es, que el agente va sin clave, y tiene CTA a mitad, SEO y 404', async ({ page, request }) => {
     for (const [path, sub, note] of [
       ['/?lang=en', 'An EPUB and PDF reader with an AI agent', 'The AI agent works without a key.'],
-      ['/es/?lang=es', 'Un lector de EPUB y PDF con un agente de IA', 'El agente funciona sin clave.'],
     ]) {
       await page.goto(BASE + path);
       await expect(page.locator('.hero-sub')).toContainText(sub);
@@ -154,7 +153,7 @@ test.describe('landing · en el móvil', () => {
   test.use({ locale: 'es-ES', viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
   test('la tarjeta de arriba del mazo gira con un toque (una de detrás no se queda el toque)', async ({ page }) => {
-    await page.goto(BASE + '/es/?lang=es');
+    await page.goto(BASE + '/?lang=en');
     await page.locator('#deck').scrollIntoViewIfNeeded();
     const top = page.locator('.fcard[aria-hidden="false"]');
     await top.tap();
@@ -168,7 +167,7 @@ test('los JS y CSS de la landing llevan ?v= en todas las páginas públicas', ()
   const bad: string[] = [];
   for (const f of ['index.html', 'es/index.html', 'why/index.html', 'es/por-que/index.html', 'blog/index.html', 'es/blog/index.html', 'blog/science-of-learning/index.html', 'es/blog/ciencia-del-aprendizaje/index.html', 'privacy/index.html', 'es/privacidad/index.html', 'anki/index.html', 'es/anki/index.html']) {
     const src = readFileSync(join(process.cwd(), f), 'utf8');
-    for (const m of src.matchAll(/assets\/landing\/[\w-]+\.(?:js|css)(\?v=\w+)?/g)) if (!m[1]) bad.push(`${f}: ${m[0]}`);
+    for (const m of src.matchAll(/assets\/landing\/(?:[\w-]+\/)*[\w-]+\.(?:js|css)(\?v=\w+)?/g)) if (!m[1]) bad.push(`${f}: ${m[0]}`);
   }
   expect(bad, 'Añade ?v= (y súbelo al cambiar el fichero):\n' + bad.join('\n')).toEqual([]);
 });
