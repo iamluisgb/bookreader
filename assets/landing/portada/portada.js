@@ -108,7 +108,7 @@ const PINTA = {
     toma.lleva(lim((p - 0.03) / 0.9));
     const n = p < 0.34 ? 0 : p < 0.64 ? 1 : 2; pasos.forEach((e, i) => estado(e, i === n, i < n));
   },
-  torre(p) { torre?.progreso(p); if (torre && !torre.buscando()) escenas.torre.classList.remove('buscando'); estado(t1, p > 0.01 && p < 0.25); estado(t2, p > 0.6); },
+  torre(p) { torre?.progreso(p); if (!panel.hidden) { if (performance.now() - hallo.t < 1200) hallo.p = p; else if (Math.abs(p - hallo.p) > 0.1) cierraBusca(); } estado(t1, p > 0.01 && p < 0.25); estado(t2, p > 0.6); },
   olvido(p) {
     estado(o1, p > 0.06 && p < 0.96); estado(o2, p > (innerWidth <= 1080 ? 0.7 : 0.4) && p < 0.96);
     for (const q of palabras) { const t = lim((p - q.u) / 0.2), e = t * t; q.s.style.opacity = 1 - t; q.s.style.transform = t ? `translate3d(${q.x * e}px,${q.y * e}px,${q.z * e}px) rotate(${q.g * e}deg) rotateY(${q.h * e}deg)` : ''; }
@@ -126,22 +126,84 @@ const pideP = () => { if (!pide) { pide = true; requestAnimationFrame(pinta); } 
 addEventListener('scroll', pideP, { passive: true }); addEventListener('resize', pideP); pinta();
 
 /* ---- La torre se prepara cuando falta poco para llegar ---- */
-const APP = $('.boton-verde').getAttribute('href').split('?')[0], ficha = $('#ficha');
-const muestraFicha = (l) => { ficha.hidden = !l; if (!l) return; $('.ficha-t').textContent = l.t; $('.ficha-a').textContent = l.a; $('a', ficha).href = `${APP}?sample=${encodeURIComponent(l.id)}&t=${encodeURIComponent(l.t)}`; };
+const APP = $('.boton-verde').getAttribute('href').split('?')[0], ficha = $('#ficha'), abre = (l) => `${APP}?sample=${encodeURIComponent(l.id)}&t=${encodeURIComponent(l.t)}`;
+const biblio = (() => {
+  const base = new URL('../../muestra/', import.meta.url).href, b = { libros: [] }; let cerca = null, resto = null;
+  const baja = (f) => fetch(base + f).then((x) => { if (!x.ok) throw new Error(x.status); return x.text(); });
+  // Primero los títulos que se leen en los lomos; el resto (2,5 MB), al ir a buscar.
+  b.cerca = () => (cerca ||= Promise.all([import('./buscador.js?v=20261222c'), baja('torre-cerca.txt')]).then(([m, t]) => { const x = m.crearBuscador(b.libros); x.carga(t, 'es'); b.buscar = x.buscar; b.carga = x.carga; torre?.refresca(); }).catch((e) => { cerca = null; throw e; }));
+  b.todo = () => (resto ||= Promise.all([b.cerca(), baja('torre-resto.txt')]).then(([, t]) => b.carga(t, 'en')).catch((e) => { resto = null; throw e; }));
+  return b;
+})();
+const panel = $('#hallados'), lista = $('#lista'), hTit = $('#hTit'), num = new Intl.NumberFormat('es-ES', { useGrouping: 'always' });
+const muestraFicha = (l, dedo, id) => {
+  ficha.hidden = !l || (id >= 0 && !panel.hidden); if (l) { $('.ficha-t').textContent = l.t; $('.ficha-a').textContent = l.a; $('a', ficha).href = abre(l); }
+  $$('.elegida', lista).forEach((x) => x.classList.remove('elegida')); const fila = id >= 0 && $(`[data-i="${id}"]`, lista); if (!fila) return;
+  fila.classList.add('elegida'); if (!panel.matches(':hover')) lista.scrollTo({ top: fila.offsetTop - lista.clientHeight / 3, behavior: quieto ? 'auto' : 'smooth' });
+};
 new IntersectionObserver(async ([e], o) => {
-  if (!e.isIntersecting) return; o.disconnect();
+  if (!e.isIntersecting) return; o.disconnect(); biblio.cerca().catch(() => {});
   try {
-    const { crearTorre } = await import('./torre.js?v=20261222a'); await document.fonts?.load('600 30px "Source Serif 4"').catch(() => {});
-    torre = await crearTorre($('#torre'), { base: new URL('../../muestra/', import.meta.url).href, alElegir: muestraFicha, quieto });
-    if (!torre) throw new Error('sin WebGL2'); window.__torre = torre; if (quieto) torre.progreso(0.7); pinta();
+    const { crearTorre } = await import('./torre.js?v=20261222c'); await document.fonts?.load('600 30px "Source Serif 4"').catch(() => {});
+    torre = await crearTorre($('#torre'), { base: new URL('../../muestra/', import.meta.url).href, biblio, alElegir: muestraFicha, quieto });
+    if (!torre) throw new Error('sin WebGL2'); window.__torre = torre; if (quieto) torre.progreso(0.7); pinta(); biblio.cerca().then(() => torre.refresca()).catch(() => {}); if (hallo.r.length) enEstante(0);
   } catch (err) { console.warn('torre:', err); document.documentElement.classList.add('sin-gl'); }
 }, { rootMargin: '150% 0px' }).observe(escenas.torre);
-const q = $('#q'), msg = $('#buscaMsg'), num = new Intl.NumberFormat('es-ES', { useGrouping: 'always' });
-let turno = 0; async function busca() {
-  if (!torre) return; const v = q.value.trim(), yo = ++turno; escenas.torre.classList.toggle('buscando', v.length > 1); if (v.length < 2) { torre.buscar(''); msg.textContent = ''; return; } msg.textContent = 'Buscando…';
-  const x = await torre.buscar(v); if (yo !== turno) return; msg.textContent = !x?.n ? 'Nada con ese nombre. Prueba con el autor.' : x.n >= 3000 ? 'Más de 3.000 encendidos' : x.n === 1 ? '1 libro encendido' : `${num.format(x.n)} libros encendidos`;
+
+/* ---- Buscar: la lista enseña todos los resultados y el estante, los que se están mirando ---- */
+const IDIOMA = { es: 'castellano', en: 'inglés', fr: 'francés', de: 'alemán', it: 'italiano', pt: 'portugués', fi: 'finés', nl: 'neerlandés', hu: 'húngaro', ca: 'catalán', el: 'griego', la: 'latín', sv: 'sueco', da: 'danés', no: 'noruego', eo: 'esperanto', zh: 'chino', ja: 'japonés', tl: 'tagalo', pl: 'polaco', gl: 'gallego', cs: 'checo', ru: 'ruso', cy: 'galés', af: 'afrikáans', fy: 'frisón', is: 'islandés', ro: 'rumano', sl: 'esloveno', bg: 'búlgaro', sr: 'serbio', he: 'hebreo' };
+const q = $('#q'), msg = $('#buscaMsg'), hallo = { r: [], filtro: '', dePartida: [], n: 0, caben: 0, desde: 0, p: 0 }; let turno = 0;
+const crea = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; };
+function enEstante(desde) {
+  if (!torre || !hallo.r.length) return; hallo.desde = desde; const W = innerWidth, chico = W <= 1080, b = panel.getBoundingClientRect(), a = escenas.torre.firstElementChild.getBoundingClientRect();
+  hallo.caben = torre.estante(hallo.r.slice(desde, desde + 110), chico ? { abajo: (a.bottom - b.top) / a.height, arriba: 70 / a.height } : { izq: (b.right + 20) / W, arriba: 60 / a.height, abajo: 0.04 });
 }
-let reloj; q.addEventListener('input', () => { clearTimeout(reloj); reloj = setTimeout(busca, 350); }); $('#busca').addEventListener('submit', (e) => { e.preventDefault(); clearTimeout(reloj); busca(); q.blur(); mide('Tower search'); });
+function masFilas() {
+  const f = document.createDocumentFragment();
+  for (const i of hallo.r.slice(hallo.n, hallo.n + 40)) {
+    const l = biblio.libros[i], li = crea('li'), t = crea('div', 'h-t', l.t), a = crea('div', 'h-a'), v = crea('a', 'h-leer', 'Leer'); li.dataset.i = i;
+    a.append(crea('span', '', l.a), crea('span', 'h-g', IDIOMA[l.g] || l.g)); if (/^[a-z-]{2,3}$/.test(l.g)) t.lang = l.g; v.href = abre(l); v.setAttribute('aria-label', `Leer ${l.t}`); v.dataset.umamiEvent = 'Free library read'; li.append(t, a, v); f.append(li);
+  }
+  hallo.n += 40; lista.append(f);
+}
+function pintaHallo() {
+  hallo.r = hallo.filtro ? hallo.dePartida.filter((i) => biblio.libros[i].g === hallo.filtro) : hallo.dePartida;
+  $$('#hIdiomas button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.g === hallo.filtro)));
+  lista.textContent = ''; hallo.n = 0; masFilas(); lista.scrollTop = 0; torre?.marca(hallo.r.slice(0, 3000)); enEstante(0);
+}
+function cierraBusca(limpia = true) { if (limpia) q.value = ''; turno++; hallo.r = hallo.dePartida = []; panel.hidden = true; msg.textContent = ''; escenas.torre.classList.remove('buscando'); torre?.cierra(); }
+async function busca() {
+  const v = q.value.trim(), yo = ++turno; if (v.length < 2) return cierraBusca(false);
+  if (panel.hidden) msg.textContent = 'Buscando…';
+  try { await biblio.todo(); } catch { if (yo === turno) msg.textContent = 'No se pudo cargar la lista. Prueba otra vez en un momento.'; return; }
+  if (yo !== turno) return; const x = biblio.buscar(v); msg.textContent = '';
+  // La escena tiene que llenar la pantalla: si se busca con ella a medias, se encaja.
+  const a0 = avance(); if (a0 < 0 || a0 > 1) escenas.torre.scrollIntoView({ block: a0 < 0 ? 'start' : 'end', behavior: 'instant' });
+  escenas.torre.classList.add('buscando'); panel.hidden = false; panel.classList.toggle('vacio', !x.r.length); hallo.dePartida = x.r; hallo.filtro = ''; hallo.p = avance(); hallo.t = performance.now(); // la página puede venir aún desplazándose
+  hTit.textContent = !x.r.length ? `Nada con «${v}».` : `${num.format(x.r.length)} ${x.r.length === 1 ? 'libro' : 'libros'} con «${x.corregido || v}»`;
+  $('#hNota').textContent = !x.r.length ? 'Solo hay obras libres de derechos: si el autor murió hace menos de 80 años, casi seguro que no está. Prueba con otro título o con el apellido.' : x.corregido ? `No hay nada con «${v}». Esto es lo más parecido.` : '';
+  const au = $('#hAutores'), idi = $('#hIdiomas'); au.textContent = idi.textContent = '';
+  if (x.autores.length > 1) for (const a of x.autores) { const b = crea('button', '', `${a.nombre} `); b.type = 'button'; b.append(crea('i', '', num.format(a.n))); b.addEventListener('click', () => { q.value = a.nombre; busca(); }); au.append(b); }
+  if (x.idiomas.length > 1) for (const [g, n] of [['', x.r.length], ...x.idiomas.slice(0, 6)]) { const b = crea('button', '', g ? `${IDIOMA[g] || g} ` : 'todos '); b.type = 'button'; b.dataset.g = g; b.append(crea('i', '', num.format(n))); b.addEventListener('click', () => { hallo.filtro = g; pintaHallo(); }); idi.append(b); }
+  $('#hCatalogo').href = `muestra/?q=${encodeURIComponent(x.corregido || v)}`; pintaHallo(); if (!x.r.length) torre?.cierra();
+}
+const avance = () => { const b = escenas.torre.getBoundingClientRect(); return -b.top / Math.max(1, b.height - innerHeight); };
+let reloj, relojL; q.addEventListener('focus', () => biblio.todo().catch(() => {}), { once: true });
+q.addEventListener('input', () => { clearTimeout(reloj); reloj = setTimeout(busca, 300); });
+$('#busca').addEventListener('submit', (e) => { e.preventDefault(); clearTimeout(reloj); busca(); q.blur(); mide('Tower search'); });
+$('#hCerrar').addEventListener('click', () => { cierraBusca(); q.focus({ preventScroll: true }); });
+panel.addEventListener('keydown', (e) => { if (e.key === 'Escape') { cierraBusca(); q.focus({ preventScroll: true }); } }); q.addEventListener('keydown', (e) => { if (e.key === 'Escape') cierraBusca(); });
+const fila = (e) => { const li = e.target.closest('li'); if (li) torre?.elige(Number(li.dataset.i)); };
+lista.addEventListener('pointerover', (e) => { if (e.pointerType === 'mouse') fila(e); }); lista.addEventListener('focusin', fila); lista.addEventListener('click', fila);
+lista.addEventListener('scroll', () => {
+  if (lista.scrollTop + lista.clientHeight > lista.scrollHeight - 300 && hallo.n < hallo.r.length) masFilas();
+  // Al pasar de lo que cabe en el estante, el estante se cambia por los siguientes.
+  clearTimeout(relojL); relojL = setTimeout(() => {
+    const alto = lista.scrollHeight / Math.max(1, lista.children.length), medio = Math.floor((lista.scrollTop + lista.clientHeight / 2) / alto);
+    if (hallo.r.length && (medio >= hallo.desde + hallo.caben || medio < hallo.desde)) enEstante(medio < hallo.caben ? 0 : Math.max(0, medio - 3));
+  }, 160);
+}, { passive: true });
+addEventListener('resize', () => { torre?.refresca(); if (hallo.r.length) { clearTimeout(relojL); relojL = setTimeout(() => enEstante(hallo.desde), 200); } });
 
 /* ---- La pregunta ---- */
 let miro = false; $('#mirar').addEventListener('click', () => { miro = true; });

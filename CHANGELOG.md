@@ -3,6 +3,17 @@
 Registro histórico de lo entregado. Lo **pendiente** vive en [`BACKLOG.md`](BACKLOG.md).
 Los IDs (`E*`, `F*`, `T*`, `B*`) se conservan para trazar con el histórico de git.
 
+## 2026-12-22 — Portada en español: libro, capas y biblioteca con más realismo, y búsqueda de verdad
+
+- La cabecera y la sección de capas son renders (`scripts/estante/abierto.py`, `capas.py`); el texto del libro
+  sigue siendo HTML.
+- Biblioteca (`torre.js`): lomos curvos con tela, cuero y madera (`scripts/estante/texturas.py`), lámpara con
+  sombras, y solo se dibuja cuando algo se mueve.
+- Buscar enseña **todos** los resultados: lista con autor, idioma y «Leer», castellano primero, y los mismos
+  libros en un estante de la torre. Motor en `buscador.js`: nombres en varios idiomas y erratas.
+- Autores limpios y unidos (`scripts/autores.mjs`): «Aristóteles» = «Aristotle» también en `/samples/` y
+  `/es/muestra/` (`assets/muestra/autores.json`).
+
 ## 2026-12-22 — Portada nueva en español y primer minuto de la app
 
 - `/es/` cambia entera: lees un párrafo de Cajal, bajas, y al final te lo pregunta. La tarjeta se guarda en

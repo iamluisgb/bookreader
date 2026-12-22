@@ -88,4 +88,48 @@ test.describe('portada en español', () => {
     await page.locator('.capas').evaluate((e) => scrollTo({ top: e.getBoundingClientRect().top + scrollY + 900, behavior: 'instant' as ScrollBehavior }));
     await expect.poll(() => pintado('#toma')).toBeGreaterThan(50);
   });
+
+  test('buscar enseña todos los libros del autor, con castellano primero, erratas y filtro de idioma', async ({ page }) => {
+    await page.route('**/torre.js*', (r) => r.abort()); // la búsqueda no depende del 3D
+    await page.goto(BASE + '/es/');
+    await page.locator('#q').fill('Aristóteles');
+    await expect(page.locator('#hTit')).toContainText('libros con «Aristóteles»');
+    const n = Number((await page.locator('#hIdiomas button[data-g=""] i').textContent())!);
+    expect(n).toBeGreaterThan(20);
+    await expect(page.locator('#lista li')).toHaveCount(n);
+    await expect(page.locator('#lista li').first()).toContainText('castellano');
+    await expect(page.locator('#lista a').first()).toHaveAttribute('href', /\.\.\/app\/\?sample=/);
+    await expect(page.locator('#hCatalogo')).toHaveAttribute('href', 'muestra/?q=Arist%C3%B3teles');
+    await page.locator('#hIdiomas button[data-g="de"]').click();
+    await expect(page.locator('#lista .h-g').first()).toHaveText('alemán');
+    await page.locator('#q').fill('dostoiesvki');
+    await expect(page.locator('#hTit')).toContainText('Fiódor Dostoyevski');
+    await page.locator('#q').fill('zzqqxx');
+    await expect(page.locator('#hTit')).toHaveText('Nada con «zzqqxx».');
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#hallados')).toBeHidden();
+  });
+
+  test('el recuadro del foco rodea la caja de búsqueda entera, con su botón', async ({ page }) => {
+    await page.route('**/torre.js*', (r) => r.abort());
+    await page.goto(BASE + '/es/');
+    await page.locator('#q').focus();
+    const borde = (s: string) => page.locator(s).evaluate((e) => getComputedStyle(e).outlineStyle);
+    expect(await borde('.busca')).toBe('solid');
+    expect(await borde('#q')).toBe('none');
+  });
+
+  test('los resultados llenan un estante de la torre', async ({ page }) => {
+    await page.setViewportSize({ width: 700, height: 420 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const errores: string[] = [];
+    page.on('console', (m) => { if (m.type() === 'warning' && m.text().startsWith('torre:')) errores.push(m.text()); });
+    await page.goto(BASE + '/es/');
+    await page.locator('.torre').scrollIntoViewIfNeeded();
+    await page.waitForFunction(() => (window as any).__torre, null, { timeout: 25000 });
+    await page.locator('#q').fill('platon');
+    await expect(page.locator('#lista li').first()).toBeVisible({ timeout: 20000 });
+    await expect.poll(() => page.evaluate(() => (window as any).__torre.buscando()), { timeout: 15000 }).toBe(true);
+    expect(errores).toEqual([]);
+  });
 });
