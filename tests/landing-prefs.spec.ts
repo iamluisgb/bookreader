@@ -29,7 +29,8 @@ test('cada página pública lleva en la barra a su gemela, con ?lang=, y declara
       if (target.searchParams.get('lang') !== ol) bad.push(`${u}: el selector no fija ?lang=${ol}`);
       if (u !== '/' && u !== '/es/' && !src.includes(`hreflang="${ol}" href="https://bookreader.raiatech.com${other}"`)) bad.push(`${u}: falta el hreflang de ${other}`);
       if (!src.includes('assets/landing/prefs.js?v=')) bad.push(`${u}: no carga prefs.js`);
-      if (!src.includes('class="theme-pick"')) bad.push(`${u}: sin selector de tema`);
+      // La portada en español (dic-2026) es una escena con su propia luz: no cambia de tema.
+      if (u !== '/es/' && !src.includes('class="theme-pick"')) bad.push(`${u}: sin selector de tema`);
       // Barra: código corto con el nombre completo para lectores de pantalla. Pie: selector completo.
       const nl = src.match(/<a class="nav-lang"[^>]*>([^<]*)<\/a>/);
       if (!nl || nl[1] !== ol.toUpperCase() || !/aria-label="(English|Español)"/.test(nl[0])) bad.push(`${u}: la barra no dice ${ol.toUpperCase()} con aria-label`);
@@ -39,17 +40,18 @@ test('cada página pública lleva en la barra a su gemela, con ?lang=, y declara
       const blogHome = u.startsWith('/es/') ? '/es/blog/' : '/blog/';
       if (!nb || new URL(nb[1], 'https://x' + u).pathname !== blogHome) bad.push(`${u}: «Blog» de la barra no va a ${blogHome}`);
       // El logo de la marca (el mismo que el icono de la app), no el libro de trazo antiguo.
-      const nav = src.slice(src.indexOf('<nav>'), src.indexOf('</nav>'));
+      const nav = src.slice(src.search(/<nav>|<header/), src.indexOf('</nav>'));
       if (!nav.includes('rx="118"')) bad.push(`${u}: logo antiguo en la barra`);
     }
   }
   expect(bad).toEqual([]);
 });
 
-test('la portada enlaza el artículo de ciencia del aprendizaje desde la sección de tarjetas', () => {
+test('la portada enlaza el artículo de ciencia del aprendizaje donde habla del olvido', () => {
   for (const [f, href] of [['index.html', 'blog/science-of-learning/'], ['es/index.html', 'blog/ciencia-del-aprendizaje/']]) {
     const src = readFileSync(join(__dirname, '..', f), 'utf8');
-    const cards = src.slice(src.indexOf('data-beat="cards"'), src.indexOf('data-beat="quiz"'));
+    // En la española, la escena donde el párrafo se deshace (la curva del olvido).
+    const cards = f === 'index.html' ? src.slice(src.indexOf('data-beat="cards"'), src.indexOf('data-beat="quiz"')) : src.slice(src.indexOf('id="olvido"'), src.indexOf('id="pregunta"'));
     expect(cards, f).toContain(`href="${href}"`);
   }
 });
@@ -87,7 +89,7 @@ test.describe('tema', () => {
   test('el tema elegido en la app se aplica antes de pintar, y sepia se ve en claro', async ({ page }) => {
     await page.goto(BASE + '/es/privacidad/');
     await page.evaluate(() => localStorage.setItem('bookreader_settings', JSON.stringify({ theme: 'dark' })));
-    await page.goto(BASE + '/es/');
+    await page.goto(BASE + '/es/por-que/');
     // Se lee en el primer script del <head>: el atributo ya está cuando llega DOMContentLoaded.
     expect(await page.evaluate(() => document.documentElement.getAttribute('data-theme'))).toBe('dark');
     const bar = await page.locator('meta[name="theme-color"]').evaluateAll((ms) => ms.map((m) => m.getAttribute('content')));

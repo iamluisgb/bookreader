@@ -41,7 +41,7 @@ button { font: inherit; color: inherit; }
 .barra.noche { color: var(--noche-txt); } .barra.noche .boton { background: var(--noche-txt); color: var(--tinta); }
 .barra nav { display: flex; align-items: center; gap: 22px; } .barra a { font-weight: 600; font-size: 15px; text-decoration: none; } .barra .boton { min-height: 42px; padding: 0 17px; }
 .marca { display: inline-flex; align-items: center; gap: 9px; font-size: 17px !important; min-height: 44px; }
-@media (max-width: 640px) { .solo-ancho { display: none; } .barra nav { gap: 16px; } }
+@media (max-width: 640px) { :is(.solo-ancho, .nav-blog) { display: none; } .barra nav { gap: 16px; } }
 
 /* ---------- 1. El libro ---------- */
 .portada { position: relative; display: grid; grid-template-columns: minmax(0, 4.7fr) minmax(0, 7.3fr); gap: clamp(8px, 1.5vw, 30px); align-items: center; padding: 104px var(--borde) 72px; min-height: min(100svh, 980px); overflow: clip;
@@ -152,7 +152,7 @@ details { border-top: 1px solid var(--linea); } details:last-child { border-bott
 .fin-foto { position: relative; aspect-ratio: 2200 / 1178; overflow: hidden; } .fin-foto picture { position: absolute; inset: 0; } .fin-foto img { display: block; width: 100%; height: auto; }
 .fin-foto picture { -webkit-mask: linear-gradient(transparent, #000 34%); mask: linear-gradient(transparent, #000 34%); } .fin-cielo { opacity: 0; }
 .fin-libro { position: absolute; left: 37.773%; width: 10.136%; top: 53.820%; height: 43.718%; } .fin-libro canvas { display: block; width: 100%; height: 100%; -webkit-mask: linear-gradient(90deg, transparent, #000 7%, #000 88%, transparent), linear-gradient(transparent, #000 4%, #000 97%, transparent); -webkit-mask-composite: source-in; mask: linear-gradient(90deg, transparent, #000 7%, #000 88%, transparent), linear-gradient(transparent, #000 4%, #000 97%, transparent); mask-composite: intersect; }
-footer { background: linear-gradient(#aab3ad, var(--mesa-2) 70px); padding: 34px var(--borde) 44px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 18px 40px; font-size: 15.5px; } footer p { display: flex; align-items: center; gap: 10px; } footer img { border-radius: 50%; } footer nav { display: flex; flex-wrap: wrap; gap: 4px 20px; } footer nav a { padding: 8px 0; }
+footer { background: linear-gradient(#aab3ad, var(--mesa-2) 70px); padding: 34px var(--borde) 44px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 18px 40px; font-size: 15.5px; } footer p { display: flex; align-items: center; gap: 10px; } footer img { border-radius: 50%; } footer nav { display: flex; flex-wrap: wrap; gap: 4px 20px; } footer nav a { padding: 8px 0; } .lang-pick { display: flex; gap: 14px; } .lang-pick > span { padding: 8px 0; opacity: .7; }
 
 @media (max-width: 1080px) {
   .portada { grid-template-columns: minmax(0, 1fr); padding-top: 82px; padding-bottom: 60px; gap: 24px; min-height: 0; } .portada-txt { display: contents; } .reto { order: -1; margin: 0; justify-self: start; } h1 { order: 0; font-size: clamp(54px, 16.4vw, 104px); position: relative; z-index: 2; } .escena { order: 1; perspective: 1300px; width: 100%; max-width: 760px; } .entrada { order: 2; margin: 4px 0 0; } .portada .acciones { order: 3; } .portada .menudo { order: 4; margin: -10px 0 0; } .portada .acciones .boton { flex: 1 1 100%; }

@@ -215,10 +215,10 @@ test('el outline de raíz única del BOE produce capítulos por TÍTULO (PDF rea
   await page.click('.lib-empty .lib-upload');
   await (await fc).setFiles(fixture);
   await page.waitForSelector('#ai-toggle:not([disabled])', { timeout: 120000 });
-  const r = await page.evaluate(async () => {
+  // El texto se guarda en segundo plano: el botón se activa antes de que el registro exista.
+  await expect.poll(() => page.evaluate(async () => {
     const rows: any[] = await (await import('/js/ai/db.js')).getAll('bookText');
     const txt = String(rows[0]?.annotatedText || '');
-    return { titulos: (txt.match(/^## TÍTULO /gm) || []).length };
-  });
-  expect(r.titulos).toBeGreaterThanOrEqual(8);   // Preliminar + I..X aparecen como ##
+    return (txt.match(/^## TÍTULO /gm) || []).length;
+  }), { timeout: 60000 }).toBeGreaterThanOrEqual(8);   // Preliminar + I..X aparecen como ##
 });

@@ -6,7 +6,7 @@ test.describe('navegador es-ES', () => {
   test('la raíz redirige a /es/ la primera visita', async ({ page }) => {
     await page.goto(BASE + '/');
     await expect(page).toHaveURL(BASE + '/es/');
-    await expect(page.locator('h1')).toContainText('Lo que lees');
+    await expect(page.locator('h1')).toContainText('Vas a olvidar');
   });
   test('elegir English se recuerda: la raíz ya no redirige', async ({ page }) => {
     await page.goto(BASE + '/es/');
@@ -24,7 +24,7 @@ test.describe('navegador en-US', () => {
     await page.goto(BASE + '/');
     await expect(page).toHaveURL(BASE + '/');
     await page.locator('nav .nav-lang').click();          // → es/?lang=es
-    await expect(page.locator('h1')).toContainText('Lo que lees');
+    await expect(page.locator('h1')).toContainText('Vas a olvidar');
     await page.goto(BASE + '/');                          // ahora la preferencia es 'es'
     await expect(page).toHaveURL(BASE + '/es/');
     // y la app comparte la clave → arranca en español
