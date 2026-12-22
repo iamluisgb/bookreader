@@ -11,6 +11,10 @@
    vez de tener que acordarse en cada componente nuevo. */
 [hidden] { display: none !important; }
 
+/* Los controles de formulario no heredan la letra: sin esto, un botón que olvida `font: inherit`
+   sale en Arial en medio de la interfaz. Aquí, una vez, para todos. */
+button, input, select, textarea { font-family: inherit; }
+
 html, body {
   height: 100%;
   overflow: hidden;

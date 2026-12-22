@@ -59,7 +59,7 @@ function metaLine(kind, e) {
   if (e.params && e.params.scopeName) bits.push(escapeHtml(e.params.scopeName));
   if (kind === 'summary') {
     const cites = (String(e.result || '').match(/\[\[a\d+\]\]/g) || []).length;
-    if (cites) bits.push(t('{n} citas', { n: cites }));
+    if (cites) bits.push(cites === 1 ? t('1 cita') : t('{n} citas', { n: cites }));
   }
   const when = ago(e.at);
   if (when) bits.push(when);

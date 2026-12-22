@@ -3,6 +3,15 @@
 Registro histórico de lo entregado. Lo **pendiente** vive en [`BACKLOG.md`](BACKLOG.md).
 Los IDs (`E*`, `F*`, `T*`, `B*`) se conservan para trazar con el histórico de git.
 
+## 2026-12-22 — Libros que no se abrían por el índice, y páginas vacías
+
+- Índice: en los EPUB que escriben sus rutas con `%20` o acentos codificados (o sin subcarpeta), pulsar un
+  capítulo no hacía nada. Se comparan las rutas decodificadas (`tolerateEncodedHrefs`, `normalizeNavHrefs`).
+- Lector: texto escondido fuera de la pantalla (`left: -9999px`) creaba decenas de páginas en blanco
+  (*Frankenstein*). Se recorta al cargar (`clipOffscreen`).
+- Botones y campos con la letra de la app en vez de la del navegador; «1 cita» en singular.
+- `tests/epub-rarezas.spec.ts` cubre los tres casos de EPUB.
+
 ## 2026-12-22 — Portada en inglés con Sherlock Holmes, y agentes con nombre
 
 - `/` pasa a la portada nueva: el párrafo del desván de *A Study in Scarlet*, su pregunta y su tarjeta

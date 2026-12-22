@@ -1820,6 +1820,7 @@ const EN = {
   'Borrar este artefacto': 'Delete this artifact',
   'Abre un libro para generar y ver sus artefactos.': 'Open a book to generate and see its artifacts.',
   '{n} citas': '{n} citations',
+  '1 cita': '1 citation',
   'Generado': 'Generated',
   'Elegir objetivo': 'Choose a goal',
   'Ahora no': 'Not now',
