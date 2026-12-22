@@ -126,6 +126,14 @@ export function segmentCount(plainSize) {
   return Math.max(1, Math.ceil(plainSize / SEG));
 }
 
+function openSegment(keys, pid, seg, i, last) {
+  if (seg.length < IV + TAG) throw new Error('cifrado corrupto');
+  return crypto.subtle.decrypt(
+    { name: 'AES-GCM', iv: seg.subarray(0, IV), additionalData: aad(pid, i, last) },
+    keys.enc, seg.subarray(IV),
+  );
+}
+
 // Descifra lo que devolvió `encrypt` para la misma ruta. Lanza si la clave no es la buena o si
 // alguien tocó, reordenó o cortó los trozos.
 export async function decrypt(keys, pid, data, { type = 'application/octet-stream' } = {}) {
@@ -134,12 +142,7 @@ export async function decrypt(keys, pid, data, { type = 'application/octet-strea
   const parts = [];
   for (let i = 0; i < count; i++) {
     const seg = new Uint8Array(await blob.slice(i * SEG_ENC, (i + 1) * SEG_ENC).arrayBuffer());
-    if (seg.length < IV + TAG) throw new Error('cifrado corrupto');
-    const pt = await crypto.subtle.decrypt(
-      { name: 'AES-GCM', iv: seg.subarray(0, IV), additionalData: aad(pid, i, i === count - 1) },
-      keys.enc, seg.subarray(IV),
-    );
-    parts.push(new Uint8Array(pt));
+    parts.push(new Uint8Array(await openSegment(keys, pid, seg, i, i === count - 1)));
   }
   return new Blob(parts, { type });
 }
@@ -181,8 +184,18 @@ export async function decryptSpan(keys, iv, block, cipher) {
   return new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-CTR', counter, length: 32 }, keys.ctr, cipher));
 }
 
+// Con los bytes ya en memoria no se pasa por Blob: en el Worker, cada copia de más es CPU, y una
+// búsqueda en la biblioteca abre más de una docena de ficheros.
 export async function decryptText(keys, pid, data) {
-  return (await decrypt(keys, pid, data)).text();
+  if (!(data instanceof Uint8Array)) return (await decrypt(keys, pid, data)).text();
+  const count = Math.max(1, Math.ceil(data.length / SEG_ENC));
+  const dec = new TextDecoder();
+  let text = '';
+  for (let i = 0; i < count; i++) {
+    const seg = data.subarray(i * SEG_ENC, (i + 1) * SEG_ENC);
+    text += dec.decode(await openSegment(keys, pid, seg, i, i === count - 1), { stream: i < count - 1 });
+  }
+  return text;
 }
 
 // ---- Bloques sellados por separado (IA10 · almacén de pasajes) -------------------------------

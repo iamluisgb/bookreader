@@ -172,7 +172,7 @@ async function indexed() {
   const ix = createIndexer(io, 'bookreader/');
   for (const id of Object.keys(books)) assert.equal(await ix.indexBook(id), true);
   const token = (await (await call(e, 'POST', '/v1/mcp-tokens', { token: session, body: { name: 'Claude', key: C.b64url(raw), license: LICENSE, scopes: ['text'] } })).json()).token;
-  return { e, token, books, ix };
+  return { e, raw, token, books, ix };
 }
 
 let rpc = 0;
@@ -203,6 +203,37 @@ test('search_library: en una llamada, el libro que trata el tema, sus pasajes ex
   assert.equal(top.passages.find((p) => p.id === 'a610').chapterTitle, 'Chapter 3');
   assert.deepEqual(r.json.notSearched.map((b) => b.bookId), [BOOK_2.id]);
   assert.equal(r.json.searched, 2);
+});
+
+// El Worker gratis tiene 10 ms de CPU por petición y lo que los gasta son las idas y vueltas: leer
+// el índice fichero a fichero (una consulta y un apunte de cuota por cada uno) acababa en 1102.
+test('search_library: lee en lotes, con pocas consultas a D1 y la cuota exacta', async () => {
+  const s = await indexed();
+  const args = { queries: ['ontologies', 'raft consensus', 'knowledge graph taxonomy'] };
+  await tool(s.e, s.token, 'search_library', args);   // la primera deja apuntado el último uso
+  const prepare = s.e.DB.prepare;
+  const sqls = [];
+  s.e.DB.prepare = (sql) => { sqls.push(sql); return prepare(sql); };
+  const spent = () => s.e.DB._raw.prepare('SELECT COALESCE(SUM(class_b), 0) AS n FROM usage').get().n;
+  const [gets, used] = [s.e.SYNC._ops.get, spent()];
+  const r = await tool(s.e, s.token, 'search_library', args);
+  assert.equal(r.json.books.length, 2, r.text);
+  assert.equal(spent() - used, s.e.SYNC._ops.get - gets, 'cada lectura de R2 cuenta para la cuota');
+  const reads = sqls.filter((q) => /FROM objects/.test(q));
+  assert.equal(reads.length, 3, 'cabecera, particiones y bloques: una consulta cada lote');
+  assert.ok(sqls.length <= 10, `consultas a D1: ${sqls.length}\n${sqls.join('\n')}`);
+});
+
+test('list_shelves: un catálogo ilegible no tumba la lectura en lote', async () => {
+  const s = await indexed();
+  const user = s.e.DB._raw.prepare('SELECT id FROM users').get().id;
+  const p = r2Provider(s.e, user, s.raw);
+  const { createDriveSource } = await import('../../../mcp/src/sources/drive.mjs');
+  const row = s.e.DB._raw.prepare('SELECT key FROM objects WHERE path = ?').get(await C.pathId(await C.importKeys(s.raw), LIB));
+  s.e.SYNC._m.set(row.key, new Uint8Array(40));
+  const src = createDriveSource({ provider: p, cacheMs: 0 });
+  assert.ok((await src.listBooks()).length > 0);
+  assert.ok(await src.indexManifest());
 });
 
 test('search_library: por estantería (con sus subestanterías), y sin permiso de texto no existe', async () => {

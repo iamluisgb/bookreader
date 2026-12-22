@@ -640,7 +640,9 @@ sin abrir, y por significado. No se arregla estirando `search_book`; hace falta 
       multilingües. Lo barato primero: reforzar en la descripción de la tool que al menos una
       query vaya en el idioma de cada libro.
   - **Fiabilidad:** en la segunda pasada, 38 respuestas 5xx (503) y 8 consultas perdidas tras 3
-    reintentos. Mirar con `wrangler tail` antes que la semántica (MON4, 1102).
+    reintentos. Cloudflare confirma el 1102 (CPU): 30 cortes el 24-nov y ninguno desde el 11-dic. El
+    22-dic la búsqueda pasó a leer en lotes (−40 % de CPU en local), pero sigue por encima de los
+    10 ms del plan gratuito: si vuelven los cortes, toca el plan de pago de Workers o partir la consulta.
 - **F5 — Router semántico (condicional)** `L`
   - **Solo si F4 enseña el hueco.**
   - Vectores **por sección, no por pasaje** (~100 por libro), truncados a 256 dimensiones (MRL de

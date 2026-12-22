@@ -33,7 +33,11 @@ const SEARCH_NOISE = new Set(['index', 'indice analitico', 'notes', 'notas', 'en
   'bibliography', 'bibliografia', 'references', 'referencias', 'works cited',
   'contents', 'table of contents', 'contents at a glance', 'brief contents',
   'contenido', 'contenidos', 'indice', 'indice general', 'sumario']);
+// Descarte barato (un manifiesto trae miles de títulos y casi ninguno es de estos): todo lo de
+// SEARCH_NOISE contiene uno de estos trozos, también con la tilde descompuesta. `search-noise.test`.
+const MAYBE_NOISE = /ndex|ndice|notes|notas|glos|bibliogr|referenc|works|conten|sumario/i;
 export function isSearchNoise(title) {
+  if (!MAYBE_NOISE.test(title || '')) return false;
   const t = String(title || '').replace(/[^\p{L}\p{N}]+/gu, ' ').normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
   return !!t && SEARCH_NOISE.has(t);
@@ -357,7 +361,8 @@ export function topK(ns, score, k) {
 
 /**
  * Busca `queries` (hasta 5 frases) en el índice. `read(path)` devuelve el texto de un fichero
- * o null; se piden solo las particiones de los términos y los deltas.
+ * o null; se piden solo las particiones de los términos y los deltas. `readMany(paths)`, si llega,
+ * los lee de una vez (en el orden pedido).
  *
  * Puntuación (ADR-059 §3): BM25 con las estadísticas de CADA libro (su longitud media) y un
  * peso por término común a todos (idf de la biblioteca). Un libro se ordena por sus mejores
@@ -366,7 +371,7 @@ export function topK(ns, score, k) {
  *
  * Devuelve { books: [{ bookId, score, passages: [{ n, score }] }], terms, reads, truncated }.
  */
-export async function searchIndex(read, base, manifest, queries, { perBook = 3, books = 8 } = {}) {
+export async function searchIndex(read, base, manifest, queries, { perBook = 3, books = 8, readMany = (paths) => Promise.all(paths.map(read)) } = {}) {
   const qs = (Array.isArray(queries) ? queries : [queries]).slice(0, 5).map(queryTerms).filter((q) => q.length);
   let all = [...new Set(qs.flat())];
   const truncated = all.length > MAX_TERMS;
@@ -376,7 +381,7 @@ export async function searchIndex(read, base, manifest, queries, { perBook = 3, 
     ...[...new Set(all.map(partitionOf))].map((p) => ({ path: basePath(base, manifest.gen, p), loc: 'base', p })),
     ...(manifest.deltas || []).map((d) => ({ path: deltaPath(base, d.id), loc: d.id, p: null })),
   ];
-  const texts = await Promise.all(files.map((f) => read(f.path)));
+  const texts = await readMany(files.map((f) => f.path));
   // término → libro → postings (solo los del fichero que el manifiesto da por bueno)
   const hits = new Map(all.map((t) => [t, new Map()]));
   files.forEach((f, i) => {

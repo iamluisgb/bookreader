@@ -16,7 +16,7 @@ import { ToolError } from './errors.mjs';
 import { booksIn, segments, SEP } from '../../app/js/library/shelves.js';
 import { fold } from './book-arg.mjs';
 import {
-  INDEX_FORMAT, MAX_TERMS, manifestPath, searchIndex, blockOf, passageIn, chapterOf, queryTerms,
+  INDEX_FORMAT, MAX_TERMS, searchIndex, blockOf, passageIn, chapterOf, queryTerms,
 } from '../../app/js/sync/library-index-build.js';
 import { liveBooks, findShelf } from './library-tools.mjs';
 
@@ -82,8 +82,9 @@ const SEARCH_LIBRARY = {
     const nBooks = clampInt(args.books, BOOKS, BOOKS_MAX);
 
     let reads = 0;
-    const read = async (rel) => { reads++; return source.indexFile(rel); };
-    const raw = await read(manifestPath(''));
+    const readMany = async (rels) => { reads += rels.length; return source.indexFiles(rels); };
+    reads++;
+    const raw = await source.indexManifest();
     if (raw === null) throw new ToolError(NO_INDEX);
     const manifest = JSON.parse(raw);
     if (manifest.v !== INDEX_FORMAT) throw new ToolError('El índice de tu biblioteca es de otra versión de la app: ábrela para que lo rehaga.');
@@ -98,10 +99,10 @@ const SEARCH_LIBRARY = {
 
     // Solo los libros de la biblioteca (y del ámbito). Los del índice que ya no están, fuera.
     const books = Object.fromEntries(Object.entries(manifest.books || {}).filter(([id]) => titleOf.has(id) && inScope(id)));
-    const found = await searchIndex(read, '', { ...manifest, books }, queries, { perBook, books: nBooks });
+    const found = await searchIndex(null, '', { ...manifest, books }, queries, { perBook, books: nBooks, readMany });
 
     // El texto de los pasajes: bloques del almacén. El presupuesto se reparte en el orden del
-    // ranking y luego se leen todos los libros a la vez.
+    // ranking y luego se leen todos los libros en un solo lote.
     let cut = false;
     const plan = found.books.map((b) => {
       const { starts = [], offsets = [] } = books[b.bookId].store || {};
@@ -112,13 +113,14 @@ const SEARCH_LIBRARY = {
       reads += take.length;
       return { take, specs: take.map((i) => ({ i, count, offset: offsets[i], length: offsets[i + 1] - offsets[i] })) };
     });
-    const fetched = await Promise.all(found.books.map((b, k) =>
-      plan[k].take.length ? source.indexBlocks(b.bookId, plan[k].specs) : []));
+    const asks = found.books.map((b, k) => ({ bookId: b.bookId, specs: plan[k].specs })).filter((a) => a.specs.length);
+    const got = asks.length ? await source.indexBlocks(asks) : [];
+    const blocksOf = new Map(asks.map((a, i) => [a.bookId, got[i]]));
     const out = [];
     for (const [k, b] of found.books.entries()) {
       const meta = books[b.bookId];
       const { starts = [] } = meta.store || {};
-      const blocks = fetched[k] || [];
+      const blocks = blocksOf.get(b.bookId) || [];
       const text = new Map(plan[k].take.map((i, j) => [i, blocks[j]]));
       out.push({
         bookId: b.bookId,
