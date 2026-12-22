@@ -141,7 +141,7 @@ test.describe('BookReader - Sidebar Tabs', () => {
 
     // Open sidebar, go to bookmarks tab
     await page.getByRole('button', { name: 'Índice y notas', exact: true }).click();
-    await page.getByRole('button', { name: 'Marcadores' }).click();
+    await page.locator('.tab-btn[data-tab="notes"]').click();
     await page.waitForTimeout(200);
 
     const bookmarkItem = page.locator('.bookmark-item');
@@ -154,14 +154,11 @@ test.describe('BookReader - Sidebar Tabs', () => {
     await page.getByRole('button', { name: 'Índice y notas', exact: true }).click();
 
     // Check all tabs are present
-    await page.getByRole('button', { name: 'Contenido' }).click();
+    await page.locator('.tab-btn[data-tab="contents"]').click();
     await expect(page.locator('#tab-contents')).toBeVisible();
 
-    await page.getByRole('button', { name: 'Marcadores' }).click();
-    await expect(page.locator('#tab-bookmarks')).toBeVisible();
-
-    await page.getByRole('button', { name: 'Subrayados' }).click();
-    await expect(page.locator('#tab-highlights')).toBeVisible();
+    await page.locator('.tab-btn[data-tab="notes"]').click();
+    await expect(page.locator('#tab-notes')).toBeVisible();
 
     await page.getByRole('button', { name: 'Ajustes de lectura' }).click();
     await expect(page.locator('#tab-settings')).toBeVisible();
@@ -274,7 +271,7 @@ test.describe('BookReader - Highlights', () => {
     await loadEpub(page);
 
     await page.getByRole('button', { name: 'Índice y notas', exact: true }).click();
-    await page.getByRole('button', { name: 'Subrayados' }).click();
+    await page.locator('.tab-btn[data-tab="notes"]').click();
 
     await expect(page.locator('#highlights-list .empty-state')).toBeVisible();
     await expect(page.locator('#export-highlights-btn')).toBeDisabled();
@@ -296,7 +293,7 @@ test.describe('BookReader - Export', () => {
     await loadEpub(page);
 
     await page.getByRole('button', { name: 'Índice y notas', exact: true }).click();
-    await page.getByRole('button', { name: 'Subrayados' }).click();
+    await page.locator('.tab-btn[data-tab="notes"]').click();
 
     await expect(page.locator('#export-highlights-btn')).toBeDisabled();
   });
@@ -327,7 +324,7 @@ test.describe('BookReader - Export', () => {
     await page.waitForTimeout(3000);
 
     await page.getByRole('button', { name: 'Índice y notas', exact: true }).click();
-    await page.getByRole('button', { name: 'Subrayados' }).click();
+    await page.locator('.tab-btn[data-tab="notes"]').click();
 
     await expect(page.locator('.highlight-item').first()).toBeVisible({ timeout: 5000 });
   });

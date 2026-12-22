@@ -56,6 +56,7 @@ const DESK_MIN_MARGIN = 120;
 // (`reanchorWhenSettled`) si el lector ya se ha ido a otro sitio: nada tan molesto como que
 // el libro te devuelva solo a la página que acabas de dejar.
 let navSeq = 0;
+let openSeq = 0;   // navSeq al terminar de mostrar el libro: distinto = el lector ya se ha movido
 // Último re-anclaje en vuelo, para poder esperarlo desde los tests.
 let reanchorTask = Promise.resolve();
 
@@ -982,6 +983,11 @@ export function getCurrentCfi() {
 // ¿El open restauró la posición guardada (lastPosition_)? La usa openBookRecord para
 // NO pisarla con el lastCfi de la biblioteca, que va con rebote y puede estar rancio
 // (en móvil el rebote muere al cerrar la PWA). lastCfi queda solo como fallback.
+// ¿Ha pasado página, saltado o desplazado el lector desde que se abrió este libro? La apertura
+// acaba segundos después de verse el texto (pagina el libro entero): reponer entonces una
+// posición guardada lo arrancaba de donde ya estaba leyendo.
+export function movedSinceOpen() { return navSeq !== openSeq; }
+
 export function restoredSavedPosition() {
   return restoredSaved;
 }
@@ -1145,6 +1151,7 @@ export async function load(arrayBuffer, onProgress, bookId = null) {
     await rendition.display();
   }
   restoredSaved = !!startCfi;
+  openSeq = navSeq;
   if (startCfi) markJump(startCfi, navSeq);
   console.log('Book displayed');
 

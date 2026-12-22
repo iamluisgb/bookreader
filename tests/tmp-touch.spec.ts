@@ -51,7 +51,7 @@ test('táctil: marcador tras salir y entrar', async ({ page }) => {
 
   await page.$eval('#sidebar-toggle', (e: any) => e.click());
   await page.waitForTimeout(800);
-  await page.click('[data-tab="bookmarks"]').catch(() => {});
+  await page.click('[data-tab="notes"]');
   await page.waitForTimeout(500);
   await page.tap('.bookmark-item .bookmark-info');       // toque REAL
 

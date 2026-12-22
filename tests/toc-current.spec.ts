@@ -60,11 +60,7 @@ test.describe('Índice — sección actual', () => {
     // generar las localizaciones. Leer el textContent entero comparaba "Capítulo" de
     // ANTES contra "Capítulo13" de DESPUÉS, y que pasara o no dependía de si el libro
     // había cargado más rápido que el test. El número no es lo que se está probando aquí.
-    const soloEtiqueta = (a: any) => a.evaluate((el: HTMLElement) => {
-      const c = el.cloneNode(true) as HTMLElement;
-      c.querySelector('.toc-page')?.remove();
-      return c.textContent?.trim();
-    });
+    const soloEtiqueta = (a: any) => a.evaluate((el: HTMLElement) => el.querySelector('.toc-label')!.textContent!.trim());
     const label = await soloEtiqueta(target);
 
     await target.click();

@@ -41,3 +41,25 @@ export function searchPassages(annotatedText, anchors, query, { limit = 100 } = 
   }
   return results;
 }
+
+// La misma búsqueda en lo que el lector ha subrayado o anotado: la nota manda sobre el texto
+// si las dos casan, porque es lo que escribió él.
+export function searchNotes(highlights, query, { limit = 20 } = {}) {
+  const q = norm(query).trim();
+  if (q.length < 2) return [];
+  const out = [];
+  for (const hl of highlights || []) {
+    const text = [hl.note, hl.text].find((s) => norm(s).includes(q));
+    if (!text) continue;
+    const idx = norm(text).indexOf(q);
+    const start = Math.max(0, idx - CTX), end = Math.min(text.length, idx + query.length + CTX);
+    out.push({
+      hl, inNote: text === hl.note,
+      before: (start > 0 ? '…' : '') + text.slice(start, idx),
+      match: text.slice(idx, idx + query.length),
+      after: text.slice(idx + query.length, end) + (end < text.length ? '…' : ''),
+    });
+    if (out.length >= limit) break;
+  }
+  return out;
+}

@@ -72,7 +72,7 @@ async function marcarAqui(page: Page) {
 async function pulsarMarcador(page: Page) {
   await page.$eval('#sidebar-toggle', (e: any) => e.click());
   await page.waitForTimeout(700);
-  await page.click('[data-tab="bookmarks"]').catch(() => {});
+  await page.click('[data-tab="notes"]');
   await page.waitForTimeout(300);
   await page.click('.bookmark-item .bookmark-info');
 }

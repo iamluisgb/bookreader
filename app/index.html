@@ -75,20 +75,17 @@
       </div>
     </div>
 
+    <!-- Buscador: siempre a la vista. Al escribir, los resultados ocupan el sitio de las pestañas. -->
+    <div class="search-box">
+      <span class="search-ico" data-icon="search" data-icon-size="md" aria-hidden="true"></span>
+      <input id="search-input" class="search-input" type="search" placeholder="Buscar en el libro y tus notas" aria-label="Buscar en el libro y tus notas" data-i18n-attrs="placeholder,aria-label" autocomplete="off" spellcheck="false" />
+    </div>
+    <div id="search-results" class="search-results" aria-live="polite"></div>
+
     <!-- Tabs -->
     <div class="segmented sidebar-tabs">
-      <button class="segmented-btn tab-btn active" data-tab="contents" data-i18n>Contenido</button>
-      <button class="segmented-btn tab-btn" data-tab="search" data-i18n>Buscar</button>
-      <button class="segmented-btn tab-btn" data-tab="bookmarks" data-i18n>Marcadores</button>
-      <button class="segmented-btn tab-btn" data-tab="highlights" data-i18n>Subrayados</button>
-    </div>
-
-    <!-- Tab: Search -->
-    <div id="tab-search" class="tab-content">
-      <div class="search-box">
-        <input id="search-input" class="search-input" type="search" placeholder="Buscar en el libro…" data-i18n-attrs="placeholder" autocomplete="off" spellcheck="false" />
-      </div>
-      <div id="search-results" class="search-results"></div>
+      <button class="segmented-btn tab-btn active" data-tab="contents" data-i18n>Índice</button>
+      <button class="segmented-btn tab-btn" data-tab="notes"><span data-i18n>Notas</span><span id="notes-count" class="tab-count"></span></button>
     </div>
 
     <!-- Tab: Contents -->
@@ -98,20 +95,15 @@
       </div>
     </div>
 
-    <!-- Tab: Bookmarks -->
-    <div id="tab-bookmarks" class="tab-content">
-      <div id="bookmarks-list" class="bookmarks-list">
-        <p class="empty-state" data-i18n>No hay marcadores aún</p>
-      </div>
-    </div>
-
-    <!-- Tab: Highlights -->
-    <div id="tab-highlights" class="tab-content">
-      <div class="highlights-header">
-        <button id="export-highlights-btn" class="export-btn" disabled><span class="btn-icon" data-icon="download" data-icon-size="md"></span><span data-i18n>Exportar JSON</span></button>
+    <!-- Tab: Notas (marcadores y subrayados, en el orden del libro) -->
+    <div id="tab-notes" class="tab-content">
+      <div id="bookmarks-list" class="bookmarks-list"></div>
+      <div class="notes-bar" hidden>
+        <div id="hl-filter" class="hl-filter" role="group" aria-label="Filtrar por color" data-i18n-attrs="aria-label"></div>
+        <button id="export-highlights-btn" class="notes-export" disabled><span class="btn-icon" data-icon="download" data-icon-size="sm"></span><span data-i18n>Exportar</span></button>
       </div>
       <div id="highlights-list" class="highlights-list">
-        <p class="empty-state" data-i18n>No hay subrayados aún</p>
+        <p class="empty-state" data-i18n>Subraya una frase y aparecerá aquí</p>
       </div>
     </div>
 

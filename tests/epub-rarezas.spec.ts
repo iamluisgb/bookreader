@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import path from 'path';
 import { epubRarezas } from './fixture-books';
 
 // Defectos vistos en libros reales de la biblioteca de muestra (Niebla y The Time Machine).
@@ -39,4 +40,20 @@ test('un título escondido con left:-999em no añade páginas en blanco', async 
   await expect.poll(() => texto(page)).toContain('Principio del capítulo 2');
   await page.keyboard.press('ArrowRight');
   await expect.poll(() => texto(page)).toContain('Principio del capítulo 3');
+});
+
+// Al recargar, la app repone la posición de la URL, pero la apertura no acaba hasta paginar el
+// libro entero: si en esos segundos el lector ya había saltado (una cita, el índice), volvía atrás.
+test('moverse mientras el libro termina de abrirse no se deshace', async ({ page }) => {
+  await page.goto('/index.html');
+  await page.setInputFiles('#file-input', path.join(__dirname, '..', 'assets', 'muestra', 'niebla.epub'));
+  await expect.poll(() => page.url(), { timeout: 15000 }).toContain('loc=');
+  await page.reload();
+  await page.waitForSelector('#ai-toggle:not([disabled])', { timeout: 15000 });
+  await page.locator('#toc-list a').filter({ has: page.getByText('XI', { exact: true }) }).evaluate((a: HTMLElement) => a.click());
+  const chapter = page.locator('#toc-list a.current .toc-label');
+  await expect(chapter).toHaveText('XI', { timeout: 10000 });
+  await expect(page.locator('#toc-list .toc-page').first()).toBeAttached({ timeout: 40000 });   // paginado
+  await page.waitForTimeout(1500);   // lo que tardaba en volver atrás
+  await expect(chapter).toHaveText('XI');
 });

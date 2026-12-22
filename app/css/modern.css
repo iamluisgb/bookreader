@@ -165,11 +165,6 @@ body.reading.ai-jobs-busy #ai-toggle::after, body.reading.ai-jobs-busy .ai-fab::
 
   /* Índice como drawer ancho */
   #sidebar { width: min(86%, 360px); }
-
-  /* Aquí el sidebar puede bajar de 300px, donde las 4 etiquetas dejan de caber. Apretar
-     un punto de tipo y los laterales las devuelve a una fila completa en los teléfonos
-     normales; por debajo de eso queda el deslizamiento de .sidebar-tabs. */
-  .tab-btn { font-size: var(--fs-xs); padding: 12px 4px; }
 }
 
 
@@ -1707,12 +1702,7 @@ body { font-family: var(--font-ui); -webkit-font-smoothing: antialiased; }
 }
 /* La barra lateral: la pista va con margen, no pegada al borde. */
 .sidebar-tabs { margin: 10px 12px 4px; border-bottom: none; }
-/* Cuatro pestañas en 296 px: se reparten el ancho y encogen letra y relleno lo justo para
-   que «Subrayados» no se corte. Y si aun así no caben (drawer móvil de 275 px), la barra
-   DESLIZA: overflow:hidden cortaba «Subrayados» a la mitad. La scrollbar sigue oculta
-   (scrollbar-width:none y ::-webkit-scrollbar en main.css). */
-.sidebar-tabs { overflow-x: auto; scrollbar-width: none; }
-.tab-btn { flex: 1 1 auto; padding: 6px 5px; font-size: var(--fs-xs); }
+.tab-btn { flex: 1 1 0; padding: 7px 5px; font-size: var(--fs-sm); }
 .tab-btn::after { display: none !important; }
 .ai-tabs { margin: 10px 16px 0; }
 .ai-tab { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
@@ -1824,6 +1814,25 @@ body:not(.ai-open) #ai-panel { box-shadow: none; }
 /* Chips de cita: cápsula discreta con la página; al pasar, se rellena. */
 .ai-cite { background: var(--accent-soft); color: var(--accent); font-variant-numeric: tabular-nums; }
 .ai-cite:hover { background: var(--accent); color: var(--on-accent); }
+.ai-cite.is-active { background: var(--accent); color: var(--on-accent); }
+/* Fuentes de la respuesta (ai/sources.js): la frase del libro, en su letra. Una o dos llenan el
+   ancho; con más, la fila se desliza y la que asoma cortada dice que hay más. */
+.ai-sources { display: flex; gap: var(--s-2); margin: var(--s-3) -2px 0; padding: 2px; overflow-x: auto; scrollbar-width: none; }
+.ai-sources::-webkit-scrollbar { display: none; }
+.ai-source {
+  flex: 1 0 min(200px, 70%); max-width: 100%;
+  display: flex; flex-direction: column; gap: 4px; padding: 10px 12px;
+  border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface-2);
+  color: var(--text); font: inherit; text-align: left; cursor: pointer;
+  transition: border-color var(--transition-fast);
+}
+.ai-source:hover { border-color: var(--text-faint); }
+.ai-source.is-active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.ai-source-where { font-size: var(--fs-2xs); font-weight: 600; color: var(--text-soft); }
+.ai-source-quote {
+  font-family: var(--font-display); font-size: var(--fs-sm); line-height: 1.5;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden;
+}
 
 /* Composer en cápsula: una caja con el campo y los botones dentro; enviar, redondo. */
 .ai-composer { padding: 10px 14px 14px; border-top: none; background: transparent; }

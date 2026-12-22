@@ -68,15 +68,25 @@ test('búsqueda E2E: escribir en la pestaña Buscar lista y navega a la coincide
     return (line || '').match(/[a-záéíóúñ]{5,}/i)?.[0] || 'the';
   });
 
-  // Abrir el sidebar en la pestaña Buscar y teclear.
-  await page.evaluate(() => document.getElementById('sidebar')!.classList.add('open'));
-  await page.click('.tab-btn[data-tab="search"]');
+  // La lupa de la cabecera abre el panel con el cursor en el buscador.
+  await page.click('#header-search');
+  await expect(page.locator('#search-input')).toBeFocused();
   await page.fill('#search-input', term);
 
   await expect(page.locator('.search-hit').first()).toBeVisible({ timeout: 10000 });
   await expect(page.locator('.search-hit mark').first()).toBeVisible();   // el match resaltado
 
   await page.locator('.search-hit').first().click();
-  // Al navegar se cierra el sidebar.
+  // Al lado del libro, el panel se queda con el resultado marcado: el siguiente está a un clic.
+  await expect(page.locator('.search-hit').first()).toHaveClass(/is-active/);
+  await expect(page.locator('#sidebar')).toHaveClass(/open/);
+  // Escape vacía la búsqueda y devuelve las pestañas.
+  await page.locator('#search-input').press('Escape');
+  await expect(page.locator('#tab-contents')).toBeVisible();
+  // Si tapa el libro (<1024), sí se quita al navegar.
+  await expect(page.locator('#sidebar')).toHaveClass(/open/);
+  await page.setViewportSize({ width: 820, height: 1000 });
+  await page.fill('#search-input', term);
+  await page.locator('.search-hit').first().click();
   await expect(page.locator('#sidebar')).not.toHaveClass(/open/);
 });

@@ -8,6 +8,8 @@ import * as PdfReader from './pdf-reader.js';
 import * as Bookmarks from './bookmarks.js';
 import { icon } from './ui/icons.js';
 import { escapeHtml } from './ui/escape.js';
+import { closeIfCovering } from './ui/sidebar.js';
+import { chapterName } from './toc-marks.js';
 
 // Identidad de un marcador de PDF: reutiliza la API cfi-keyed de bookmarks.js con un id
 // sintético por página (`page:N`), sin tocar el modelo.
@@ -52,45 +54,36 @@ export function updateBookmarkButton() {
   btn.title = isBookmarked ? t('Quitar marcador') : t('Marcar página');
 }
 
+// Una línea por marcador, encima de los subrayados. Sin marcadores no se pinta nada: el vacío
+// de la pestaña ya lo cuentan los subrayados.
 export function renderBookmarks() {
   const list = document.getElementById('bookmarks-list');
-  const bookmarks = Bookmarks.getAll();
-
-  if (bookmarks.length === 0) {
-    list.innerHTML = `<p class="empty-state">${t('No hay marcadores aún')}</p>`;
-    return;
-  }
-
+  const bookmarks = Bookmarks.getAll().sort((a, b) => b.timestamp - a.timestamp);
   list.innerHTML = '';
-  bookmarks.sort((a, b) => b.timestamp - a.timestamp).forEach(bm => {
+  for (const bm of bookmarks) {
     const item = document.createElement('div');
     item.className = 'bookmark-item';
-    // Página: la guardada al crear el marcador o, para marcadores antiguos sin ella,
-    // calculada ahora desde el CFI (ya hay localizaciones cuando la sidebar se abre).
-    const pi = (bm.page && bm.total) ? { page: bm.page, total: bm.total }
-      : (EpubReader.isLoaded() ? EpubReader.getPageInfo(bm.cfi) : null);
-    const pageLabel = pi ? t('Pág. {n} / {total}', { n: pi.page, total: pi.total }) : '';
+    // En EPUB la página se calcula ahora: la guardada es de cuando se marcó, y si el libro aún
+    // se estaba paginando decía «1» para siempre.
+    const page = (EpubReader.isLoaded() && EpubReader.getPageInfo(bm.cfi)?.page) || bm.page;
+    // El título guardado en un EPUB es el del libro, que ya está en la cabecera: manda el capítulo.
+    const pdf = isPdfBookmark(bm.cfi);
+    const name = (pdf ? bm.title : chapterName(bm.chapter)) || t('Marcador');
     item.innerHTML = `
-      <div class="bookmark-info">
-        <div class="bookmark-title">${escapeHtml(bm.title)}</div>
-        <div class="bookmark-chapter">${escapeHtml(bm.chapter)}</div>
-        ${pageLabel ? `<div class="bookmark-page">${escapeHtml(pageLabel)}</div>` : ''}
-      </div>
-      <button class="bookmark-delete" title="Eliminar">${icon('xmark', { size: 'md' })}</button>
-    `;
-
+      <button class="bookmark-info">${icon('bookmark', { size: 'sm', filled: true })}
+        <span class="bookmark-title">${escapeHtml(name)}</span>
+        ${page && !pdf ? `<span class="bookmark-page">${page}</span>` : ''}</button>
+      <button class="bookmark-delete note-act" title="${t('Eliminar')}" aria-label="${t('Eliminar')}">${icon('xmark', { size: 'sm' })}</button>`;
     item.querySelector('.bookmark-info').addEventListener('click', async () => {
-      if (isPdfBookmark(bm.cfi)) await PdfReader.goTo(bm.page || parseInt(bm.cfi.slice(5), 10));
+      if (pdf) await PdfReader.goTo(bm.page || parseInt(bm.cfi.slice(5), 10));
       else await EpubReader.goTo(bm.cfi);
-      document.getElementById('sidebar').classList.remove('open');
+      closeIfCovering();
     });
-
-    item.querySelector('.bookmark-delete').addEventListener('click', (e) => {
-      e.stopPropagation();
+    item.querySelector('.bookmark-delete').addEventListener('click', () => {
       Bookmarks.remove(bm.cfi);
       updateBookmarkButton();
     });
-
     list.appendChild(item);
-  });
+  }
+  window.dispatchEvent(new CustomEvent('notes:count'));
 }

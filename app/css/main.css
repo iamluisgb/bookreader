@@ -121,24 +121,10 @@ html, body {
 /* Tabs (v2: más limpias) */
 .sidebar-tabs {
   display: flex;
-  /* Sin wrap: con wrap las 4 pestañas se partían en dos filas irregulares y el punto de
-     corte cambiaba con el idioma (la maquetación dependía del locale). */
-  flex-wrap: nowrap;
-  /* Red de seguridad para el sidebar estrecho (drawer móvil: min(86%, 360px), que en un
-     teléfono de 320px son 275). Cuando las 4 etiquetas no caben, la barra se desliza en
-     vez de dejar que se aplasten unas contra otras. Sin barra de scroll visible: sobre
-     4 pestañas cantaría más que el propio desbordamiento. */
-  overflow-x: auto;
-  scrollbar-width: none;
   border-bottom: 1px solid var(--border-soft);
 }
 
-.sidebar-tabs::-webkit-scrollbar { display: none; }
-
 .tab-btn {
-  /* Crece para repartirse el sobrante, pero NUNCA encoge por debajo de su texto
-     (shrink 0): con shrink las etiquetas se metían unas dentro de otras al estrechar
-     —"ContenidoBuscar" pegados— en vez de desbordar y dejar deslizar la barra. */
   flex: 1 0 auto;
   white-space: nowrap;
   padding: 12px 6px;
@@ -340,13 +326,31 @@ html, body {
 .sidebar.open .toc-list a:nth-child(8)  { animation-delay: 98ms; }
 .sidebar.open .toc-list a:nth-child(n+9) { animation-delay: 112ms; }
 
-/* Sección que se está leyendo: fondo suave y texto de acento, sin barra lateral. */
+/* Sección que se está leyendo: ficha elevada y, abajo, cuánto llevas de ella (toc-marks.js). */
 .toc-list a.current {
-  background: var(--accent-soft);
-  color: var(--accent-hover);
+  position: relative;
+  background: var(--surface-2);
+  color: var(--text);
   font-weight: 600;
+  box-shadow: 0 0 0 1px var(--border-soft), var(--shadow-1);
 }
-.toc-list a.current .toc-page { color: var(--accent-hover); }
+.toc-list a.current::after {
+  content: ''; position: absolute; left: 12px; right: 12px; bottom: 3px; height: 2px; border-radius: var(--r-xs);
+  background: linear-gradient(to right, var(--accent) calc(var(--toc-p, 0) * 100%), transparent 0);
+}
+.toc-list a.current .toc-page { color: var(--text-soft); }
+/* Lo que ya queda atrás baja de tono: lo que falta es lo que se busca. */
+.toc-list a.is-past { color: var(--text-soft); }
+
+/* Capítulos que son solo un número: el número hace de letra capital y la primera frase lo explica. */
+.toc-list a.is-numeral .toc-label { font-family: var(--font-display); font-weight: 600; font-size: var(--fs-md); }
+.toc-list a:has(.toc-first) .toc-label { flex: none; min-width: 2.6em; }
+.toc-first { flex: 1; min-width: 0; font-size: var(--fs-sm); font-weight: 400; color: var(--text-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.toc-list a.current .toc-first { color: var(--text); white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+
+/* Colores que has usado en el capítulo. */
+.toc-hls { flex: none; align-self: center; display: inline-flex; gap: 3px; }
+.toc-hls i { width: 7px; height: 7px; border-radius: 50%; background: var(--hl-color, currentColor); }
 
 /* Etiqueta flexible + número de página anclado a la derecha, como un índice impreso.
    El número no se encoge ni se parte aunque el título sea larguísimo. */
@@ -368,196 +372,100 @@ html, body {
   color: var(--text-faint);
 }
 
-/* ============ BÚSQUEDA (v2) ============ */
-.search-box { padding: 12px; }
+/* ============ BUSCADOR DEL PANEL ============
+   Siempre a la vista, encima de las pestañas. Con texto escrito (.is-searching), los
+   resultados ocupan el sitio de las pestañas y de su contenido. */
+.search-box { position: relative; padding: var(--s-3) var(--s-3) 0; flex: none; }
+.search-ico { position: absolute; left: 24px; bottom: 0; height: 38px; display: inline-flex; align-items: center; color: var(--text-faint); pointer-events: none; }
 .search-input {
-  width: 100%;
-  padding: 10px 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--r-md);
-  background: var(--surface-2);
-  color: var(--text);
-  font-family: inherit;
-  font-size: var(--fs-md);
+  width: 100%; height: 38px;
+  padding: 0 10px 0 36px;
+  border: 1px solid var(--border); border-radius: var(--r-md);
+  background: var(--surface-2); color: var(--text);
+  font-family: inherit; font-size: var(--fs-md);
   transition: border-color var(--transition-fast);
 }
-.search-input:focus {
-  outline: none;
-  border-color: var(--accent);
-}
-.search-count { color: var(--text-faint); font-size: var(--fs-xs); padding: 8px 12px; }
-.search-results { display: flex; flex-direction: column; }
+.search-input:focus { outline: none; border-color: var(--accent); }
+.search-results { display: none; }
+.sidebar.is-searching .search-results { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow-y: auto; padding: var(--s-2) var(--s-3) var(--s-3); }
+.sidebar.is-searching :is(.sidebar-tabs, .tab-content) { display: none; }
+.search-count { color: var(--text-soft); font-size: var(--fs-xs); font-weight: 600; margin: 0; padding: 12px 10px 6px; }
 .search-hit {
-  display: block;
-  width: 100%;
-  text-align: left;
-  padding: 10px 12px;
-  border: none;
-  border-bottom: 1px solid var(--border-soft);
-  background: none;
-  color: var(--text);
-  cursor: pointer;
-  font: inherit;
+  display: block; width: 100%; flex: none; padding: 9px 10px;
+  border: none; border-radius: var(--r-sm); background: none; color: var(--text);
+  font: inherit; text-align: left; cursor: pointer;
   transition: background var(--transition-fast);
 }
 .search-hit:hover { background: var(--surface-3); }
+.search-hit.is-active { background: var(--accent-soft); }
 .search-hit-ctx { display: block; font-size: var(--fs-sm); line-height: 1.5; }
-.search-hit-ctx mark { background: var(--accent); color: var(--on-accent); border-radius: var(--r-xs); padding: 1px 3px; }
-.search-hit-meta { display: block; margin-top: 4px; font-size: var(--fs-2xs); color: var(--text-faint); }
+.search-hit-ctx mark { background: none; color: inherit; font-weight: 700; text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: 2px; text-underline-offset: 3px; }
+.search-hit--note .search-hit-ctx { font-family: var(--font-display); }
+.search-hit--note .search-hit-ctx mark { text-decoration: none; }
+.search-hit-meta { display: block; margin-top: 3px; font-size: var(--fs-2xs); color: var(--text-faint); }
 
-/* ============ BOOKMARKS (v2) ============ */
-.bookmark-item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 10px 12px;
-  border-radius: var(--r-sm);
-  cursor: pointer;
-  transition: background var(--transition-fast);
+/* ============ NOTAS: marcadores y subrayados ============ */
+.tab-count { margin-left: 6px; font-variant-numeric: tabular-nums; color: var(--text-faint); }
+.tab-count:empty { display: none; }
+
+.bookmarks-list:not(:empty) { margin-bottom: var(--s-3); padding-bottom: var(--s-3); border-bottom: 1px solid var(--border-soft); }
+.bookmark-item { display: flex; align-items: center; border-radius: var(--r-sm); transition: background var(--transition-fast); }
+.bookmark-item:hover { background: var(--surface-3); }
+.bookmark-info {
+  flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 7px 10px;
+  border: none; background: none; color: var(--text); font: inherit; font-size: var(--fs-sm); text-align: left; cursor: pointer;
 }
+.bookmark-info .icon { flex: none; color: var(--accent); }
+.bookmark-title { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bookmark-page { flex: none; font-size: var(--fs-xs); font-variant-numeric: tabular-nums; color: var(--text-faint); }
 
-.bookmark-item:hover {
-  background: var(--surface-3);
+.notes-bar { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); padding: 0 10px; }
+.notes-bar[hidden] { display: none; }
+.hl-filter { display: flex; gap: 2px; margin-left: -6px; }
+.hl-dot { width: 28px; height: 28px; padding: 0; border: none; border-radius: 50%; background: none; display: grid; place-items: center; cursor: pointer; }
+.hl-dot::before { content: ''; width: 14px; height: 14px; border-radius: 50%; background: var(--hl-color, currentColor); }
+.hl-dot:hover { background: var(--surface-3); }
+.hl-dot[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--text); }
+.notes-export {
+  display: inline-flex; align-items: center; gap: 6px; margin-left: auto; padding: 6px 0;
+  border: none; background: none; color: var(--text-soft); font: inherit; font-size: var(--fs-xs); cursor: pointer;
 }
+.notes-export:hover { color: var(--text); }
 
-.bookmark-item .bookmark-info {
-  flex: 1;
-  min-width: 0;
+.highlight-chapter, .highlight-shared-head { margin: 0; padding: 18px 10px 4px; font-weight: 600; }
+.highlight-chapter { font-family: var(--font-display); font-size: var(--fs-lg); }
+.highlight-shared-head { font-size: var(--fs-xs); color: var(--text-soft); }
+.highlight-item { padding: 8px 10px; border-radius: var(--r-sm); cursor: pointer; transition: background var(--transition-fast); }
+.highlight-item:hover { background: var(--surface-3); }
+.highlight-text { display: block; width: 100%; padding: 0; border: none; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.hl-clamp {
+  display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden;
+  font-family: var(--font-display); font-size: var(--fs-md); line-height: 1.6;
 }
-
-.bookmark-item .bookmark-title {
-  font-size: var(--fs-sm);
-  font-weight: 500;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+/* El trazo del rotulador, como en la página: tinta el fondo de la frase línea a línea. */
+.hl-clamp mark {
+  color: inherit; padding: 0.1em 0.12em; border-radius: var(--r-xs);
+  background: color-mix(in srgb, var(--hl-color, currentColor) 45%, transparent);
+  -webkit-box-decoration-break: clone; box-decoration-break: clone;
 }
-
-.bookmark-item .bookmark-chapter {
-  font-size: var(--fs-2xs);
-  color: var(--text-faint);
+.search-hit--note .search-hit-ctx mark { padding: 0.1em 0.12em; border-radius: var(--r-xs); background: color-mix(in srgb, var(--hl-color, currentColor) 45%, transparent); }
+.highlight-note { display: flex; align-items: flex-start; gap: 6px; margin-top: 6px; font-size: var(--fs-sm); line-height: 1.45; color: var(--text); }
+.highlight-note .icon { color: var(--text-faint); flex: none; margin-top: 3px; }
+/* P61: subrayado con ancla de texto que aún no tiene sitio en la página (o no lo encontró). */
+.highlight-unplaced-note { margin-top: 6px; font-size: var(--fs-xs); color: var(--text-faint); }
+.highlight-meta { display: flex; align-items: center; min-height: 28px; margin-top: 2px; font-size: var(--fs-2xs); color: var(--text-faint); }
+.note-acts { display: flex; gap: 2px; margin-left: auto; margin-right: -6px; }
+.note-act { width: 28px; height: 28px; padding: 0; border: none; border-radius: var(--r-sm); background: none; color: var(--text-soft); display: grid; place-items: center; cursor: pointer; }
+.note-act:hover { background: var(--fill); color: var(--text); }
+:is(.highlight-delete, .bookmark-delete):hover { color: var(--danger); }
+/* Con ratón, las acciones salen al señalar o al llegar con el teclado; en táctil, siempre. */
+@media (hover: hover) and (pointer: fine) {
+  :is(.highlight-item, .bookmark-item):not(:hover, :focus-within) .note-act { opacity: 0; }
 }
-
-.bookmark-item .bookmark-page {
-  font-size: var(--fs-2xs);
-  color: var(--text-soft);
-  margin-top: 2px;
-}
-
-.bookmark-item .bookmark-delete {
-  background: none;
-  border: none;
-  color: var(--text-faint);
-  cursor: pointer;
-  padding: 4px;
-  font-size: var(--fs-md);
-}
-
-.bookmark-item .bookmark-delete:hover {
-  color: var(--danger);
-}
-
-/* ============ HIGHLIGHTS LIST (v2) ============ */
-.highlights-header {
-  display: flex;
-  justify-content: flex-end;
-  margin-bottom: 12px;
-}
-
-.export-btn {
-  background: var(--accent);
-  color: var(--on-accent);
-  border: none;
-  padding: 8px 14px;
-  border-radius: var(--r-sm);
-  font-size: var(--fs-xs);
-  font-weight: 500;
-  cursor: pointer;
-  transition: background var(--transition-fast);
-}
-
-.export-btn:hover:not(:disabled) {
-  background: var(--accent-hover);
-}
-
-.export-btn:disabled {
-  opacity: 0.4;
-  cursor: default;
-}
-
-/* El color del subrayado se lleva en el propio fondo de la ficha (--hl-color lo pone
-   renderHighlights), como una marca de rotulador: dice de qué color es sin recurrir a
-   una barra lateral. */
-.highlight-item {
-  padding: 10px 12px;
-  border-radius: var(--r-sm);
-  background: color-mix(in srgb, var(--hl-color, var(--surface-2)) 16%, transparent);
-  margin-bottom: 10px;
-  cursor: pointer;
-  transition: background var(--transition-fast);
-}
-
-.highlight-item:hover {
-  background: color-mix(in srgb, var(--hl-color, var(--surface-2)) 30%, transparent);
-}
-
-.highlight-item .highlight-text {
-  font-size: var(--fs-sm);
-  font-style: italic;
-  line-height: 1.5;
-  display: -webkit-box;
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
-.highlight-item .highlight-meta {
-  font-size: var(--fs-2xs);
-  color: var(--text-faint);
-  margin-top: 6px;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-/* Capítulo y fecha a la izquierda, acciones a la derecha. El empuje lo da el primer BOTÓN,
-   no el span: así la fila no se descoloca cuando un subrayado no trae fecha (los importados
-   de un backup antiguo). El capítulo cede espacio antes que la fecha —un título largo se
-   recorta, pero el "cuándo" se lee entero—. */
-.highlight-item .highlight-meta > span:first-child {
-  min-width: 0;
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-}
-.highlight-item .highlight-when { flex: none; }
-/* Separador solo cuando hay capítulo delante (si no, el punto quedaría huérfano). */
-.highlight-item .highlight-meta > span + .highlight-when::before { content: '·'; margin-right: 6px; }
-.highlight-item .highlight-share { margin-left: auto; }
-
-.highlight-item .highlight-share,
-.highlight-item .highlight-delete {
-  background: none;
-  border: none;
-  color: var(--text-faint);
-  cursor: pointer;
-  font-size: var(--fs-xs);
-  display: inline-flex;
-  align-items: center;
-}
-
-.highlight-item .highlight-share:hover { color: var(--accent); }
-
-/* P24 · Lo ajeno en la lista: la misma ficha teñida que la tuya, bajo su cabecera «De X»
-   (eso es lo que dice de quién es). */
-.highlight-shared-head {
-  font-size: var(--fs-2xs);
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--text-faint);
-  margin: 18px 0 8px;
-}
-
-.highlight-item .highlight-delete:hover {
-  color: var(--danger);
+@media (pointer: coarse) {
+  .note-act, .hl-dot { width: 40px; height: 40px; }
+  .note-acts { margin-right: -10px; }
+  .notes-export { min-height: 40px; }
 }
 
 /* ============ SETTINGS (v2) ============ */
@@ -1835,14 +1743,6 @@ textarea.is-recording { display: none; }
 }
 .sel-note-box textarea:focus { outline: none; border-color: var(--accent); }
 
-/* Nota personal bajo un subrayado en la lista. */
-.highlight-note {
-  display: flex; align-items: flex-start; gap: 6px; margin-top: 6px;
-  font-size: var(--fs-xs); color: var(--text-soft);
-}
-.highlight-note .icon { color: var(--text-faint); flex: 0 0 auto; margin-top: 1px; }
-/* P61: subrayado con ancla de texto que aún no tiene sitio en la página (o no lo encontró). */
-.highlight-unplaced-note { margin-top: 6px; font-size: var(--fs-xs); color: var(--text-faint); font-style: italic; }
 
 /* ============================================================================
    FOCO accesible (Fase 3): borde verde limpio, sin halo/glow. Coherente con la

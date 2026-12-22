@@ -41,13 +41,13 @@ test.describe('inglés por defecto (locale en-US)', () => {
     await page.addInitScript(() => localStorage.setItem('bookreader_lang', 'es'));
     await page.goto('/index.html');
     await expect(page.locator('html')).toHaveAttribute('lang', 'es');
-    await expect(page.locator('.tab-btn[data-tab="contents"]')).toHaveText('Contenido');
+    await expect(page.locator('.tab-btn[data-tab="contents"]')).toHaveText('Índice');
   });
 });
 
 test('con locale es-ES la UI queda en español (los specs históricos dependen de esto)', async ({ page }) => {
   await page.goto('/index.html');
   await expect(page.locator('html')).toHaveAttribute('lang', 'es');
-  await expect(page.locator('.tab-btn[data-tab="contents"]')).toHaveText('Contenido');
+  await expect(page.locator('.tab-btn[data-tab="contents"]')).toHaveText('Índice');
   await expect(page.locator('#next-btn')).toHaveAttribute('aria-label', 'Página siguiente');
 });
