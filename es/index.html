@@ -26,7 +26,7 @@
 <link rel="icon" href="../app/icons/favicon.ico" sizes="32x32">
 <link rel="icon" href="../app/icons/icon.svg" type="image/svg+xml">
 <link rel="preload" href="../app/fonts/source-serif-4-600.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="../assets/landing/portada/portada.css?v=20261222e">
+<link rel="stylesheet" href="../assets/landing/portada/portada.css?v=20261222f">
 <script>document.documentElement.className = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'quieto' : 'mueve';</script>
 <!-- Umami Analytics: solo carga en producción (servimos el tracker en /u/s.js); en localhost/tests, nada -->
 <script>
@@ -61,7 +61,7 @@ if (location.hostname === 'bookreader.raiatech.com') {
       <picture><source media="(max-width: 1080px)" srcset="../assets/landing/portada/libro/movil-sol.webp"><img src="../assets/landing/portada/libro/ancha-sol.webp" alt="" decoding="async" fetchpriority="high"></picture>
       <picture class="penumbra"><source media="(max-width: 1080px)" srcset="../assets/landing/portada/libro/movil-cielo.webp"><img src="../assets/landing/portada/libro/ancha-cielo.webp" alt="" decoding="async"></picture>
       <canvas class="caida" id="caida" aria-hidden="true"></canvas>
-      <figure class="pagina izq"><canvas id="neurona" width="800" height="1080" role="img" aria-label="Dibujo a tinta de una neurona, generado por ordenador"></canvas><figcaption>Neurona. Dibujo generado, a la manera de Cajal.</figcaption></figure>
+      <figure class="pagina izq"><canvas id="lamina" width="800" height="1080" role="img" aria-label="Dibujo a tinta de una neurona, generado por ordenador"></canvas><figcaption>Neurona. Dibujo generado, a la manera de Cajal.</figcaption></figure>
       <article class="pagina der" id="pagina" aria-label="Página del libro">
         <p class="cabecera">Prólogo de la segunda edición</p>
         <p class="texto" id="parrafo">[…] <span>sigo creyendo que a todo hombre de regular entendimiento y ansioso de nombradía, le queda todavía ancho campo donde ejercitar su actividad y de </span><span role="button" tabindex="0" class="frase" data-r="0" aria-expanded="false">tentar la fortuna, que, a semejanza de la lotería, no sonríe siempre a los ricos,</span><span> sino que se complace, de vez en cuando, en alegrar el hogar de los humildes. Consideremos, además, que todo hombre puede ser, si se lo propone, </span><span role="button" tabindex="0" class="frase" data-r="1" aria-expanded="false"><em>escultor de su propio cerebro</em>,</span><span> y que aun el peor dotado es susceptible, </span><span role="button" tabindex="0" class="frase" data-r="2" aria-expanded="false">al modo de las tierras pobres, pero bien cultivadas y abonadas, de rendir copiosa mies.</span></p>
@@ -203,6 +203,6 @@ if (location.hostname === 'bookreader.raiatech.com') {
   <p><img src="../assets/landing/luis.webp" alt="" width="36" height="36" loading="lazy"><span>Lo hace <a href="https://luisgonzalezbernal.com/">Luis González</a>, en España. <a href="https://github.com/iamluisgb/bookreader">El código es público</a>.</span></p>
   <nav aria-label="Pie"><a href="por-que/">Por qué</a><a href="muestra/">Libros gratis</a><a href="blog/">Blog</a><a href="ayuda/">Ayuda</a><a href="privacidad/">Privacidad</a><span class="lang-pick" role="group" aria-label="Idioma"><span aria-current="true">Español</span><a href="../?lang=en" hreflang="en" lang="en" data-umami-event="Language" data-umami-event-to="en" data-umami-event-where="footer">English</a></span></nav>
 </footer>
-<script type="module" src="../assets/landing/portada/portada.js?v=20261222e"></script>
+<script type="module" src="../assets/landing/portada/portada.js?v=20261222f"></script>
 </body>
 </html>

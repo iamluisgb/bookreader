@@ -48,6 +48,7 @@ button { font: inherit; color: inherit; }
 .escena { align-self: stretch; }
 .portada-txt { position: relative; z-index: 3; }
 h1 { max-width: 31.5vw; font-size: clamp(58px, 7.7vw, 128px); line-height: .9; letter-spacing: -.045em; }
+@media (min-width: 1081px) { :lang(en) > body h1 { font-size: clamp(58px, 6.15vw, 104px); } } /* «paragraph» es más ancha que «párrafo» */
 .olvidar { white-space: nowrap; } .olvidar i { font-style: normal; display: inline-block; }
 .olvidar i:nth-child(3) { opacity: .82; } .olvidar i:nth-child(4) { opacity: .64; } .olvidar i:nth-child(5) { opacity: .47; } .olvidar i:nth-child(6) { opacity: .32; } .olvidar i:nth-child(7) { opacity: .2; }
 .mueve .olvidar i { animation: borra 2.6s .9s var(--sale) backwards; } .mueve .olvidar i:nth-child(n+4) { animation-delay: 1.15s; } .mueve .olvidar i:nth-child(n+6) { animation-delay: 1.4s; }

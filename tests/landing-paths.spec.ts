@@ -8,9 +8,8 @@ import { join } from 'path';
 const PAGES = ['index.html', 'es/index.html', 'anki/index.html', 'privacy/index.html',
   'why/index.html', 'es/por-que/index.html',
   'blog/index.html', 'es/blog/index.html', 'es/privacidad/index.html', 'es/anki/index.html', 'blog/science-of-learning/index.html', 'es/blog/ciencia-del-aprendizaje/index.html',
-  'assets/landing/motion.js', 'assets/landing/motion.css', 'assets/landing/brand.css',
-  'assets/landing/map.js', 'assets/landing/map.css', 'assets/landing/why.css', 'assets/landing/blog.css', 'assets/landing/prefs.js',
-  'assets/landing/portada/portada.js', 'assets/landing/portada/portada.css', 'assets/landing/portada/torre.js'];
+  'assets/landing/brand.css', 'assets/landing/why.css', 'assets/landing/blog.css', 'assets/landing/prefs.js',
+  'assets/landing/portada/portada.js', 'assets/landing/portada/portada.css', 'assets/landing/portada/torre.js', 'assets/landing/portada/textos.js', 'assets/landing/portada/buscador.js'];
 
 test('las páginas públicas no usan rutas absolutas a recursos propios', () => {
   const bad: string[] = [];

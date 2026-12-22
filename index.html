@@ -15,20 +15,15 @@
     if (q === 'en' || q === 'es') localStorage.setItem('bookreader_lang', q);
     var pref = localStorage.getItem('bookreader_lang');
     if (pref === 'en') return;
-    if (pref === 'es' || (!pref && /^es(-|_|$)/i.test(navigator.language || ''))) location.replace('es/' + location.search); // conserva ?para= de las campañas
+    if (pref === 'es' || (!pref && /^es(-|_|$)/i.test(navigator.language || ''))) location.replace('es/' + location.search); // conserva ?reto= y las utm
   } catch (e) { /* sin storage: se queda en inglés */ }
 })();
 </script>
-<script>
-// P32: el movimiento de la landing se activa solo si el sistema no pide menos. Sin esta
-// clase (o sin JS) cada escena se pinta en su estado final, quieta.
-if (!window.matchMedia || !matchMedia('(prefers-reduced-motion: reduce)').matches) document.documentElement.classList.add('motion');
-</script>
 <title>BookReader: EPUB &amp; PDF reader with an AI tutor and flashcards</title>
-<meta name="description" content="The EPUB & PDF reader with an AI agent that explains what you don't understand, shows you the page so you can verify it, and turns what matters into spaced review so you don't forget. All in your browser.">
+<meta name="description" content="An EPUB and PDF reader with an agent that explains what you don’t understand, shows you where it says so, and asks you again before you forget. Free, no account.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="BookReader: EPUB &amp; PDF reader with an AI tutor and flashcards">
-<meta property="og:description" content="Ask about anything you don't understand and it explains until it clicks. It makes nothing up: every answer comes from the book and you can verify it. And what matters comes back to you before you forget it.">
+<meta property="og:description" content="An EPUB and PDF reader with an agent that explains what you don’t understand, shows you where it says so, and asks you again before you forget. Free, no account.">
 <meta property="og:url" content="https://bookreader.raiatech.com/">
 <meta property="og:image" content="https://bookreader.raiatech.com/assets/landing/og-en.png">
 <meta property="og:image:width" content="1200">
@@ -36,155 +31,17 @@ if (!window.matchMedia || !matchMedia('(prefers-reduced-motion: reduce)').matche
 <meta property="og:locale" content="en_US">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://bookreader.raiatech.com/assets/landing/og-en.png">
-<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#121214" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#eef2ee">
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "BookReader", "url": "https://bookreader.raiatech.com/", "applicationCategory": "EducationalApplication", "operatingSystem": "Web browser", "inLanguage": "en", "description": "EPUB and PDF reader with an AI agent that explains passages with citations and turns them into spaced-repetition flashcards. Runs in the browser, no account.", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "EUR"}, "author": {"@type": "Person", "name": "Luis González", "url": "https://luisgonzalezbernal.com/"}}</script>
 <link rel="canonical" href="https://bookreader.raiatech.com/">
-<link rel="alternate" hreflang="en" href="https://bookreader.raiatech.com/">
 <link rel="alternate" hreflang="es" href="https://bookreader.raiatech.com/es/">
+<link rel="alternate" hreflang="en" href="https://bookreader.raiatech.com/">
 <link rel="alternate" hreflang="x-default" href="https://bookreader.raiatech.com/">
-<link rel="icon" type="image/png" sizes="32x32" href="assets/brand/png/icon-32.png">
 <link rel="icon" href="app/icons/favicon.ico" sizes="32x32">
 <link rel="icon" href="app/icons/icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="app/css/themes.css">
-<link rel="stylesheet" href="assets/landing/brand.css?v=20261108b">
-<style>
-  @font-face { font-family: 'Inter'; font-weight: 400; font-display: swap; src: url(app/fonts/inter-400.woff2) format('woff2'); }
-  @font-face { font-family: 'Inter'; font-weight: 600; font-display: swap; src: url(app/fonts/inter-600.woff2) format('woff2'); }
-  @font-face { font-family: 'Source Serif 4'; font-weight: 400; font-display: swap; src: url(app/fonts/source-serif-4-400.woff2) format('woff2'); }
-  @font-face { font-family: 'Source Serif 4'; font-weight: 600; font-display: swap; src: url(app/fonts/source-serif-4-600.woff2) format('woff2'); }
-
-  * { box-sizing: border-box; }
-  html { scroll-behavior: smooth; }
-  body {
-    margin: 0; background: var(--surface-0); color: var(--text);
-    font-family: var(--font-ui); font-size: 17px; line-height: 1.65;
-    -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
-  }
-  .wrap { max-width: 1060px; margin: 0 auto; padding: 0 24px; }
-  a { color: var(--accent); text-decoration: none; }
-  :is(a, button, summary):focus-visible { outline: 2px solid var(--brand); outline-offset: 3px; border-radius: 4px; }
-  p { margin: 0; }
-
-  /* ---- Nav ---- */
-  nav { position: sticky; top: 0; z-index: 40; background: color-mix(in srgb, var(--surface-0) 86%, transparent); backdrop-filter: blur(12px); border-bottom: 1px solid var(--border); }
-  .nav-in { display: flex; align-items: center; justify-content: space-between; height: 60px; }
-  .brand { display: flex; align-items: center; gap: 9px; font: 600 16.5px var(--font-ui); color: var(--text); }
-  .brand svg { color: var(--brand); }
-  .nav-cta { font: 600 14px var(--font-ui); background: var(--brand); color: var(--on-brand); padding: 9px 16px; border-radius: 999px; transition: transform 0.15s ease, box-shadow 0.15s ease; }
-  .nav-cta:hover { transform: translateY(-1px); box-shadow: var(--shadow-2); }
-
-  /* ---- Beats: una idea por pantalla ---- */
-  .beat { padding: clamp(88px, 13vh, 150px) 0; text-align: center; }
-  .beat-copy { max-width: 680px; margin: 0 auto; }
-  .product-name { font: 600 14px var(--font-ui); letter-spacing: 0.16em; text-transform: uppercase; color: var(--accent); margin-bottom: 22px; }
-  h1, h2 { font-family: var(--font-display); font-weight: 600; text-wrap: balance; margin: 0; letter-spacing: -0.015em; }
-  h1 { font-size: clamp(2.6rem, 6vw, 4.2rem); line-height: 1.05; }
-  h2 { font-size: clamp(2rem, 4.4vw, 3.1rem); line-height: 1.1; }
-  .support { font-size: clamp(17px, 1.6vw, 19.5px); color: var(--text-soft); max-width: 54ch; margin: 22px auto 0; }
-  .support b { color: var(--text); font-weight: 600; }
-  .cta-row { display: flex; align-items: center; justify-content: center; gap: 18px; margin-top: 36px; flex-wrap: wrap; }
-  .btn-primary {
-    display: inline-flex; align-items: center; gap: 9px;
-    font: 600 16px var(--font-ui); background: var(--brand); color: var(--on-brand);
-    padding: 15px 28px; border-radius: 999px; transition: transform 0.15s ease, box-shadow 0.15s ease;
-  }
-  .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 10px 26px rgba(34, 197, 94, 0.35); }
-  .cta-note { margin-top: 15px; font-size: 13.5px; color: var(--text-faint); }
-
-  .beat-visual { margin: clamp(44px, 7vh, 72px) auto 0; }
-  .alt { background: var(--surface-alt); border-block: 1px solid var(--border); }
-
-  /* ---- Beat 1 · el producto (lector + agente) ---- */
-  .page { background: var(--paper); color: var(--paper-ink); padding: 28px 26px 30px; border-right: 1px solid var(--paper-edge); }
-  .page-ch { font: 600 10px var(--font-ui); letter-spacing: 0.12em; text-transform: uppercase; color: #8a7f68; margin-bottom: 14px; }
-  .page-text { font: 400 14px/1.75 var(--font-display); }
-  .page-text p + p { margin-top: 10px; }
-  .page mark { background: var(--accent-soft); color: inherit; padding: 1px 2px; border-radius: 3px; box-shadow: 0 1.5px 0 var(--brand); box-decoration-break: clone; -webkit-box-decoration-break: clone; }
-  .page-num { margin-top: 18px; font: 400 10.5px var(--font-ui); color: #a89c82; text-align: center; }
-  .panel { background: var(--surface-2); display: flex; flex-direction: column; }
-  .panel-head { display: flex; align-items: center; gap: 8px; padding: 13px 16px; border-bottom: 1px solid var(--border); font: 600 12.5px var(--font-ui); }
-  .panel-head svg { color: var(--brand); }
-  .panel-status { margin-left: auto; font: 400 10.5px var(--font-ui); color: var(--text-faint); }
-  .chat { padding: 18px 16px; display: flex; flex-direction: column; gap: 12px; flex: 1; }
-  .bubble { max-width: 92%; font: 400 13px/1.55 var(--font-ui); padding: 10px 14px; border-radius: 14px; text-align: left; }
-  .bubble.q { align-self: flex-end; background: var(--text); color: var(--surface-0); border-bottom-right-radius: 4px; }
-  .bubble.a { align-self: flex-start; border: 1px solid var(--border); border-bottom-left-radius: 4px; color: var(--text); }
-  .cite { display: inline-flex; align-items: center; gap: 6px; margin-top: 9px; font: 600 10.5px var(--font-ui); color: var(--accent); background: var(--accent-soft); border-radius: 999px; padding: 4px 10px; white-space: nowrap; }
-  .cite svg { flex: none; }
-
-  @keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
-  @media (prefers-reduced-motion: reduce) {
-    html { scroll-behavior: auto; }
-    .fcard { transition: none !important; }
-  }
-
-  /* ---- Beat 2 · el párrafo que no entra ---- */
-  .dense {
-    max-width: 520px; margin-inline: auto; background: var(--paper); color: var(--paper-ink);
-    border: 1px solid var(--paper-edge); border-radius: 14px; box-shadow: var(--shadow-2);
-    padding: 30px 32px; font: 400 14.5px/1.8 var(--font-display); text-align: left;
-    transform: rotate(-0.6deg);
-  }
-  .dense .fade { opacity: 0.45; }
-
-  /* ---- Beat 4 · la cita como gesto ---- */
-    position: absolute; left: 50%; bottom: 0; transform: translateX(-50%);
-    display: inline-flex; align-items: center; gap: 8px; font: 600 14px var(--font-ui);
-    color: var(--accent); background: var(--surface-2); border: 1px solid var(--border);
-    border-radius: 999px; padding: 11px 20px; box-shadow: var(--shadow-hero); white-space: nowrap;
-  }
-
-  /* ---- Beat 5 · la tarjeta (Repaso citado) ---- */
-  .feature-name { font: 600 12px var(--font-ui); letter-spacing: 0.16em; text-transform: uppercase; color: var(--accent); margin-bottom: 16px; }
-  .fcard-zone { perspective: 1200px; max-width: 480px; margin-inline: auto; }
-  .fcard {
-    position: relative; width: 100%; aspect-ratio: 8 / 5.6; cursor: pointer; border: 0; padding: 0;
-    background: none; font-family: inherit; color: var(--text); transform-style: preserve-3d;
-    transition: transform 0.6s cubic-bezier(0.4, 0, 0.2, 1); text-align: left; display: block;
-  }
-  .face {
-    position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden;
-    background: var(--surface-2); border: 1px solid var(--border); border-radius: 18px; box-shadow: var(--shadow-hero);
-    padding: 26px 28px; display: flex; flex-direction: column;
-  }
-  .face.back { transform: rotateY(180deg); }
-  .face-tag { font: 600 10.5px var(--font-ui); letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-faint); }
-  .face-q { font: 600 clamp(17px, 2vw, 21px)/1.35 var(--font-display); margin: auto 0; }
-  .face-hint { font: 400 12.5px var(--font-ui); color: var(--text-faint); }
-  .face-a { font: 400 14.5px/1.55 var(--font-ui); color: var(--text-soft); margin: 14px 0 auto; }
-  .grade-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; margin-top: 16px; }
-  .grade { border: 1px solid var(--border); border-radius: 10px; padding: 7px 4px; text-align: center; font: 600 11px var(--font-ui); }
-  .grade small { display: block; font-weight: 400; color: var(--text-faint); margin-top: 2px; }
-  .grade.g3 { border-color: var(--brand); color: var(--accent); }
-  .src-chip { display: inline-flex; align-items: center; gap: 7px; align-self: flex-start; font: 600 12px var(--font-ui); color: var(--accent); background: var(--accent-soft); border-radius: 999px; padding: 6px 13px; }
-  .fcard-note { margin-top: 18px; font: 400 13px var(--font-ui); color: var(--text-faint); }
-
-  /* ---- Beat 6 · privacidad (valores) ---- */
-  .values { background: var(--band-bg); color: var(--band-ink); }
-  .values .support { color: var(--band-soft); }
-  .values .support b { color: var(--band-ink); } /* el énfasis general va en --text, que en la banda oscura no se ve */
-  .values .seal { margin-top: 34px; font: 600 clamp(17px, 2vw, 21px) var(--font-display); color: var(--band-ink); }
-  .values .seal span { color: var(--brand); }
-
-  .values .values-more { margin-top: 18px; font-size: 16px; }
-  .values .values-more b { color: var(--band-ink); }
-  .values-why { margin: 18px 0 0; font: 600 15px var(--font-ui); }
-  .values-why a { color: var(--brand); }
-  .beat-more { margin: 18px 0 0; font: 600 15px var(--font-ui); }
-  .beat-more a { color: var(--accent); }
-
-  footer { border-top: 1px solid var(--border); padding: 28px 0 36px; }
-  .foot-in { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; font: 400 13px var(--font-ui); color: var(--text-faint); }
-  .foot-in .brand { font-size: 14.5px; }
-
-  @media (max-width: 760px) {
-      .page { border-right: 0; border-bottom: 1px solid var(--paper-edge); }
-    }
-</style>
-<link rel="stylesheet" href="assets/landing/motion.css?v=20261124a">
-<link rel="stylesheet" href="assets/landing/map.css?v=20261101c">
-<link rel="preload" as="image" href="assets/landing/covers/ddia-2e.webp">
+<link rel="preload" href="app/fonts/source-serif-4-600.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="assets/landing/portada/portada.css?v=20261222f">
+<script>document.documentElement.className = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'quieto' : 'mueve';</script>
 <!-- Umami Analytics: solo carga en producción (servimos el tracker en /u/s.js); en localhost/tests, nada -->
 <script>
 if (location.hostname === 'bookreader.raiatech.com') {
@@ -197,582 +54,169 @@ if (location.hostname === 'bookreader.raiatech.com') {
 </script>
 </head>
 <body>
-
-<nav>
-  <div class="wrap nav-in">
-    <span class="brand">
-      <svg width="24" height="24" viewBox="0 0 512 512" aria-hidden="true" focusable="false"><rect width="512" height="512" rx="118" fill="#111418"/><path d="M288 119 Q288 99 308 99 L396 99 Q416 99 416 119 L416 371 L352 323 L288 371 Z" fill="#22c55e"/><path d="M98 90 L222 90 Q256 90 256 124 L256 470 C 249 442 233 424 206 414 C 177 403 140 401 100 401 Q64 401 64 365 L64 124 Q64 90 98 90 Z" fill="#f8fafc"/></svg>
-      BookReader
-    </span>
-    <span class="nav-end">
-      <a class="nav-help" href="help/" data-umami-event="Help" data-umami-event-where="nav">Help</a><a class="nav-blog" href="blog/" data-umami-event="Blog" data-umami-event-where="nav">Blog</a><a class="nav-lang" hreflang="es" lang="es" data-umami-event="Language" data-umami-event-to="es" href="es/?lang=es" title="Español" aria-label="Español">ES</a>
-      <a class="nav-cta" data-umami-event="Open app" data-umami-event-where="nav" href="app/">Open the app</a>
-    </span>
-  </div>
-</nav>
-
-<!-- Beat 1 · La promesa: el libro se abre con el scroll (P32) -->
-<header class="hero" id="hero">
-  <div class="hero-box">
-    <div class="wrap hero-in">
-      <div class="beat-copy">
-        <p class="product-name">BookReader</p>
-        <h1>What you read finally stays with you.</h1>
-        <p class="support hero-sub">An EPUB and PDF reader with an AI agent that explains any passage, cites the page it comes from, and turns what matters into flashcards you review before you forget.</p>
-        <div class="cta-row">
-          <a class="btn-primary" href="app/" data-umami-event="Open app" data-umami-event-where="hero">Open BookReader
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>
-          </a>
-        </div>
-        <p class="cta-note">Free. No account. The AI agent works without a key.</p>
-      </div>
-      <div class="picker" role="group" aria-label="Choose a book for the demo">
-        <span class="picker-label">Try it with</span>
-        <button type="button" data-book="ddia" aria-pressed="true" data-umami-event="Pick book" data-umami-event-book="engineering">Engineering</button>
-        <button type="button" data-book="fa" aria-pressed="false" data-umami-event="Pick book" data-umami-event-book="medicine">Medicine</button>
-        <button type="button" data-book="aws" aria-pressed="false" data-umami-event="Pick book" data-umami-event-book="certifications">Certifications</button>
-        <a class="picker-more" href="samples/" data-umami-event="Samples" data-umami-event-where="hero">or open a real book →</a>
-      </div>
-      <div class="bk-stage" role="img" aria-label="BookReader with Designing Data-Intensive Applications, 2nd ed.: the book opens and the agent answers beside the page">
-        <div class="bk-floor"></div>
-        <div class="bk-book" id="bk-book" aria-hidden="true">
-          <div class="bk-base bk-paper">
-            <div class="bk-chat">
-              <div class="bk-ch"><i></i>Agent</div>
-              <div class="bk-q" id="bk-q">I don&#x27;t quite get linearizability. Can you explain it simply?</div>
-              <div class="bk-a"><span id="bk-a">Imagine there were only one copy of the data and nobody could ever catch it mid-change. That&#x27;s the promise: you write, and anyone reading afterwards sees the new value, no matter which replica they ask.</span><br><span class="bk-cite" id="bk-cite">Consistency and Consensus</span></div>
-            </div>
-          </div>
-          <div class="bk-sheet l2">
-            <div class="bk-face bk-paper bk-lines"></div>
-            <div class="bk-face back bk-paper">
-              <div class="bk-lp">
-                <div class="bk-ch" id="bk-ch">Consistency and Consensus</div>
-                <p id="bk-p1">In an eventually consistent database, if you ask two different replicas the same question at the same time, you may get two different answers.</p>
-                <p><span class="bk-hl lit" id="bk-hl">Linearizability is the idea of making a system appear as if there were only one copy of the data, and all operations on it are atomic.</span></p>
-              </div>
-            </div>
-          </div>
-          <div class="bk-sheet l1">
-            <div class="bk-face bk-paper bk-lines"></div>
-            <div class="bk-face back bk-paper bk-lines"></div>
-          </div>
-          <div class="bk-sheet cover">
-            <div class="bk-face bk-cover-front" id="bk-cover"><img class="bk-cover-img" src="assets/landing/covers/ddia-2e.webp" alt="" decoding="async"></div>
-            <div class="bk-face back bk-cover-back"></div>
-          </div>
-        </div>
-      </div>
-      <p class="bk-credit">Example passages. Covers © their publishers.</p>
-    </div>
-  </div>
+<a class="salta" href="#contenido">Skip to content</a>
+<header class="barra" id="barra">
+  <a class="marca" href="./"><svg width="24" height="24" viewBox="0 0 512 512" aria-hidden="true"><rect width="512" height="512" rx="118" fill="#111418"/><path d="M288 119 Q288 99 308 99 L396 99 Q416 99 416 119 L416 371 L352 323 L288 371 Z" fill="#22c55e"/><path d="M98 90 L222 90 Q256 90 256 124 L256 470 C 249 442 233 424 206 414 C 177 403 140 401 100 401 Q64 401 64 365 L64 124 Q64 90 98 90 Z" fill="#f8fafc"/></svg>BookReader</a>
+  <nav><a class="solo-ancho" href="help/">Help</a><a class="nav-blog" href="blog/">Blog</a><a class="nav-lang" href="es/?lang=es" hreflang="es" lang="es" title="Español" aria-label="Español" data-umami-event="Language" data-umami-event-to="es">ES</a>
+  <a class="boton boton-tinta" href="app/" data-umami-event="Open app" data-umami-event-where="nav">Open the app</a></nav>
 </header>
 
-<!-- Beat 2 · La empatía -->
-<section class="beat alt" data-beat="problem">
-  <div class="wrap">
-    <div class="beat-copy">
-      <h2>We've all found ourselves staring at a paragraph.</h2>
-      <p class="support">Reading it for the third time. Understanding every word and none of the ideas.</p>
+<main id="contenido">
+<section class="portada" id="leer">
+  <div class="portada-txt">
+    <p class="reto" id="reto" hidden>Someone challenged you: read the paragraph, then answer at the end.</p>
+    <h1>You will <span class="olvidar" aria-label="forget"><i>f</i><i>o</i><i>r</i><i>g</i><i>e</i><i>t</i></span> this paragraph.</h1>
+    <p class="entrada">BookReader is an EPUB and PDF reader that explains what you don’t understand and asks you about it before it slips away. Read the page and keep scrolling: <b>I’ll ask you at the end.</b></p>
+    <p class="acciones"><a class="boton boton-verde" href="app/?sample=pg:244&amp;t=A%20Study%20in%20Scarlet" data-umami-event="Open app" data-umami-event-where="hero">Open this book</a><a class="enlace" href="app/" data-umami-event="Open app" data-umami-event-where="hero-own">or one of yours, EPUB or PDF</a></p>
+    <p class="menudo">Free. No account. In your browser.</p>
+  </div>
+  <div class="escena" id="escena">
+    <div class="foto" id="foto"><div class="lente">
+      <picture><source media="(max-width: 1080px)" srcset="assets/landing/portada/libro/movil-sol.webp"><img src="assets/landing/portada/libro/ancha-sol.webp" alt="" decoding="async" fetchpriority="high"></picture>
+      <picture class="penumbra"><source media="(max-width: 1080px)" srcset="assets/landing/portada/libro/movil-cielo.webp"><img src="assets/landing/portada/libro/ancha-cielo.webp" alt="" decoding="async"></picture>
+      <canvas class="caida" id="caida" aria-hidden="true"></canvas>
+      <figure class="pagina izq"><canvas id="lamina" width="800" height="1080" role="img" aria-label="Ink drawing of an almost empty attic, generated by computer"></canvas><figcaption>A little empty attic. Drawn by computer.</figcaption></figure>
+      <article class="pagina der" id="pagina" aria-label="Page of the book">
+        <p class="cabecera">The Science of Deduction</p>
+        <p class="texto" id="parrafo">“<span>I consider that a man’s brain originally is like a little empty attic, and you have to stock it with such furniture as you choose. A fool takes in all </span><span role="button" tabindex="0" class="frase" data-r="0" aria-expanded="false">the lumber of every sort</span><span> that he comes across, so that the knowledge which might be useful to him gets crowded out […]. It is a mistake to think that that little room has </span><span role="button" tabindex="0" class="frase" data-r="1" aria-expanded="false">elastic walls</span><span> and can distend to any extent. Depend upon it there comes a time when </span><span role="button" tabindex="0" class="frase" data-r="2" aria-expanded="false">for every addition of knowledge you forget something that you knew before.</span>”</p>
+        <p class="folio">Conan Doyle, <cite>A Study in Scarlet</cite> · ch. II</p>
+      </article>
+      <aside class="papelito" id="papelito" aria-live="polite" hidden><button type="button" class="cerrar" aria-label="Close the explanation"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button><p id="respuesta"></p><small>Sample answer. In the app you ask whatever you like.</small></aside>
+    </div></div>
+    <p class="pista" id="pista">Tap an underlined phrase and I’ll explain it</p>
+  </div>
+</section>
+
+<section class="capas" id="como" data-escena="capas">
+  <div class="fijo">
+    <div class="pasos">
+      <div class="paso"><h2>Ask without looking up.</h2><p>Highlight what you don’t understand and ask in your own words, in your own language. The agent has the whole book in front of it.</p></div>
+      <div class="paso"><h2>Check where it comes from.</h2><p>Every answer carries its citation. Tap it and you’re at that sentence in the book, so you decide whether to trust it.</p></div>
+      <div class="paso"><h2>Still know it in a month.</h2><p>What matters becomes a flashcard. It comes back just before you’d forget it, a little later each time. It exports to Anki too.</p></div>
     </div>
-    <div class="beat-visual">
-      <div class="dense" id="dense" aria-hidden="true">A subtle consequence of quorum consistency is that, even with w + r &gt; n, there are edge cases where stale values are returned: if a <span class="w k">sloppy quorum</span> <span class="fade">is used, the w writes may end up on different nodes than the r reads, so there is no longer a guaranteed overlap between the read nodes and the write nodes, and therefore…</span></div>
+    <div class="toma" aria-hidden="true"><picture><source media="(max-width: 1080px)" srcset="assets/landing/portada/capas-en/movil-mesa.webp"><img src="assets/landing/portada/capas-en/ancha-mesa.webp" alt="" loading="lazy" decoding="async"></picture><canvas id="toma"></canvas></div>
+  </div>
+</section>
+
+<section class="torre" id="biblioteca" data-escena="torre">
+  <div class="fijo">
+    <canvas id="torre" aria-label="3D tower of books: one spine for every work in the catalogue" role="img"></canvas>
+    <div class="torre-txt t1"><h2>No book at hand?</h2><p>Step up to this shelf. Every spine is a real, free book.</p></div>
+    <div class="torre-txt t2"><h2><span class="cifra">47,710</span> free books.</h2><p>Public-domain classics and openly licensed technical books. They open with one tap.</p></div>
+    <div class="hallados" id="hallados" role="region" aria-label="Search results" hidden>
+      <div class="h-cab"><p class="h-tit" id="hTit" role="status"></p><button type="button" class="h-cerrar" id="hCerrar" aria-label="Close search">×</button></div>
+      <p class="h-nota" id="hNota"></p>
+      <div class="h-chips" id="hAutores" role="group" aria-label="Authors"></div>
+      <div class="h-chips" id="hIdiomas" role="group" aria-label="Language"></div>
+      <ol class="lista" id="lista"></ol>
+      <p class="h-pie"><a id="hCatalogo" href="samples/">Filter by genre and period in the catalogue</a></p>
+    </div>
+    <div class="torre-pie">
+      <div class="ficha" id="ficha" hidden><p class="ficha-t"></p><p class="ficha-a"></p><a class="boton boton-verde" data-umami-event="Free library read">Read now</a></div>
+      <form class="busca" id="busca" role="search"><label class="oculto" for="q">Search by title or author</label><input id="q" type="search" autocomplete="off" placeholder="Try: Dracula, Jane Austen…"><button class="boton boton-claro" type="submit">Search</button></form>
+      <p class="busca-msg" id="buscaMsg" role="status"></p>
     </div>
   </div>
 </section>
 
-<!-- Beat 3 · La magia -->
-<section class="beat" data-beat="agent">
-  <div class="wrap">
-    <div class="beat-copy">
-      <p class="feature-name">AI reading agent · EPUB &amp; PDF</p>
-      <h2>Now the page answers back.</h2>
-      <p class="support">Ask about whatever you don't understand, the way you'd actually ask. The agent knows the whole book and your goal, and explains it <b>at your level</b>. It makes nothing up: every answer cites the page, and one tap takes you to the sentence that says it.</p>
+<section class="olvido" id="olvido" data-escena="olvido">
+  <div class="fijo">
+    <p class="nube" id="nube" aria-hidden="true"></p>
+    <div class="olvido-txt o1"><h2>Meanwhile, it was fading.</h2></div>
+    <div class="olvido-txt o2"><p>In 1885, Hermann Ebbinghaus memorised lists of syllables and measured how much he lost. Most of it went in the first few hours. <a href="blog/science-of-learning/">The science, with its sources</a></p></div>
+  </div>
+</section>
+
+<section class="examen" id="pregunta">
+  <div class="examen-in" id="examen">
+    <h2>Holmes says a man’s brain starts out like a room. Which one?</h2>
+    <div class="opciones" id="opciones">
+      <button type="button" data-o="elastic">A small room with elastic walls</button>
+      <button type="button" data-o="library">A library with no catalogue</button>
+      <button type="button" data-o="attic">A little empty attic</button>
+      <button type="button" data-o="workshop">A workshop full of tools</button>
     </div>
-    <div class="beat-visual">
-      <div class="ask" id="ask">
-        <div class="ask-page" aria-hidden="true">
-          <div class="page-ch" id="ask-ch">Transactions</div>
-          <p><span id="ask-before">This pattern of read-modify-write can cause lost updates. </span><span id="ask-mark">An atomic compare-and-set operation avoids the lost update by only allowing the write if the value has not changed since you last read it.</span></p>
-        </div>
-        <div class="ask-chat">
-          <div class="panel-head">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5l1.5 4.2 4.2 1.5-4.2 1.5L12 14.9l-1.5-4.2L6.3 9.2l4.2-1.5L12 3.5Z"/><path d="M18.5 14l.7 1.9 1.9.7-1.9.7-.7 1.9-.7-1.9-1.9-.7 1.9-.7.7-1.9Z"/></svg>
-            Agent
-            <span class="panel-status">knows the whole book</span>
-          </div>
-          <div class="bubble q" id="ask-q">Why does my counter lose increments?</div>
-          <div class="bubble a" id="ask-a">Two requests read the same value, both add one, and the second write wipes out the first. The book&#x27;s fix is compare-and-set: the write only goes through if the value hasn&#x27;t changed since you read it.</div>
-          <span class="cite" id="ask-cite"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4.5h7a2 2 0 0 1 2 2V20a2.5 2.5 0 0 0-2.5-2H5V4.5Z"/><path d="M19 4.5h-3a2 2 0 0 0-2 2V20a2.5 2.5 0 0 1 2.5-2H19V4.5Z"/></svg> Transactions</span>
-        </div>
-        <svg class="ask-link" aria-hidden="true"><path id="ask-path" d=""/><circle id="ask-dot" r="4" cx="-10" cy="-10"/></svg>
-      </div>
+    <p class="menudo"><a href="#leer" id="mirar">I don’t remember, let me look</a></p>
+  </div>
+  <div class="resultado" id="resultado" hidden tabindex="-1">
+    <div class="res-txt"><h2 id="resTitulo"></h2><p id="resTexto"></p>
+      <p class="vuelve" id="vuelve"></p></div>
+    <div class="res-carta">
+      <button type="button" class="carta3d" id="carta3d" aria-label="Flip the card"><span class="cara"><small>A Study in Scarlet · ch. II</small><b>What does Holmes say a brain is like?</b><em>Tap to flip</em></span><span class="cara dorso"><small>Answer</small><b>“A little empty attic”: you choose what furniture goes in.</b><em>Part I, chapter II</em></span></button>
+      <p class="acciones"><a class="boton boton-verde" id="guardar" href="app/?sample=pg:244&amp;t=A%20Study%20in%20Scarlet&amp;tarjeta=holmes" data-umami-event="Save card">Save this card to my app</a><button type="button" class="boton boton-claro" id="retar">Challenge someone</button></p>
+      <p class="menudo" id="retoMsg" role="status">It goes into your deck, ready to review. No account: it’s saved in this browser.</p>
     </div>
   </div>
 </section>
 
-<!-- Beat 5 · La memoria -->
-<section class="beat alt" data-beat="cards">
-  <div class="wrap">
-    <div class="beat-copy">
-      <p class="feature-name">Spaced-repetition flashcards</p>
-      <h2>Don’t reread it. Review it.</h2>
-      <p class="support">What matters becomes flashcards. They come back to you right before you'd forget. And each one remembers which page it came from — in case you want to reread it.</p>
-      <p class="beat-more"><a href="blog/science-of-learning/" data-umami-event="Blog" data-umami-event-where="cards">The science behind it →</a></p>
-    </div>
-    <div class="beat-visual">
-      <div class="fcard-zone">
-        <div class="deck" id="deck">
-          <button class="fcard" type="button" aria-label="Example flashcard: tap to flip">
-            <span class="fcard-in">
-              <span class="face">
-                <span class="face-tag">DDIA · Transactions</span>
-                <span class="face-q">What problem does a compare-and-set operation avoid?</span>
-                <span class="face-hint">Tap the card to flip it</span>
-              </span>
-              <span class="face back">
-                <span class="face-tag">Answer</span>
-                <span class="face-a"><b>Lost updates</b>: two clients read the same value, modify it, and overwrite each other on write. CAS only writes if the value hasn’t changed.</span>
-                <span class="src-chip"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4.5h7a2 2 0 0 1 2 2V20a2.5 2.5 0 0 0-2.5-2H5V4.5Z"/><path d="M19 4.5h-3a2 2 0 0 0-2 2V20a2.5 2.5 0 0 1 2.5-2H19V4.5Z"/></svg> See it in the book · <span class="src-cite">Transactions</span></span>
-                <span class="grade-row" aria-hidden="true"><span class="grade">Again<small>&lt;10m</small></span><span class="grade">Hard<small>3d</small></span><span class="grade g3">Good<small>6d</small></span><span class="grade">Easy<small>13d</small></span></span>
-              </span>
-            </span>
-          </button>
-          <button class="fcard" type="button" aria-label="Example flashcard: tap to flip">
-            <span class="fcard-in">
-              <span class="face">
-                <span class="face-tag">DDIA · Consistency and Consensus</span>
-                <span class="face-q">What does linearizability promise?</span>
-                <span class="face-hint">Tap the card to flip it</span>
-              </span>
-              <span class="face back">
-                <span class="face-tag">Answer</span>
-                <span class="face-a">The system behaves as if there were <b>one copy of the data</b> and every operation were atomic.</span>
-                <span class="src-chip"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4.5h7a2 2 0 0 1 2 2V20a2.5 2.5 0 0 0-2.5-2H5V4.5Z"/><path d="M19 4.5h-3a2 2 0 0 0-2 2V20a2.5 2.5 0 0 1 2.5-2H19V4.5Z"/></svg> See it in the book · <span class="src-cite">Consistency and Consensus</span></span>
-                <span class="grade-row" aria-hidden="true"><span class="grade">Again<small>&lt;10m</small></span><span class="grade">Hard<small>3d</small></span><span class="grade g3">Good<small>6d</small></span><span class="grade">Easy<small>13d</small></span></span>
-              </span>
-            </span>
-          </button>
-          <button class="fcard" type="button" aria-label="Example flashcard: tap to flip">
-            <span class="fcard-in">
-              <span class="face">
-                <span class="face-tag">DDIA · Replication</span>
-                <span class="face-q">What is a sloppy quorum?</span>
-                <span class="face-hint">Tap the card to flip it</span>
-              </span>
-              <span class="face back">
-                <span class="face-tag">Answer</span>
-                <span class="face-a">Writes are accepted by <b>reachable nodes</b> that aren’t the value’s usual home, so a read may miss them.</span>
-                <span class="src-chip"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4.5h7a2 2 0 0 1 2 2V20a2.5 2.5 0 0 0-2.5-2H5V4.5Z"/><path d="M19 4.5h-3a2 2 0 0 0-2 2V20a2.5 2.5 0 0 1 2.5-2H19V4.5Z"/></svg> See it in the book · <span class="src-cite">Replication</span></span>
-                <span class="grade-row" aria-hidden="true"><span class="grade">Again<small>&lt;10m</small></span><span class="grade">Hard<small>3d</small></span><span class="grade g3">Good<small>6d</small></span><span class="grade">Easy<small>13d</small></span></span>
-              </span>
-            </span>
-          </button>
-        </div>
-      </div>
-      <div class="deck-ctl">
-        <button class="btn-quiet" type="button" id="deck-next">Next card</button>
-        <p class="fcard-note">It’s a real card. Try it.</p>
-      </div>
-    </div>
+<section class="tuyo">
+  <h2>What’s yours stays on your device.</h2>
+  <div class="tuyo-col">
+    <p>Your books, notes and cards live in your browser, not on a server of ours. The AI gets the text it needs for each answer. You read, highlight and review offline.</p>
+    <p>And you can take it with you any time: cards to Anki, notes to Markdown, and a full backup. <a href="privacy/">How we handle your data</a></p>
   </div>
 </section>
 
-<!-- Beat 5b · Practicar (map.css / map.js): una pregunta con opciones de verdad, cada opción explica su porqué, y lo que recuerdas de cada libro -->
-<section class="beat" id="quiz" data-beat="quiz">
-  <div class="wrap">
-    <div class="beat-copy">
-      <p class="feature-name">Practice that explains</p>
-      <h2>Get it wrong. Find out why.</h2>
-      <p class="support">The agent writes questions from the chapter, with options that sound right. Pick one and <b>every option tells you why</b> it is or isn’t the answer, with the line from the book that settles it.</p>
-    </div>
-    <div class="quiz-stage">
-      <div class="quiz" role="group" aria-label="Example question with options: tap one to see why">
-        <span class="face-tag">DDIA · Replication</span>
-        <p class="quiz-q">A user saves their profile, reloads the page and sees the old version. Which guarantee is missing?</p>
-        <ul class="quiz-opts">
-          <li><button type="button" class="quiz-opt" data-ok="1" aria-pressed="false"><span class="quiz-l">Read-after-write consistency</span><span class="quiz-why">Right. A user should always see what they just wrote. The reload hit a follower that hadn’t caught up yet. <q class="quiz-quote">In this situation, we need read-after-write consistency, also known as read-your-writes consistency.</q></span></button></li>
-          <li><button type="button" class="quiz-opt" data-ok="0" aria-pressed="false"><span class="quiz-l">Linearizability</span><span class="quiz-why">It would fix it, but it’s more than you need: the user has to see their own writes, not everyone’s at once.</span></button></li>
-          <li><button type="button" class="quiz-opt" data-ok="0" aria-pressed="false"><span class="quiz-l">Monotonic reads</span><span class="quiz-why">That stops time going backwards between two reads. Here the problem is not seeing your own write.</span></button></li>
-          <li><button type="button" class="quiz-opt" data-ok="0" aria-pressed="false"><span class="quiz-l">Eventual consistency</span><span class="quiz-why">That’s what you already have: the follower will catch up, just not before the reload.</span></button></li>
-        </ul>
-        <p class="quiz-foot"><span class="quiz-hint">Pick an answer</span><span class="src-chip quiz-cite" hidden><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4.5h7a2 2 0 0 1 2 2V20a2.5 2.5 0 0 0-2.5-2H5V4.5Z"/><path d="M19 4.5h-3a2 2 0 0 0-2 2V20a2.5 2.5 0 0 1 2.5-2H19V4.5Z"/></svg> See it in the book · <span class="src-cite">Replication</span></span></p>
-      </div>
-      <div class="mem">
-        <p class="mem-h"><b>Your memory, measured</b><small>Example data</small></p>
-        <ul>
-          <li><span class="mem-t">Designing Data-Intensive Applications</span><span class="mem-bar"><i style="width:73%"></i></span><span class="mem-n">You remember ~38 of 52 cards</span></li>
-          <li><span class="mem-t">Database Internals</span><span class="mem-bar"><i style="width:40%"></i></span><span class="mem-n">You remember ~12 of 30 cards</span></li>
-        </ul>
-        <p class="mem-note">Then the review tells you how much of each book you still remember, and which cards are costing you.</p>
-      </div>
-    </div>
-    <div class="pos">
-      <p class="pos-line">Other tools either read your book or make you review it. <b>BookReader does both</b>, in the browser, with no account, and exports to Anki.</p>
-      <div class="cta-row"><a class="btn-primary" href="app/" data-umami-event="Open app" data-umami-event-where="practice">Make cards from your own book <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg></a></div>
-      <ul class="proof"><li class="proof-maker"><img src="assets/landing/luis.webp" alt="" width="28" height="28" loading="lazy" decoding="async"><span>Made by <b>Luis González</b>, in Spain</span></li><li><a href="https://github.com/iamluisgb/bookreader" data-umami-event="GitHub">Code public on GitHub</a></li><li>Review scheduled with <b>FSRS</b>, the algorithm Anki offers too</li><li><span class="proof-upd" hidden>Updated <time></time></span></li></ul>
-    </div>
+<section class="plus" id="plus">
+  <div class="plus-txt">
+    <h2>Your library, inside your agent.</h2>
+    <p>Ask all your books at once from the agent you already use, and get passages with their source.</p>
   </div>
-</section>
-<!-- What's in the box: un diagrama (map.css / map.js). Regla de P30 · F5: una feature entra aquí
-     y también en es/index.html (y en la guía in-app) o en ninguna. -->
-<section class="beat alt" data-beat="box">
-  <div class="wrap">
-    <div class="beat-copy">
-      <h2>Everything in the box.</h2>
-      <p class="support">You’ve seen the agent and the flashcards. This is the rest: what you bring on the left, what your book gives you back on the right. Tap one to see it.</p>
+  <figure class="charla">
+    <p class="charla-p">What do my books say about hard work?</p>
+    <div class="charla-r">
+      <p>Two of your books trace genius and luck back to it.</p>
+      <blockquote><p>“They say that genius is an infinite capacity for taking pains.”</p><cite>Conan Doyle, A Study in Scarlet, Part I, ch. III</cite></blockquote>
+      <blockquote><p>“Diligence is the Mother of Good-luck.”</p><cite>Franklin, The Way to Wealth</cite></blockquote>
     </div>
-    <figure class="bmap" id="bmap">
-      <ul class="bmap-col bmap-in" aria-label="What you bring">
-        <li><b>EPUB</b> or <b>PDF</b></li>
-        <li>Your <b>highlights</b> &amp; notes</li>
-        <li>Your <b>reading goal</b></li>
-        <li>Your <b>questions</b></li>
-      </ul>
-      <div class="bmap-core">
-        <div class="bmap-head"><img src="assets/landing/covers/ddia-2e.webp" alt="" width="34" height="50" loading="lazy" decoding="async"><div><b>Designing Data-Intensive Applications</b><small>Example book</small></div></div>
-        <div class="bmap-demo" data-demo="explain">
-          <span class="bmap-tag">Explain this</span>
-          <p class="quote">Even with w + r &gt; n, there are edge cases where <mark>stale values are returned</mark>.</p>
-          <div class="row"><span class="chip">Explain this</span><span class="chip">Why it matters</span><span class="chip">With numbers</span></div>
-          <div class="bubble a">A quorum guarantees overlap only if writes land on the usual nodes. With a sloppy quorum they may not, so a read can miss the newest value.</div>
-        </div>
-        <div class="bmap-demo" data-demo="zone" hidden>
-          <span class="bmap-tag">Circle a figure · PDF</span>
-          <svg class="fig" viewBox="0 0 300 92" aria-hidden="true"><rect x="22" y="30" width="62" height="34" rx="5" fill="none" stroke="#8a7f68"/><rect x="120" y="14" width="62" height="28" rx="5" fill="none" stroke="#8a7f68"/><rect x="120" y="54" width="62" height="28" rx="5" fill="none" stroke="#8a7f68"/><path d="M84 47 L120 28 M84 47 L120 68" stroke="#8a7f68"/><text x="53" y="51" font-size="10" text-anchor="middle" fill="#5f5244">leader</text><text x="151" y="32" font-size="10" text-anchor="middle" fill="#5f5244">follower 1</text><text x="151" y="72" font-size="10" text-anchor="middle" fill="#5f5244">follower 2</text><ellipse cx="151" cy="68" rx="46" ry="21" fill="none" stroke="#22c55e" stroke-width="2" stroke-dasharray="5 4"/></svg>
-          <div class="bubble a">You circled follower 2: it's behind the leader, so a read there can still return the old value. That's replication lag.</div>
-        </div>
-        <div class="bmap-demo" data-demo="feynman" hidden>
-          <span class="bmap-tag">Feynman mode</span>
-          <div class="bubble q">Hashing the key spreads the load evenly, so no node gets overloaded.</div>
-          <div class="bubble a">Mostly. But if one key gets most of the requests, every one of them still lands on the same node. Try again with a celebrity's account in mind.</div>
-        </div>
-        <div class="bmap-demo" data-demo="recall" hidden>
-          <span class="bmap-tag">End of chapter</span>
-          <div class="bubble a">You finished <b>Replication</b>. One question before you go: what is a sloppy quorum?</div>
-          <div class="bubble q">Writes go to whatever nodes are reachable, not the usual ones…</div>
-        </div>
-        <div class="bmap-demo" data-demo="export" hidden>
-          <span class="bmap-tag">Export</span>
-          <div class="row"><span class="file">DDIA.apkg<small>Anki deck</small></span><span class="file">DDIA-notes.md<small>Highlights &amp; notes</small></span></div>
-          <div class="bubble a">Your cards keep their page, so they still point back to the book in Anki.</div>
-        </div>
-      </div>
-      <ul class="bmap-col bmap-out" aria-label="What you get back">
-        <li><button type="button" data-demo="explain" aria-pressed="true"><b>Explain this</b> on any passage</button></li>
-        <li><button type="button" data-demo="zone" aria-pressed="false"><b>Circle a figure</b> and ask (PDF)</button></li>
-        <li><button type="button" data-demo="feynman" aria-pressed="false"><b>Feynman mode</b>: you explain it</button></li>
-        <li><button type="button" data-demo="recall" aria-pressed="false">A question at <b>each chapter's end</b></button></li>
-        <li><button type="button" data-demo="export" aria-pressed="false">Export to <b>Anki &amp; Markdown</b></button></li>
-      </ul>
-      <svg class="bmap-lines" aria-hidden="true"></svg>
-      <figcaption>And the reader basics: <b>immersive mode</b>, in-book search, bookmarks, typography your way, <b>night themes with warm light</b>, <b>study mode</b> with streaks, remaining reading time and an honest analysis of what you really read.</figcaption>
-    </figure>
+    <figcaption>Sample answer, real quotes.</figcaption>
+  </figure>
+  <div class="agentes">
+    <ul aria-label="Compatible agents">
+      <li><img src="assets/landing/portada/agentes/claude.svg" alt="" width="26" height="26" loading="lazy" decoding="async">Claude</li>
+      <li><img src="assets/landing/portada/agentes/chatgpt.svg" alt="" width="26" height="26" loading="lazy" decoding="async">ChatGPT</li>
+      <li><img src="assets/landing/portada/agentes/grok.svg" alt="" width="26" height="26" loading="lazy" decoding="async">Grok</li>
+      <li><img src="assets/landing/portada/agentes/muse.svg" alt="" width="26" height="26" loading="lazy" decoding="async">Muse</li>
+      <li><img src="assets/landing/portada/agentes/hermes.svg" alt="" width="26" height="26" loading="lazy" decoding="async">Hermes</li>
+    </ul>
+    <p>And any other that supports MCP. <a href="help/guias/connect-an-agent/">How to connect</a></p>
+  </div>
+  <p class="precio"><b>BookReader Plus, €8 a month.</b> It also includes sync between devices and the AI. Not on sale yet. Everything else on this page is free.</p>
+  <form id="plusForm" novalidate>
+    <label for="email">We’ll tell you when it’s out</label>
+    <div class="fila"><input id="email" name="email" type="email" autocomplete="email" required placeholder="you@example.com"><button class="boton boton-tinta" type="submit">Tell me</button></div>
+    <input class="trampa" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+    <p class="menudo" id="plusMsg" role="status">One email, when it’s out. Nothing else.</p>
+  </form>
+</section>
+
+<section class="dudas" id="dudas">
+  <h2>Before you open it</h2>
+  <div class="dudas-l">
+    <details><summary>Is it really free?</summary><p>Yes. Reader, agent, flashcards and review. The agent runs on a free demo, with no key; if you use it a lot, you add your own AI key and pay your provider.</p></details>
+    <details><summary>Can I open my Kindle books?</summary><p>Not the ones bought from Amazon, which have DRM. Any unprotected EPUB or PDF works, like the ones many technical publishers sell.</p></details>
+    <details><summary>What if the agent gets it wrong?</summary><p>It can happen, as with any AI. That’s why every answer links to the passage: you open it and check.</p></details>
+    <details><summary>Does it work on a phone?</summary><p>Yes, in the browser on iPhone and Android. Add it to your home screen and use it like an app, offline too.</p></details>
+    <details><summary>How is it different from NotebookLM or Anki?</summary><p>NotebookLM answers questions about your documents, but it isn’t where you read. Anki schedules reviews, but you write the cards. Here you read, ask and review in one place.</p></details>
   </div>
 </section>
 
-<!-- Beat 6 · Los valores -->
-<section class="beat values" data-beat="privacy">
-  <div class="wrap">
-    <div class="beat-copy">
-      <h2>Your books are yours. So are your questions.</h2>
-      <p class="support">No account. Your books, notes and cards live on your device, not on a server of ours. The AI only gets the text behind each question. And you can take it all with you anytime.</p>
-      <p class="support values-more">Installable, so reading, highlighting and reviewing work offline. Sync through <b>your own Google Drive</b>. A full backup whenever you want.</p>
-      <p class="seal">Private by design. <span>That's BookReader.</span></p>
-      <p class="values-why"><a href="privacy/">Privacy, in detail</a> · <a href="why/" data-umami-event="Why">Why it’s built this way</a></p>
-    </div>
-    <div class="strata-stage" role="img" aria-label="Everything stays in layers inside your device: your books, highlights and notes, flashcards and progress, and the AI you choose">
-      <div class="strata" id="strata" aria-hidden="true">
-          <div class="stratum base" style="--i:0"><b>Your device</b><small>No account</small></div>
-          <div class="stratum" style="--i:1"><span class="bars"><i></i><i></i><i></i><i></i></span><b>Your books</b><small>EPUB &amp; PDF</small></div>
-          <div class="stratum" style="--i:2"><span class="bars"><i></i><i></i><i></i></span><b>Highlights &amp; notes</b><small>and your questions</small></div>
-          <div class="stratum" style="--i:3"><span class="bars"><i></i><i></i></span><b>Flashcards &amp; progress</b><small>spaced review</small></div>
-          <div class="stratum key" style="--i:4"><b>Your AI</b><small>free demo or your own key</small></div>
-      </div>
-    </div>
+<section class="fin" id="fin">
+  <div class="fin-txt">
+    <h2><span>The next book,</span> <span>you keep.</span></h2>
+    <p class="acciones"><a class="boton boton-verde" href="app/" data-umami-event="Open app" data-umami-event-where="close">Open BookReader</a><a class="enlace" href="samples/">or pick a free one</a></p>
+  </div>
+  <div class="fin-foto">
+    <picture><source media="(max-width: 700px)" srcset="assets/landing/portada/estante-en/movil-sol.webp?v=20261222f"><img src="assets/landing/portada/estante-en/ancha-sol.webp?v=20261222f" width="2200" height="1238" loading="lazy" decoding="async" alt="Walnut shelf with fourteen bound books: Walden, Pride and Prejudice, The Odyssey, Middlemarch, A Study in Scarlet, Moby Dick… Sunlight comes in through a window."></picture>
+    <picture class="fin-cielo"><source media="(max-width: 700px)" srcset="assets/landing/portada/estante-en/movil-cielo.webp?v=20261222f"><img src="assets/landing/portada/estante-en/ancha-cielo.webp?v=20261222f" width="1100" height="619" loading="lazy" decoding="async" alt=""></picture>
+    <a class="fin-libro" href="app/?sample=pg:244&amp;t=A%20Study%20in%20Scarlet" aria-label="Open A Study in Scarlet, by Arthur Conan Doyle" data-umami-event="Open app" data-umami-event-where="shelf"><canvas aria-hidden="true"></canvas></a>
   </div>
 </section>
-
-<!-- Plus · próximamente (ADR-061): el MCP es el titular. Lista de espera → bookreader-sync, en /api/waitlist del propio dominio (map.js). -->
-<section class="beat" id="plus" data-beat="plus">
-  <div class="wrap">
-    <div class="beat-copy">
-      <p class="feature-name">BookReader Plus · Coming soon</p>
-      <h2>Your whole library, inside Claude.</h2>
-      <p class="support">Connect Claude to your books and ask across all of them at once. It answers with passages from your own books, each one cited, and it can turn a chapter into flashcards that show up in BookReader.</p>
-    </div>
-    <div class="plus-stage">
-      <div class="plus-chat" role="img" aria-label="Example: Claude answers a question with passages from two books in your library">
-        <div class="panel-head"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5l1.5 4.2 4.2 1.5-4.2 1.5L12 14.9l-1.5-4.2L6.3 9.2l4.2-1.5L12 3.5Z"/></svg> Claude<span class="panel-status">Example answer</span></div>
-        <div class="bubble q">What do my books say about consistency in distributed systems?</div>
-        <p class="plus-tool">Searched your library · 2 books, 6 passages</p>
-        <div class="bubble a">Your two books agree on the core idea: the stronger the guarantee, the more coordination it costs. <b>DDIA</b> frames linearizability as acting as if there were one copy of the data. <b>Database Internals</b> lays out the weaker models, from causal to eventual, and what each one lets you skip.</div>
-        <div class="plus-cites"><span class="cite"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4.5h7a2 2 0 0 1 2 2V20a2.5 2.5 0 0 0-2.5-2H5V4.5Z"/><path d="M19 4.5h-3a2 2 0 0 0-2 2V20a2.5 2.5 0 0 1 2.5-2H19V4.5Z"/></svg> DDIA · Consistency and Consensus</span><span class="cite"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4.5h7a2 2 0 0 1 2 2V20a2.5 2.5 0 0 0-2.5-2H5V4.5Z"/><path d="M19 4.5h-3a2 2 0 0 0-2 2V20a2.5 2.5 0 0 1 2.5-2H19V4.5Z"/></svg> Database Internals · Consistency Models</span></div>
-      </div>
-      <div class="plus-side">
-        <ul class="plus-list">
-          <li><b>Claude, connected to your library</b><span>Search every book, your highlights and your notes. Ask it to build a deck from a chapter.</span></li>
-          <li><b>BookReader sync</b><span>Every device, without setting up Drive.</span></li>
-          <li><b>AI included</b><span>No key to set up. If you go over in a month, you carry on with your own.</span></li>
-        </ul>
-        <p class="plus-priv">Encrypted on your device. Our server only reads a book when you let Claude, and only in memory.</p>
-        <p class="plus-price"><b>€8 a month.</b> Everything else on this page stays free.</p>
-        <form class="plus-form" id="plus-form" novalidate data-ok="Done. We’ll write once, when Plus is out." data-bad="That email doesn’t look right." data-err="Couldn’t save it. Try again in a minute.">
-          <label class="sr-only" for="plus-email">Your email</label>
-          <input id="plus-email" name="email" type="email" autocomplete="email" required placeholder="you@example.com">
-          <input class="plus-trap" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
-          <fieldset class="plus-want"><legend>What do you want most? (optional)</legend><label><input type="radio" name="want" value="claude">Claude</label><label><input type="radio" name="want" value="sync">Sync</label><label><input type="radio" name="want" value="ai">AI included</label></fieldset>
-          <button type="submit" class="btn-primary">Notify me</button>
-          <p class="plus-msg" role="status" aria-live="polite"></p>
-        </form>
-        <p class="plus-fine">One email when Plus is out. Nothing else. <a href="privacy/">Privacy</a></p>
-      </div>
-    </div>
-  </div>
-</section>
-<!-- Preguntas: la conversación con el agente (map.css). Texto fijo: no llama a ningún modelo. -->
-<section class="beat alt" data-beat="faq">
-  <div class="wrap">
-    <div class="beat-copy">
-      <h2>Ask before you open it.</h2>
-    </div>
-    <div class="faq">
-      <div class="faq-head"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5l1.5 4.2 4.2 1.5-4.2 1.5L12 14.9l-1.5-4.2L6.3 9.2l4.2-1.5L12 3.5Z"/><path d="M18.5 14l.7 1.9 1.9.7-1.9.7-.7 1.9-.7-1.9-1.9-.7 1.9-.7.7-1.9Z"/></svg> Agent · answers from what BookReader is</div>
-      <details open>
-        <summary>How much does it cost?</summary>
-        <p class="ans">Everything on this page is free: the reader, the agent, flashcards, review and maps. The agent works from the first minute with a free demo, no key needed. If you use it a lot, plug in your own AI key and pay your provider directly, with no subscription. The only paid plan will be Plus (€8 a month, coming soon).</p>
-      </details>
-      <details>
-        <summary>What formats does it read?</summary>
-        <p class="ans">EPUB and PDF. The agent reads both equally well: same chat, same citations, same flashcards.</p>
-      </details>
-      <details>
-        <summary>Can I ask in a different language than the book?</summary>
-        <p class="ans">Yes. Read in English and ask in Spanish, or the other way around: the agent understands your question, searches the book and answers in your language, citing the original passage.</p>
-      </details>
-      <details>
-        <summary>Which AI can I use?</summary>
-        <p class="ans">Out of the box, a free demo. Then any provider with an OpenAI-compatible API: set the URL, your key and whichever model you want. Without the agent, BookReader is still a complete reader.</p>
-      </details>
-      <details>
-        <summary>Can I open my Kindle books?</summary>
-        <p class="ans">Only DRM-free EPUB and PDF. Books bought on Kindle are locked to Amazon’s apps. Many technical publishers sell their books as DRM-free EPUB and PDF.</p>
-      </details>
-      <details>
-        <summary>Do my books get uploaded anywhere?</summary>
-        <p class="ans">No. They stay in your browser’s storage. If you turn on sync, they go to your own Google Drive. The agent sends the AI only the text it needs for each answer.</p>
-      </details>
-      <details>
-        <summary>Does it work on iPhone?</summary>
-        <p class="ans">Yes. It runs in Safari. Add it to your Home Screen to use it like an app and read offline.</p>
-      </details>
-      <details>
-        <summary>What if BookReader shuts down?</summary>
-        <p class="ans">Everything is on your device and keeps working offline. You can export a full backup, your cards to Anki and your notes to Markdown at any time. And the code is public on GitHub.</p>
-      </details>
-      <details>
-        <summary>Why not just use NotebookLM or Anki?</summary>
-        <p class="ans">NotebookLM answers questions about your documents, but it isn’t where you read, and it doesn’t schedule what you should review. Anki schedules review, but you write every card by hand. BookReader is the reader, the agent and the review in one place, and your cards still export to Anki.</p>
-      </details>
-      <div class="maker">
-        <img src="assets/landing/luis.webp" alt="Luis González" width="52" height="52" loading="lazy" decoding="async">
-        <p>BookReader is made by <b>Luis González</b>, in Spain. A question, an idea or a bug? <a href="https://luisgonzalezbernal.com/" data-umami-event="Contact">Write to me</a> or <a href="https://github.com/iamluisgb/bookreader/issues" data-umami-event="Issue">open an issue</a>.</p>
-      </div>
-    </div>
-  </div>
-</section>
-
-<!-- Beat 7 · El cierre -->
-<section class="beat" data-beat="close">
-  <div class="wrap">
-    <div class="beat-copy">
-      <div class="shelf" id="shelf" aria-hidden="true"><span class="spine" style="--h:96px;--c:#cfd5dc"></span><span class="spine" style="--h:118px;--c:#9aa7b4"></span><span class="spine mine" id="spine-mine" style="--c:#f4f3ef;--ci:#111418">DDIA · 2nd ed.</span><span class="spine" style="--h:104px;--c:#e3d9c6"></span><span class="spine" style="--h:128px;--c:#5d6b78"></span></div>
-      <h2>The next book you read, you keep.</h2>
-      <div class="cta-row">
-        <a class="btn-primary" data-umami-event="Open app" data-umami-event-where="close" href="app/">Open BookReader
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>
-        </a>
-      </div>
-      <p class="cta-note">Free. No account. In your browser.</p>
-    </div>
-  </div>
-</section>
-
+</main>
 <footer>
-  <div class="wrap foot-in">
-    <span class="brand">
-      <svg width="19" height="19" viewBox="0 0 512 512" aria-hidden="true" focusable="false"><rect width="512" height="512" rx="118" fill="#111418"/><path d="M288 119 Q288 99 308 99 L396 99 Q416 99 416 119 L416 371 L352 323 L288 371 Z" fill="#22c55e"/><path d="M98 90 L222 90 Q256 90 256 124 L256 470 C 249 442 233 424 206 414 C 177 403 140 401 100 401 Q64 401 64 365 L64 124 Q64 90 98 90 Z" fill="#f8fafc"/></svg>
-      BookReader
-    </span>
-    <span>EPUB &amp; PDF reader with an AI agent and flashcards · <a href="./" aria-current="page">Home</a> · <a href="why/">Why</a> · <a href="samples/">Samples</a> · <a href="blog/">Blog</a> · <a href="help/">Help</a> · <a href="privacy/">Privacy</a> · © 2026 Luis González · <a href="https://github.com/iamluisgb/bookreader">Code</a></span>
-    <span class="foot-tools"><span class="lang-pick" role="group" aria-label="Language"><span aria-current="true">English</span><a href="es/?lang=es" hreflang="es" lang="es" data-umami-event="Language" data-umami-event-to="es" data-umami-event-where="footer">Español</a></span><span class="theme-pick" role="group" aria-label="Theme"><button type="button" data-pick="system" aria-pressed="false">Auto</button><button type="button" data-pick="light" aria-pressed="false">Light</button><button type="button" data-pick="dark" aria-pressed="false">Dark</button></span></span>
-  </div>
+  <p><img src="assets/landing/luis.webp" alt="" width="36" height="36" loading="lazy"><span>Made by <a href="https://luisgonzalezbernal.com/">Luis González</a>, in Spain. <a href="https://github.com/iamluisgb/bookreader">The code is public</a>.</span></p>
+  <nav aria-label="Footer"><a href="why/">Why</a><a href="samples/">Free books</a><a href="blog/">Blog</a><a href="help/">Help</a><a href="privacy/">Privacy</a><span class="lang-pick" role="group" aria-label="Language"><span aria-current="true">English</span><a href="es/?lang=es" hreflang="es" lang="es" data-umami-event="Language" data-umami-event-to="es" data-umami-event-where="footer">Español</a></span></nav>
 </footer>
-
-<script type="application/json" id="books-data">
-{
- "ddia": {
-  "slug": "engineering",
-  "title": "Designing Data-Intensive Applications, 2nd ed.",
-  "short": "DDIA · 2nd ed.",
-  "spine": [
-   "#f4f3ef",
-   "#111418"
-  ],
-  "cover": "assets/landing/covers/ddia-2e.webp",
-  "stageLabel": "BookReader with Designing Data-Intensive Applications, 2nd ed.: the book opens and the agent answers beside the page",
-  "hero": {
-   "ch": "Consistency and Consensus",
-   "p1": "In an eventually consistent database, if you ask two different replicas the same question at the same time, you may get two different answers.",
-   "hl": "Linearizability is the idea of making a system appear as if there were only one copy of the data, and all operations on it are atomic.",
-   "cite": "Consistency and Consensus",
-   "q": "I don't quite get linearizability. Can you explain it simply?",
-   "a": "Imagine there were only one copy of the data and nobody could ever catch it mid-change. That's the promise: you write, and anyone reading afterwards sees the new value, no matter which replica they ask."
-  },
-  "dense": {
-   "lead": "A subtle consequence of quorum consistency is that, even with w + r > n, there are edge cases where stale values are returned: if a",
-   "key": "sloppy quorum",
-   "tail": "is used, the w writes may end up on different nodes than the r reads, so there is no longer a guaranteed overlap between the read nodes and the write nodes, and therefore…"
-  },
-  "ask": {
-   "ch": "Transactions",
-   "before": "This pattern of read-modify-write can cause lost updates. ",
-   "mark": "An atomic compare-and-set operation avoids the lost update by only allowing the write if the value has not changed since you last read it.",
-   "cite": "Transactions",
-   "q": "Why does my counter lose increments?",
-   "a": "Two requests read the same value, both add one, and the second write wipes out the first. The book's fix is compare-and-set: the write only goes through if the value hasn't changed since you read it.",
-   "verify": "tap and verify"
-  },
-  "cards": [
-   {
-    "tag": "DDIA · Transactions",
-    "q": "What problem does a compare-and-set operation avoid?",
-    "a": "<b>Lost updates<\/b>: two clients read the same value, modify it, and overwrite each other on write. CAS only writes if the value hasn’t changed.",
-    "cite": "Transactions"
-   },
-   {
-    "tag": "DDIA · Consistency and Consensus",
-    "q": "What does linearizability promise?",
-    "a": "The system behaves as if there were <b>one copy of the data<\/b> and every operation were atomic.",
-    "cite": "Consistency and Consensus"
-   },
-   {
-    "tag": "DDIA · Replication",
-    "q": "What is a sloppy quorum?",
-    "a": "Writes are accepted by <b>reachable nodes<\/b> that aren’t the value’s usual home, so a read may miss them.",
-    "cite": "Replication"
-   }
-  ]
- },
- "fa": {
-  "slug": "medicine",
-  "title": "First Aid for the USMLE Step 1 2026",
-  "short": "First Aid · Step 1",
-  "spine": [
-   "#c8102e",
-   "#ffffff"
-  ],
-  "cover": "assets/landing/covers/first-aid-step1-2026.webp",
-  "stageLabel": "BookReader with First Aid for the USMLE Step 1 2026: the book opens and the agent answers beside the page",
-  "hero": {
-   "ch": "Cardiovascular · Physiology",
-   "p1": "Stroke volume depends on preload, afterload and contractility.",
-   "hl": "Frank–Starling law: the more the ventricle fills and stretches before it contracts, the harder it contracts, up to a limit.",
-   "cite": "Cardiovascular · Physiology",
-   "q": "Why does stroke volume go up when more blood fills the ventricle?",
-   "a": "Stretch. More filling stretches the muscle fibers, and a stretched fiber contracts harder, up to a point. That's the Frank–Starling law, and it's why preload matters."
-  },
-  "dense": {
-   "lead": "In the Frank–Starling relationship, ↑ end-diastolic volume → ↑ sarcomere length → ↑ force of contraction until the curve flattens; in systolic HF the whole curve shifts down, so",
-   "key": "↑ preload",
-   "tail": "raises filling pressures far more than stroke volume, and the extra volume backs up into the pulmonary circulation…"
-  },
-  "ask": {
-   "ch": "Cardiovascular · Pharmacology",
-   "before": "ACE inhibitors (eg, captopril, enalapril, lisinopril) block the conversion of angiotensin I to angiotensin II. ",
-   "mark": "Because ACE also breaks down bradykinin, inhibiting it lets bradykinin build up, which causes the dry cough and angioedema; ARBs don’t do this.",
-   "cite": "Cardiovascular · Pharmacology",
-   "q": "Why do ACE inhibitors cause a cough but ARBs don't?",
-   "a": "ACE does two jobs: it makes angiotensin II and it breaks down bradykinin. Block it and bradykinin builds up, which irritates the airway. ARBs act further downstream, so bradykinin is untouched.",
-   "verify": "tap and verify"
-  },
-  "cards": [
-   {
-    "tag": "First Aid · Cardiovascular",
-    "q": "Why do ACE inhibitors cause a dry cough?",
-    "a": "They block ACE, which also degrades bradykinin, so <b>bradykinin builds up<\/b>.",
-    "cite": "Cardiovascular · Pharmacology"
-   },
-   {
-    "tag": "First Aid · Cardiovascular",
-    "q": "What does the Frank–Starling law describe?",
-    "a": "<b>More preload, stronger contraction<\/b>, up to a limit: stretch before systole raises stroke volume.",
-    "cite": "Cardiovascular · Physiology"
-   },
-   {
-    "tag": "First Aid · Endocrine",
-    "q": "Which hormone’s deficiency causes central diabetes insipidus?",
-    "a": "<b>ADH (vasopressin)<\/b>: without it the kidney can’t concentrate urine.",
-    "cite": "Endocrine · Pathology"
-   }
-  ]
- },
- "aws": {
-  "slug": "certifications",
-  "title": "AWS Certified Solutions Architect Study Guide",
-  "short": "AWS SAA-C03",
-  "spine": [
-   "#f7f5f0",
-   "#b8650a"
-  ],
-  "cover": "assets/landing/covers/aws-saa-c03.webp",
-  "stageLabel": "BookReader with AWS Certified Solutions Architect Study Guide: the book opens and the agent answers beside the page",
-  "hero": {
-   "ch": "Amazon S3 · Storage classes",
-   "p1": "Choosing a storage class is a trade-off between what you pay to keep data and what you pay to read it.",
-   "hl": "S3 Standard-IA costs less to store than S3 Standard, but every retrieval is charged, so it suits data you rarely read yet need right away.",
-   "cite": "Amazon S3 · Storage classes",
-   "q": "When is Standard-IA cheaper than Standard?",
-   "a": "When you rarely read the data. Storage is cheaper, but each read adds a retrieval fee, so frequent access wipes out the saving. Think backups you still need fast."
-  },
-  "dense": {
-   "lead": "Objects in S3 Standard-IA are billed for a minimum storage duration of 30 days and a minimum object size of 128 KB, and each GET adds a per-GB retrieval charge, so a lifecycle rule that transitions small, frequently read objects can",
-   "key": "increase your bill",
-   "tail": "rather than reduce it, especially once request pricing and early-deletion fees are factored in…"
-  },
-  "ask": {
-   "ch": "Amazon S3 · Versioning",
-   "before": "Once you enable versioning on a bucket, it can never return to an unversioned state; it can only be suspended. ",
-   "mark": "Deleting an object in a versioned bucket doesn’t remove it: S3 adds a delete marker, and earlier versions stay recoverable until you delete them by version ID.",
-   "cite": "Amazon S3 · Versioning",
-   "q": "I deleted a file from a versioned bucket. Is it gone?",
-   "a": "No. S3 only placed a delete marker on top. The earlier versions are still there: remove the marker, or fetch a version by its ID, and the file is back.",
-   "verify": "tap and verify"
-  },
-  "cards": [
-   {
-    "tag": "AWS SAA · Amazon S3",
-    "q": "When is S3 Standard-IA cheaper than Standard?",
-    "a": "When data is <b>rarely read<\/b>: storage costs less, but every retrieval is charged.",
-    "cite": "Amazon S3 · Storage classes"
-   },
-   {
-    "tag": "AWS SAA · Amazon S3",
-    "q": "What happens when you delete an object in a versioned bucket?",
-    "a": "S3 adds a <b>delete marker<\/b>; earlier versions stay recoverable.",
-    "cite": "Amazon S3 · Versioning"
-   },
-   {
-    "tag": "AWS SAA · Networking",
-    "q": "What does a NAT gateway let private subnets do?",
-    "a": "Open <b>outbound<\/b> connections to the internet without accepting inbound ones.",
-    "cite": "Amazon VPC · NAT"
-   }
-  ]
- }
-}
-</script>
-<script src="assets/landing/motion.js?v=20261101c" defer></script>
-<script src="assets/landing/map.js?v=20261101c" defer></script>
+<script type="module" src="assets/landing/portada/portada.js?v=20261222f"></script>
 </body>
 </html>

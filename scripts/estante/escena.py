@@ -70,7 +70,7 @@ def mat_cubierta(b):
     u=m.n('ShaderNodeUVMap',uv_map='lomo'); sx=m.n('ShaderNodeSeparateXYZ'); m.l(u.outputs[0],sx.inputs[0]); X,Y=sx.outputs[0],sx.outputs[1]
     if b.get('etiqueta'):
         a,z=b['etiqueta']; e=m.mat('MULTIPLY',m.mat('GREATER_THAN',Y,1-z),m.mat('LESS_THAN',Y,1-a)); e=m.mat('MULTIPLY',e,m.mat('LESS_THAN',m.mat('ABSOLUTE',m.mat('SUBTRACT',X,.5)),.47))
-        hv2=m.n('ShaderNodeHueSaturation'); hv2.inputs['Color'].default_value=lin('#122a20' if b['id']=='quijote' else '#1a1412'); m.l(lum,hv2.inputs['Value']); c=m.mix(e,c,hv2.outputs[0])
+        hv2=m.n('ShaderNodeHueSaturation'); hv2.inputs['Color'].default_value=lin('#122a20' if b['rol']=='quijote' else '#1a1412'); m.l(lum,hv2.inputs['Value']); c=m.mix(e,c,hv2.outputs[0])
     # desgaste: cantos del lomo, cabeza y pie
     bx=m.mat('MULTIPLY',m.mat('ABSOLUTE',m.mat('SUBTRACT',X,.5)),2); by=m.mat('MULTIPLY',m.mat('ABSOLUTE',m.mat('SUBTRACT',Y,.5)),2)
     borde=m.mat('MAXIMUM',m.mat('MULTIPLY',m.rng(bx,.80,1.0),m.mat('SUBTRACT',1,m.rng(bx,1.0,1.035))),m.rng(by,.955,1.0)); r2=m.mat('ADD',m.mat('MULTIPLY',m.ruido(.9,12),.6),m.mat('MULTIPLY',m.ruido(6,8),.4))
@@ -149,14 +149,16 @@ def libro(b,x0,semi):
     if not blando:
         for zz in (h-ins+.02,): 
             bpy.ops.mesh.primitive_cylinder_add(radius=.15,depth=w-2*g-.1,location=(0,.52,zz),rotation=(0,math.pi/2,0)); c=bpy.context.object; c.data.materials.append(CAB); partes.append(c)
-    e=bpy.data.objects.new('e_'+b['id'],None); col.objects.link(e)
+    e=bpy.data.objects.new('e_'+b['rol'],None); col.objects.link(e)
     for q in partes: q.parent=e
     e.location=(x0+w/2,(R.random()*.5-.1)-(SAL if b['out'] else 0),0); e.rotation_euler=(0,0,math.radians(R.uniform(-.7,.7))); return e
-L=json.load(open('libros.json')); tot=sum(b['w'] for b in L); x=-tot/2-1.2; pos={}
+L=json.load(open('libros.json' if os.environ.get('LENG','es')=='es' else f"libros_{os.environ['LENG']}.json"));
+for b in L: b.setdefault('rol',b['id']) # 'cajal' es el que sale del estante; 'darwin', el inclinado
+tot=sum(b['w'] for b in L); x=-tot/2-1.2; pos={}
 for i,b in enumerate(L):
-    if b['id']=='darwin':
+    if b['rol']=='darwin':
         a=math.radians(8.5); e=libro(b,0,i); e.rotation_euler=(0,-a,0); e.location=(x+b['w']/2*math.cos(a)+b['h']*math.sin(a)+.05,.3,b['w']/2*math.sin(a)); 
-    else: libro(b,x,i); pos[b['id']]=x+b['w']/2; x+=b['w']+R.uniform(.02,.10)
+    else: libro(b,x,i); pos[b['rol']]=x+b['w']/2; x+=b['w']+R.uniform(.02,.10)
 # balda y pared
 m=M('balda'); d=m.tex('american_walnut_veneer_d.jpg','cm',1); hv=m.n('ShaderNodeHueSaturation'); m.l(d,hv.inputs['Color']); hv.inputs['Value'].default_value=.95; hv.inputs['Saturation'].default_value=1.25; m.l(m.mix(1,hv.outputs[0],[.95,.62,.42,1],'MULTIPLY'),m.b.inputs['Base Color'])
 rb=m.n('ShaderNodeRGBToBW'); m.l(m.tex('american_walnut_veneer_r.jpg','cm',1,True),rb.inputs[0]); m.l(m.rng(rb.outputs[0],.2,.8,.26,.5),m.b.inputs['Roughness'])
@@ -194,7 +196,7 @@ lote=os.environ.get('LOTE')
 if not lote: bpy.ops.render.render(write_still=True); sys.exit()
 # lote final: cielo, sol y N fotogramas del libro verde saliendo (solo su recorte)
 from bpy_extras.object_utils import world_to_camera_view as wv
-e=bpy.data.objects['e_cajal']; y0=e.location.y; LIM=float(os.environ.get('LIM','6.5')); N=int(os.environ.get('N','12')); b=next(b for b in L if b['id']=='cajal')
+e=bpy.data.objects['e_cajal']; y0=e.location.y; LIM=float(os.environ.get('LIM','6.5')); N=int(os.environ.get('N','12')); b=next(b for b in L if b['rol']=='cajal')
 bpy.context.view_layer.update(); xs=[];ys=[]
 for y in (y0,y0-LIM):
     for dx in (-b['w']/2-1.2,b['w']/2+4.2):

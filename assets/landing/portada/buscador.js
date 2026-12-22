@@ -22,7 +22,7 @@ export function dista(a, b, tope) {
   return p[b.length];
 }
 
-export function crearBuscador(libros = []) {
+export function crearBuscador(libros = [], lengua = 'es') { // `lengua`: la que sale primero
   const titulos = [], autores = [], claves = []; let vocab = null;
   function carga(texto, idioma) {
     const l = texto.split('\n'), n = Number(l[0]);
@@ -52,7 +52,7 @@ export function crearBuscador(libros = []) {
       }
       if (!vale) continue; const corto = t.trim().replace(/^(el|la|los|las|the|un|una) /, '');
       if (todoA) s += 34; if (corto === frase || t.trim() === frase) s += 60; else if (corto.startsWith(`${frase} `)) s += 30;
-      if (b.g === 'es') s += 40; s -= Math.min(8, t.length / 14); r.push([s, i]);
+      if (b.g === lengua) s += 40; s -= Math.min(8, t.length / 14); r.push([s, i]);
     }
     return r.sort((x, y) => y[0] - x[0] || x[1] - y[1]).map((x) => x[1]);
   }
@@ -68,7 +68,7 @@ export function crearBuscador(libros = []) {
     // Autores que encajan con lo escrito, para afinar cuando hay más de uno.
     const au = []; claves.forEach((c, k) => { if (tokens.every((w) => c.includes(` ${w}`))) au.push(autores[k]); });
     if (corregido && au.length) corregido = au.slice().sort((x, y) => y.n - x.n)[0].nombre;
-    return { r, corregido, idiomas: [...cuenta].sort((x, y) => (y[0] === 'es') - (x[0] === 'es') || y[1] - x[1]), autores: au.sort((x, y) => y.n - x.n).slice(0, 5) };
+    return { r, corregido, idiomas: [...cuenta].sort((x, y) => (y[0] === lengua) - (x[0] === lengua) || y[1] - x[1]), autores: au.sort((x, y) => y.n - x.n).slice(0, 5) };
   }
   return { carga, buscar, libros };
 }

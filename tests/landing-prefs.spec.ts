@@ -29,8 +29,8 @@ test('cada página pública lleva en la barra a su gemela, con ?lang=, y declara
       if (target.searchParams.get('lang') !== ol) bad.push(`${u}: el selector no fija ?lang=${ol}`);
       if (u !== '/' && u !== '/es/' && !src.includes(`hreflang="${ol}" href="https://bookreader.raiatech.com${other}"`)) bad.push(`${u}: falta el hreflang de ${other}`);
       if (!src.includes('assets/landing/prefs.js?v=')) bad.push(`${u}: no carga prefs.js`);
-      // La portada en español (dic-2026) es una escena con su propia luz: no cambia de tema.
-      if (u !== '/es/' && !src.includes('class="theme-pick"')) bad.push(`${u}: sin selector de tema`);
+      // Las portadas (dic-2026) son una escena con su propia luz: no cambian de tema.
+      if (u !== '/' && u !== '/es/' && !src.includes('class="theme-pick"')) bad.push(`${u}: sin selector de tema`);
       // Barra: código corto con el nombre completo para lectores de pantalla. Pie: selector completo.
       const nl = src.match(/<a class="nav-lang"[^>]*>([^<]*)<\/a>/);
       if (!nl || nl[1] !== ol.toUpperCase() || !/aria-label="(English|Español)"/.test(nl[0])) bad.push(`${u}: la barra no dice ${ol.toUpperCase()} con aria-label`);
@@ -50,8 +50,8 @@ test('cada página pública lleva en la barra a su gemela, con ?lang=, y declara
 test('la portada enlaza el artículo de ciencia del aprendizaje donde habla del olvido', () => {
   for (const [f, href] of [['index.html', 'blog/science-of-learning/'], ['es/index.html', 'blog/ciencia-del-aprendizaje/']]) {
     const src = readFileSync(join(__dirname, '..', f), 'utf8');
-    // En la española, la escena donde el párrafo se deshace (la curva del olvido).
-    const cards = f === 'index.html' ? src.slice(src.indexOf('data-beat="cards"'), src.indexOf('data-beat="quiz"')) : src.slice(src.indexOf('id="olvido"'), src.indexOf('id="pregunta"'));
+    // La escena donde el párrafo se deshace (la curva del olvido).
+    const cards = src.slice(src.indexOf('id="olvido"'), src.indexOf('id="pregunta"'));
     expect(cards, f).toContain(`href="${href}"`);
   }
 });
