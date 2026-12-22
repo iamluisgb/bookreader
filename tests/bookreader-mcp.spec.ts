@@ -684,6 +684,14 @@ test('Agente borra un libro y se deshace antes de que el dispositivo sincronice:
   await enableSyncPreview(page);
   await seedBookReaderSync(page);
   await page.goto('/');
+  // El motor sincroniza solo al arrancar (engine.js · startDelayMs = 1,5 s). Si ese ciclo cae
+  // entre el borrado del agente y el «Deshacer», el dispositivo ya ha sincronizado (el caso del
+  // test anterior) y el libro vuelve sin fichero. Pasaba en CI, con la máquina lenta; se
+  // reproduce con la CPU a 1/3, y forzando ese ciclo falla igual en a367329. Se le deja pasar
+  // antes de sembrar: setIntentionalOff no para los disparadores automáticos.
+  await expect.poll(() => page.evaluate(() =>
+    performance.now() - (performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming).domContentLoadedEventEnd), { timeout: 10_000 })
+    .toBeGreaterThan(2000);
   await seedDeviceBook(page);
   const token = await agentWithScope(page, 'delete');
   await page.evaluate(async () => (await import('/js/sync/engine.js')).setIntentionalOff(true));
