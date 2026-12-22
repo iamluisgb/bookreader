@@ -1966,9 +1966,9 @@ body:not(.ai-open) #ai-panel { box-shadow: none; }
 .sp-map rect { fill: color-mix(in srgb, var(--sp-c, var(--text)) 32%, var(--surface-2)); }
 .sp-map .sp-hub { fill: var(--btn-bg); }
 .sp-map .sp-hub-t { fill: var(--btn-ink); }
-.sp-poster { padding: 14px; background: var(--sp-bg, var(--fill)); color: var(--sp-ink, var(--text)); }
-.sp-poster .sp-title { display: block; margin-bottom: 6px; font-family: var(--font-display); font-size: var(--fs-xl); font-weight: 600; line-height: 1.15; }
-.sp-poster .sp-text { font-size: var(--fs-sm); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
+.sp-poster { display: flex; flex-direction: column; padding: 14px 14px 0; background: var(--sp-bg, var(--fill)); color: var(--sp-ink, var(--text)); }
+.sp-poster .sp-title { flex: none; margin-bottom: 6px; font-family: var(--font-display); font-size: var(--fs-xl); font-weight: 600; line-height: 1.15; }
+.sp-poster .sp-text { flex: 1; min-height: 0; overflow: hidden; font-size: var(--fs-sm); mask-image: linear-gradient(black 60%, transparent 96%); -webkit-mask-image: linear-gradient(black 60%, transparent 96%); }
 .sp-card { display: flex; align-items: center; padding: 14px; background: color-mix(in srgb, var(--series-5) 18%, var(--surface-2)); }
 .sp-sheetlet {
   flex: 1; min-width: 0; padding: 12px 14px; background: var(--surface-2); border-radius: var(--r-md);

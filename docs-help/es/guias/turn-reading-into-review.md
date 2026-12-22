@@ -21,6 +21,9 @@ por libro**, así que generas una vez y consultas siempre, sin conexión despué
 Los tres son trabajos pesados: van en **segundo plano** (verás un chip con el progreso; puedes
 cerrar el panel y seguir leyendo) y si alguno falla, se reintenta desde el propio Studio.
 
+En el ordenador se abren al lado del libro: tocas una cita y la página va al pasaje con el apunte a la
+vista. **Ver a pantalla completa** los amplía.
+
 El Studio tiene además **Explícamelo tú**: no genera un apunte, monta un ejercicio en el que
 explicas un concepto y el agente te pregunta hasta que lo construyes —
 [modo Feynman](ask-the-book.md#modo-feynman-explicalo-tu).
