@@ -21,6 +21,7 @@
     "test": "playwright test --grep-invert \"@live|@eval|@smoke|@race|@perf\"",
     "smoke": "playwright test --grep @smoke",
     "perf": "playwright test --grep @perf",
+    "test:auth": "node --test workers/auth/test/*.test.mjs",
     "test:gateway": "node --test workers/gateway/test/*.test.mjs",
     "test:share": "node --test workers/share/test/*.test.mjs",
     "test:libros": "node --test workers/libros/test/*.test.mjs",
