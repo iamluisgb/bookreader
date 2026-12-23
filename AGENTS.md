@@ -107,7 +107,7 @@ offline con un agente de IA (BYOK) que lee el libro completo según un objetivo.
 - `node evals/ev6.mjs` — compara estrategias de contexto (calidad × tokens) con preguntas reales;
   sin `--yes` no gasta. `npm run test:evals` prueba el arnés sin red. [`docs/EVALS.md` § EV6](docs/EVALS.md).
 - Workers de Cloudflare en `workers/` (`auth`, `gateway`, `share`, `sync`), cada uno con su
-  `wrangler.jsonc` y sus tests: `npm run test:gateway` · `test:share` · `test:sync`. Los E2E del
+  `wrangler.jsonc` y sus tests: `npm run test:auth` · `test:gateway` · `test:share` · `test:sync`. Los E2E del
   sync de BookReader corren el Worker real dentro del proceso del test
   (`tests/bookreader-sync-mock.ts`), no una imitación.
 - `npm run lint` (ESLint) · `npm run format` (Prettier).
