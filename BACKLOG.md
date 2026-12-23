@@ -4627,10 +4627,13 @@ lint y `npm test` en cada PR y en cada push a `main`. Queda:
 - Los tests de los Workers y del MCP (`test:gateway`, `test:share`, `test:sync`, `test:mcp`…) siguen
   siendo solo locales.
 - 6 avisos de ESLint (`no-unused-vars`) que no rompen el lint.
-- `tests/study-interaction.spec.ts:182` (swipe táctil sobre el dorso) es inestable desde antes del CI:
-  en local, 1 de 5 en `a367329` y 2 de 5 con los PR 4 y 9; en el CI del PR 9 falló en 1 de 4 tandas
-  (21-dic-2026). Sin causa todavía: el `touchStart` va justo tras pulsar «Mostrar respuesta». Ni
-  desactivarlo ni reintentarlo.
+- Lo que destapó `study-interaction.spec.ts:182` (22-dic-2026; el test ya está arreglado). Si se
+  empieza a deslizar mientras la tarjeta aún gira (0,55 s tras «Mostrar respuesta») y desde un punto
+  donde todavía no está dibujada, el dedo cae en `.study-stage`, que no tiene `pan-y`. El navegador se
+  queda el gesto (`pointercancel`) y no se califica. No hay nota errónea ni se pierde nada: basta con
+  volver a deslizar. Si alguna vez molesta, habría que escuchar el swipe en `.study-stage` (con
+  `pan-y`) en vez de en `.study-card3d`; solo `pan-y` no basta, porque el gesto no empieza en la
+  tarjeta. Decidir si vale la pena; hoy no hay queja.
 
 ### TEC22 — En móvil, un salto con las barras apareciendo cae una página antes · `S` · **bug**
 
