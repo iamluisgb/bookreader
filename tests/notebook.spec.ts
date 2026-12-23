@@ -271,6 +271,25 @@ test('menú ⋯ con teclado: entra el foco, flechas, y Escape vuelve al ⋯', as
   await expect(nb(page).locator('.ai-nb-more').first()).toBeFocused();
 });
 
+// El repintado de cuando el libro termina de prepararse llega solo, y dejaba el foco en el <body>:
+// el Enter siguiente se perdía (así fallaba a veces el test de arriba).
+test('un repintado no se lleva el foco del ⋯ ni el de la opción del menú', async ({ page }) => {
+  await openNotebook(page, { tpl: 't1-extraccion', goal: 'Mi pipeline', notes: [
+    { f: 'por_que_importa', c: 'Porque pierdo eventos' }, { f: 'por_que_importa', c: 'Porque llegan tarde' },
+  ] });
+  const repaint = () => page.evaluate(async () => (await import('/js/ai/panel.js') as any).__renderNotebookForTest());
+  const more = nb(page).locator('.ai-nb-more').nth(1);
+  await more.focus();
+  await repaint();
+  await expect(more).toBeFocused();
+  await page.keyboard.press('Enter');
+  const items = nb(page).locator('.ai-nb-menu [role="menuitem"]');
+  await expect(items.first()).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await repaint();
+  await expect(items.nth(1)).toBeFocused();
+});
+
 // Auditoría de libretas · Q1–Q5: legibilidad.
 test('cabecera de capítulo con lo pendiente y ubicación a un toque', async ({ page }) => {
   await openNotebook(page, {

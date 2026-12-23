@@ -42,6 +42,9 @@ async function openWithAnswer(page: Page) {
     await DB.addMessage(convo, 'user', '¿De qué va?');
     await DB.addMessage(convo, 'assistant', 'Empieza en la calle [[a40]]. Luego cambia todo [[a60]], y vuelve a la calle [[a40]].');
   });
+  // Recargar reabre el libro solo si ya está en la URL, y llega con rebote (600 ms): antes, sale la
+  // biblioteca, que es otro caso.
+  await expect(page).toHaveURL(/#book=/);
   // La conversación se restaura al recargar: el corpus llega DESPUÉS de pintar los mensajes.
   await page.reload();
   await page.waitForSelector('#ai-toggle:not([disabled])', { timeout: 15000 });
