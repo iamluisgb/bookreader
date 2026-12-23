@@ -2736,8 +2736,16 @@ function nbDraftKey(ta) {
   return ed.dataset.id ? `ed|${ed.dataset.id}` : `add|${ed.dataset.field}|${ed.dataset.chapter || ''}`;
 }
 
+// También el foco de los botones: un repintado que llega solo (el libro termina de prepararse) lo
+// mandaba al <body>, y el Enter siguiente no hacía nada para quien va con teclado.
+function nbFocusKey(el) {
+  const box = el.parentElement.closest('[data-id], [data-field], [data-chapter]');
+  return JSON.stringify([el.tagName, el.classList[0], { ...el.dataset }, { ...box?.dataset }]);
+}
+
 function captureNbDrafts() {
-  let focus = null;
+  const active = document.activeElement;
+  let focus = active !== els.noteView && els.noteView.contains(active) ? { el: nbFocusKey(active) } : null;
   for (const ta of els.noteView.querySelectorAll('textarea')) {
     const key = nbDraftKey(ta);
     if (!key) continue;
@@ -2748,6 +2756,9 @@ function captureNbDrafts() {
 }
 
 function restoreNbDrafts(focus) {
+  if (focus?.el) {
+    [...els.noteView.querySelectorAll('button, summary, a')].find(el => nbFocusKey(el) === focus.el)?.focus({ preventScroll: true });
+  }
   for (const ta of els.noteView.querySelectorAll('textarea')) {
     const key = nbDraftKey(ta);
     if (key && nbDrafts.has(key)) ta.value = nbDrafts.get(key);

@@ -3,6 +3,13 @@
 Registro histórico de lo entregado. Lo **pendiente** vive en [`BACKLOG.md`](BACKLOG.md).
 Los IDs (`E*`, `F*`, `T*`, `B*`) se conservan para trazar con el histórico de git.
 
+## 2026-12-23 — La libreta no pierde el foco al repintarse
+
+- Con teclado, el foco puesto en un botón de la libreta (el ⋯, una opción de su menú) se perdía cuando el libro
+  terminaba de prepararse y la libreta se repintaba: el Enter siguiente no hacía nada. Ahora vuelve al mismo botón.
+- Tests: `notebook.spec.ts` fuerza ese repintado; `chat-sources.spec.ts` espera a que el libro esté en la URL antes
+  de recargar (recargaba antes y salía la biblioteca). Service worker v309.
+
 ## 2026-12-22 — El servidor gasta menos en cada búsqueda
 
 - `search_library` leía el índice fichero a fichero, con una consulta a D1 y un apunte de cuota por cada uno.
