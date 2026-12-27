@@ -1882,7 +1882,7 @@ la landing). Clave derivada de la licencia (sin emparejamiento, pero podríamos 
 ## ADR-057 — Widgets de estudio: el agente rellena un spec y el motor es nuestro · `ACEPTADA`
 
 **Contexto.** P43 añade widgets de práctica (matriz, predecir, ordenar, problema con números…).
-[P9 F3](BACKLOG.md#p9--skills--artefactos-plataforma-extensible-de-salidas-del-agente--l--futuro)
+[P9 F3](BACKLOG.md#br-18--el-agente-gana-habilidades-que-el-lector-edita-y-comparte)
 preveía que el agente escribiera artefactos HTML y pintarlos en un `<iframe sandbox>` sin red. Para
 la práctica eso tiene dos problemas: un widget hecho por el modelo no se puede **corregir** de forma
 fiable (la respuesta correcta sería lo que diga su JS), y la investigación
