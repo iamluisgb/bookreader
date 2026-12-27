@@ -1,6 +1,7 @@
 # CHANGELOG — BookReader
 
-Registro histórico de lo entregado. Lo **pendiente** vive en [`BACKLOG.md`](BACKLOG.md).
+Registro histórico de lo entregado. Lo **pendiente** vive en [`BACKLOG.md`](BACKLOG.md), y un identificador viejo
+(`P42`, `IA9`…) se busca en su sección «Códigos antiguos».
 Los IDs (`E*`, `F*`, `T*`, `B*`) se conservan para trazar con el histórico de git.
 
 ## 2026-12-23 — La libreta no pierde el foco al repintarse

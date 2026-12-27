@@ -165,7 +165,7 @@ de iPhone que deja la app unas semanas puede agotarlos. Mitigación:
 
 Esta guía cubre la plataforma; la contraparte en la app (módulo de licencia, UI
 en Settings, puntos de gate por feature, paywall en momento de intención,
-backup de la key, tests) está despiezada en **[BACKLOG.md → MON2](../BACKLOG.md)**
+backup de la key, tests) está despiezada en **[BACKLOG.md → BR-4, antes MON2](../BACKLOG.md#br-4--cobrar-plus)**
 (`M`, ~1 día, coherente con la estimación del LAUNCH_PLAN). Nada de esto se
 improvisa durante la semana de lanzamiento.
 

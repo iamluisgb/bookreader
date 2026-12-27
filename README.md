@@ -176,7 +176,8 @@ help/ es/ayuda/       Generated help site (committed; /help/ and /es/ayuda/)
 odd/tasks/            Per-task contracts and close-outs
 index.html es/ anki/ why/ privacy/ s/ u/ assets/    Public site pages and assets
 DECISIONS.md          ADRs
-BACKLOG.md            Pending work
+BACKLOG.md            Pending work (features BR-n)
+BACKLOG-HISTORICO.md  Finished backlog entries, with their old ids
 CHANGELOG.md          Delivered work
 DESIGN.md             Visual language and design tokens
 ```
