@@ -9,7 +9,10 @@ offline con un agente de IA (BYOK) que lee el libro completo según un objetivo.
 - CSS Variables para themes · localStorage (config/subrayados) + IndexedDB (datos del agente)
 
 ## Documentación
-- [`BACKLOG.md`](BACKLOG.md) — lo pendiente (única fuente).
+- [`BACKLOG.md`](BACKLOG.md) — lo pendiente (única fuente): features `BR-n` con su estado, sus tareas
+  (`BR-n.m`) y su registro. Los identificadores de antes (`P42`, `IA9`…) se buscan en su última sección,
+  «Códigos antiguos». Al tocarlo, sube `Siguiente código:` si creas una y pasa el comprobador de la norma.
+- [`BACKLOG-HISTORICO.md`](BACKLOG-HISTORICO.md) — las fichas ya hechas, con su identificador de siempre.
 - [`CHANGELOG.md`](CHANGELOG.md) — lo entregado (histórico).
 - [`DECISIONS.md`](DECISIONS.md) — decisiones de arquitectura del agente IA (ADR: el _porqué_).
 - [`DESIGN.md`](DESIGN.md) — lenguaje visual (principios + tokens).
