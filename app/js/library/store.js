@@ -247,8 +247,17 @@ export async function deleteBook(id) {
     deleted: true, deletedAt: now, updatedAt: now,
   }, { stamp: false });
   notifyChanged();   // stamp:false no lo emite, pero borrar SÍ es un cambio a propagar
+  if (!cur.deleted) notifyDeleted(id);
   forgetThumbs(cur);
   return rec;
+}
+
+// Un libro acaba de quedar borrado aquí, a mano o porque el borrado llegó por el sync
+// (library-sync.js). Lo escucha sync/book-text.js: su texto se tiene que ir del servidor.
+export function notifyDeleted(id) {
+  try {
+    window.dispatchEvent(new CustomEvent('bookreader:book-deleted', { detail: { bookId: id } }));
+  } catch (e) { /* sin DOM (tests unitarios) */ }
 }
 
 // Las miniaturas de página de un PDF (pdf-thumbs.js) son de este dispositivo y de ESTE

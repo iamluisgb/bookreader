@@ -4,6 +4,16 @@ Registro histórico de lo entregado. Lo **pendiente** vive en [`BACKLOG.md`](BAC
 (`P42`, `IA9`…) se busca en su sección «Códigos antiguos».
 Los IDs (`E*`, `F*`, `T*`, `B*`) se conservan para trazar con el histórico de git.
 
+## 2026-12-31 — Al borrar un libro, su texto para agentes sale del servidor
+
+- Si se borraba un libro mientras la app preparaba textos para agentes, su texto y su índice (cifrados) seguían en
+  el servidor hasta la pasada siguiente. Ahora el borrado interrumpe la preparación, se quita lo suyo y se sigue con
+  los demás. Vale igual si el borrado llega de otro equipo o de un agente (BR-52).
+- Con el espacio lleno, los libros borrados tampoco soltaban su texto. Ahora sí, y eso hace sitio.
+- Se van también los trozos que dejaba una subida cortada, y un libro borrado a media subida no vuelve al servidor.
+- Un libro que sigue en la biblioteca no pierde su texto: se comprueba justo antes de borrar, por si se deshizo.
+- Tests: `tests/book-text-delete.spec.ts`. Service worker v310.
+
 ## 2026-12-23 — La libreta no pierde el foco al repintarse
 
 - Con teclado, el foco puesto en un botón de la libreta (el ⋯, una opción de su menú) se perdía cuando el libro
