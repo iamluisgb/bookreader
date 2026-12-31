@@ -174,12 +174,13 @@ export function createIndexer(io, base) {
    * Pone el índice al día con el texto del servidor: indexa los libros cuyo texto es nuevo o
    * cambió (`remote`: bookId → { etag } de su text/<id>.json) y da de baja los borrados de la
    * biblioteca. `between()` se espera antes de cada libro (la cola de book-text.js: en reposo y
-   * nunca con el lector abierto). Devuelve cuántos libros indexó.
+   * nunca con el lector abierto). `gone(id)` confirma, justo antes de darlo de baja, que el libro
+   * sigue borrado (se pudo deshacer entre medias). Devuelve cuántos libros indexó.
    */
-  async function refresh({ books, remote, deleted, between = async () => {}, stop = () => false }) {
+  async function refresh({ books, remote, deleted, gone = async () => true, between = async () => {}, stop = () => false }) {
     const { m } = await readManifest();
     for (const id of Object.keys(m.books)) {
-      if (deleted.has(id)) await removeBook(id);
+      if (deleted.has(id) && await gone(id)) await removeBook(id);
     }
     let n = 0;
     for (const b of books) {
