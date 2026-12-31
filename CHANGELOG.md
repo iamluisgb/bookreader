@@ -12,6 +12,8 @@ Los IDs (`E*`, `F*`, `T*`, `B*`) se conservan para trazar con el histórico de g
 - Con el espacio lleno, los libros borrados tampoco soltaban su texto. Ahora sí, y eso hace sitio.
 - Se van también los trozos que dejaba una subida cortada, y un libro borrado a media subida no vuelve al servidor.
 - Un libro que sigue en la biblioteca no pierde su texto: se comprueba justo antes de borrar, por si se deshizo.
+- Un libro borrado justo mientras se guardaba su portada, o al terminar de bajar su fichero, volvía a la biblioteca.
+  Ya no.
 - Tests: `tests/book-text-delete.spec.ts`. Service worker v310.
 
 ## 2026-12-23 — La libreta no pierde el foco al repintarse

@@ -30,6 +30,7 @@ Tareas:
 - [x] BR-52.1 Reproducir con un test el borrado durante la pasada (2026-12-31)
 - [x] BR-52.2 Que un borrado interrumpa la pasada en marcha y pida otra (2026-12-31)
 - [x] BR-52.3 Quitar también el texto con el espacio lleno y los trozos de una subida cortada (2026-12-31)
+- [x] BR-52.4 Que guardar la portada no devuelva a la biblioteca un libro recién borrado (2026-12-31)
 
 Registro:
 - 2026-12-31 · En revisión · un test del CI fallaba a veces y el fallo era de la app; arreglo y PR hechos · claude (worker)

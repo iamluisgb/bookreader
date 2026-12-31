@@ -290,3 +290,25 @@ test('Los trozos que dejó una subida cortada también se van con el libro', asy
   await backfill(page);
   expect(await onServer(page)).toEqual({ indexed: ['queda'], text: ['queda'] });
 });
+
+// La portada, la miniatura y el fichero bajado se guardan con una ficha leída un rato antes. Si el
+// borrado cae en medio, esa copia vieja no puede devolver el libro a la biblioteca.
+test('Guardar una ficha leída antes del borrado no resucita el libro; deshacer, sí', async ({ page }) => {
+  await page.goto('/');
+  const out = await page.evaluate(async () => {
+    const Store = await import('/js/library/store.js');
+    await Store.putBook({ id: 'uno', title: 'uno', author: 'X', format: 'epub', fileName: 'u.epub', file: new Uint8Array(8).buffer, size: 8, addedAt: 1, progress: 0, status: 'unread', shelfIds: [] });
+    const old = await Store.getRaw('uno');
+    await new Promise((r) => setTimeout(r, 5));
+    await Store.deleteBook('uno');
+    await Store.putBook({ ...old, cover: 'data:,x' }, { stamp: false });
+    const after = !!(await Store.getBook('uno'));
+    await new Promise((r) => setTimeout(r, 5));
+    await (await import('/js/sync/agent-undo.js')).applyUndo({ restore: { uno: { title: 'uno', format: 'epub', blob: null } } });
+    const undone = !!(await Store.getBook('uno'));
+    await Store.deleteBook('uno');
+    await Store.putBook({ ...old, deleted: false, deletedAt: 0 });   // reimportar
+    return { after, undone, imported: !!(await Store.getBook('uno')) };
+  });
+  expect(out).toEqual({ after: false, undone: true, imported: true });
+});
