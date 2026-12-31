@@ -476,6 +476,8 @@ const DELETE_SHELF = {
 // fichero del sync (sync/blobs.js). Los subrayados, notas y mazos (books/<id>.json) no se tocan:
 // el id es el hash del fichero, así que si vuelve el mismo fichero, vuelve todo.
 // Con su propio permiso («Borrar libros», `canDelete`) y menos libros por llamada que el resto.
+// Su texto para agentes sale del servidor aquí mismo (`dropBookTexts`), sin esperar a que se abra
+// una app. Si falla, el libro queda borrado igual (`textRemoved: false`) y lo quita la app.
 // El deshacer guarda la ficha ENTERA (`restore`): la app la repone; el fichero, solo si sigue en
 // el sync (si un dispositivo ya lo borró, el libro vuelve sin él y hay que subirlo otra vez).
 const MAX_DELETE = 50;
@@ -484,17 +486,35 @@ const DELETE_BOOKS = {
   title: 'Borrar libros',
   description:
     'Borra libros de la biblioteca en todos los dispositivos, como «Borrar» en la app: sale de la ' +
-    'biblioteca y su fichero se libera del sync. Sus subrayados, notas y mazos se conservan y ' +
-    'vuelven si se sube el mismo fichero. Hasta ' + MAX_DELETE + ' por llamada. Usa antes `dry_run` ' +
-    'para enseñar al usuario qué se borra. El usuario lo puede deshacer en la app (Ajustes → Datos → ' +
-    'Agentes), pero si algún dispositivo ya ha sincronizado, el fichero hay que volver a subirlo.',
+    'biblioteca, y su fichero y su texto para agentes salen del sync. Sus subrayados, notas y mazos ' +
+    'se conservan y vuelven si se sube el mismo fichero. Hasta ' + MAX_DELETE + ' por llamada. Usa ' +
+    'antes `dry_run` para enseñar al usuario qué se borra. `textRemoved: false`: el texto lo quitará ' +
+    'la app al abrirse. El usuario lo puede deshacer en la app (Ajustes → Datos → Agentes), pero ' +
+    'si algún dispositivo ya ha sincronizado, el fichero hay que volver a subirlo.',
   capability: 'canDelete',
   inputSchema: {
     type: 'object',
     properties: { ...BOOKS_PROPS, ...DRY },
     additionalProperties: false,
   },
-  run: (source, args) => onLibrary(source, args, (lib, now, undo) => {
+  async run(source, args) {
+    const drop = (ids) => source.dropBookTexts(ids).catch(() => false);
+    const real = args.dry_run !== true && !!source.dropBookTexts;
+    let out;
+    try {
+      out = await onLibrary(source, args, deleteBooks(args));
+    } catch (e) {
+      // El agente repite porque se perdió la respuesta: el libro ya está borrado, pero la petición
+      // pudo cortarse antes de quitar el texto. Se acaba y se contesta lo mismo de siempre.
+      if (real && e instanceof ToolError && Array.isArray(args.bookIds)) await drop(args.bookIds.slice(0, MAX_DELETE));
+      throw e;
+    }
+    return real ? { ...out, textRemoved: await drop(out.deleted.map((b) => b.bookId)) } : out;
+  },
+};
+
+function deleteBooks(args) {
+  return (lib, now, undo) => {
     const books = findBooks(lib, args);
     if (books.length > MAX_DELETE) throw new ToolError('Como mucho ' + MAX_DELETE + ' libros por llamada.');
     undo.restore = {};
@@ -508,7 +528,7 @@ const DELETE_BOOKS = {
       result: { deleted: books.map((b) => ({ bookId: b.id, title: b.title || null, author: b.author || null })) },
       summary: { booksDeleted: books.length },
     };
-  }),
-};
+  };
+}
 
 export const LIBRARY_TOOLS = [LIST_SHELVES, MOVE_BOOKS, UPDATE_BOOKS, CREATE_SHELF, UPDATE_SHELF, REORDER_SHELVES, DELETE_SHELF, DELETE_BOOKS];

@@ -287,7 +287,8 @@ export async function authenticateAgent(env, token, now = Date.now(), fetchImpl 
 // (contadores): entonces el cambio queda en mcp_changes, con el `undo` cifrado con la clave del
 // usuario, y la app lo puede deshacer (Ajustes → Datos → Agentes).
 // `trace`, si llega, apunta qué se leyó y cuánto pesaba (lo registra mcpRoute).
-export function r2Provider(env, user, raw, { canWrite = false, agent = null, trace = null } = {}) {
+// Con `canDelete` (permiso «Borrar libros»), además `removeWhile`.
+export function r2Provider(env, user, raw, { canWrite = false, canDelete = false, agent = null, trace = null } = {}) {
   let keysP = null;
   const keys = () => (keysP ||= C.importKeys(raw));
   // Solo la carpeta: los ids de libros y mazos no salen a los logs.
@@ -350,8 +351,40 @@ export function r2Provider(env, user, raw, { canWrite = false, agent = null, tra
     throw new SourceError('Otro dispositivo está escribiendo en este libro ahora mismo: repite en unos segundos.');
   };
 
+  // BR-52 · Borra los ficheros que diga `choose(valor de guardPath)`, solo si `guardPath` no ha
+  // cambiado desde que se leyó: D1 lo comprueba en la misma transacción que los desengancha. Si
+  // cambió (alguien pudo deshacer el borrado), se vuelve a leer y a elegir. Devuelve true si al
+  // acabar no queda ninguno.
+  // Las claves pasan a 'pending' antes de tocar R2: si la petición se corta ahí, nadie las ve ya y
+  // la purga diaria las borra (index.js · purge). Una subida a medias no se toca: es de una app
+  // abierta, y esa app limpia lo suyo.
+  const removeWhile = async (guardPath, choose) => {
+    for (let attempt = 0; attempt <= WRITE_RETRIES; attempt++) {
+      const { k, pid: guard, row, value } = await readRaw(guardPath);
+      if (!row) return false;
+      const paths = await choose(value);
+      if (!paths.length) return true;
+      const pids = JSON.stringify(await Promise.all(paths.map((p) => C.pathId(k, p))));
+      const mine = `user = ? AND path IN (SELECT value FROM json_each(?))
+        AND EXISTS (SELECT 1 FROM objects WHERE user = ? AND path = ? AND etag = ?)`;
+      const args = [user, pids, user, guard, row.etag];
+      const [, gone, now] = await env.DB.batch([
+        env.DB.prepare(`UPDATE blobs SET state = 'pending' WHERE key IN (SELECT key FROM objects WHERE ${mine})`).bind(...args),
+        env.DB.prepare(`DELETE FROM objects WHERE ${mine} RETURNING key`).bind(...args),
+        env.DB.prepare('SELECT etag FROM objects WHERE user = ? AND path = ?').bind(user, guard),
+      ]);
+      if (now.results[0]?.etag !== row.etag) continue;
+      const dead = gone.results.map((r) => r.key);
+      for (let i = 0; i < dead.length; i += 1000) await env.SYNC.delete(dead.slice(i, i + 1000));   // tope de R2 por llamada
+      if (dead.length) await env.DB.prepare('DELETE FROM blobs WHERE key IN (SELECT value FROM json_each(?))').bind(JSON.stringify(dead)).run();
+      return true;
+    }
+    return false;
+  };
+
   return {
     ...(canWrite ? { update } : {}),
+    ...(canDelete ? { removeWhile } : {}),
     async read(path) {
       const k = await keys();
       const pid = await C.pathId(k, path);
@@ -543,7 +576,7 @@ export async function mcpRoute(request, env, { resourceMetadata = null, ctx = nu
   const canUpload = who.scopes.has('upload') && !who.readOnly;
   const canDelete = who.scopes.has('delete') && !who.readOnly;
   const reads = [];
-  const provider = r2Provider(env, who.user, who.raw, { canWrite: canWrite || canOrganize || canUpload || canDelete, agent: { tokenId: who.tokenId, name: who.name }, trace: reads });
+  const provider = r2Provider(env, who.user, who.raw, { canWrite: canWrite || canOrganize || canUpload || canDelete, canDelete, agent: { tokenId: who.tokenId, name: who.name }, trace: reads });
   const source = createDriveSource({ provider, kind: 'bookreader', cacheMs: 60000 });
   // Editar el perfil público (profile-tools.mjs) decide qué se enseña: va con «Organizar mi biblioteca».
   Object.assign(source, { canWrite, canOrganize, canUpload, canDelete, canEditProfile: canOrganize && !!source.writeSettings, canReadText: who.scopes.has('text'), agentName: who.name });

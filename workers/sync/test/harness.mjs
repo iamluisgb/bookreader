@@ -19,7 +19,18 @@ export class Stmt {
 export function nuevaDB() {
   const db = new DatabaseSync(':memory:');
   for (const f of readdirSync(MIGRATIONS).sort()) db.exec(readFileSync(join(MIGRATIONS, f), 'utf8'));
-  return { prepare: (sql) => new Stmt(db, sql), _raw: db };
+  return {
+    prepare: (sql) => new Stmt(db, sql), _raw: db,
+    // Como D1: todas en una transacción (si una falla, no queda ninguna) y cada una con su `results`.
+    async batch(stmts) {
+      db.exec('BEGIN');
+      try {
+        const out = stmts.map((s) => ({ results: db.prepare(s.sql).all(...s.args) }));
+        db.exec('COMMIT');
+        return out;
+      } catch (e) { db.exec('ROLLBACK'); throw e; }
+    },
+  };
 }
 export function fakeR2() {
   const m = new Map();

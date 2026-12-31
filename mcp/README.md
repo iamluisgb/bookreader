@@ -171,6 +171,14 @@ subir el mismo libro, vuelve todo. El deshacer guarda la ficha entera y la app l
 fichero solo vuelve si sigue en el sync: si un dispositivo ya sincronizó y lo borró, el libro
 vuelve a la biblioteca sin fichero y hay que subirlo otra vez.
 
+El texto para agentes de esos libros y su almacén de pasajes salen del servidor en la misma petición, sin
+esperar a que se abra una app: el Worker calcula sus rutas con la clave del token y los borra solo si
+`library.json` no ha cambiado desde que comprobó que el libro está borrado (`mcp.js` · `removeWhile`).
+`textRemoved: false` en la respuesta es que no pudo, y lo hará la app. Quitar el libro del índice de la
+biblioteca (títulos de capítulo y postings) le toca siempre a la app, porque obliga a rehacerlo entero; hasta
+entonces `search_library` lo ignora. «Deshacer» vuelve a subir el texto desde la app si queda un agente con
+permiso para leerlo.
+
 Los artefactos se CREAN siempre (el Studio guarda el historial de cada tipo): mejorar un mapa
 es crear otro y borrar el viejo si sobra. Pasan por los mismos techos que los que genera la app
 (`app/js/ai/artifact-schema.js`, compartido), y sus citas (`src`) solo se guardan si existen en
