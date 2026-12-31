@@ -41,8 +41,13 @@ test('hash route: scroll salta a la página 3', async ({ page }) => {
     const Pdf: any = await import('/js/pdf-reader.js');
     await Pdf.setReadingMode('scroll');
   });
+  const openedAt = () => page.evaluate(async (id) => (await (await import('/js/library/store.js')).getBook(id))?.lastOpenedAt || 0, bookId);
+  const before = await openedAt();
   await page.reload();
   await page.waitForSelector('#pdf-container .pdf-page canvas', { timeout: 20000 });
+  // Con la página ya pintada, la app puede seguir abriendo el libro, y mientras tanto descarta los
+  // enlaces (app.js · applyRoute con applyingRoute). Lo último que hace es guardar `lastOpenedAt`.
+  await expect.poll(openedAt).toBeGreaterThan(before);
   const scrollOn = await page.evaluate(() => document.getElementById('pdf-container')?.classList.contains('pdf-scroll'));
   console.log('scroll activo:', scrollOn);
   await page.evaluate((id) => { location.hash = `book=${id}&loc=3`; }, bookId);
