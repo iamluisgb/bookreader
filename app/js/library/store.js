@@ -173,7 +173,16 @@ export async function putBook(record, { stamp = true } = {}) {
     if (changed) next.updatedAt = Date.now();
     else if (prev && !next.updatedAt) next.updatedAt = prev.updatedAt;
   }
-  await tx('books', 'readwrite', s => reqP(s.put(next)));
+  const erased = await tx('books', 'readwrite', async (s) => {
+    // Quien guarda un detalle (portada, miniatura, fichero bajado) leyó la ficha hace un rato. Si
+    // en medio se borró el libro, esa copia vieja lo devolvería a la biblioteca. Lo que revive un
+    // libro a propósito (deshacer, reimportar, otro equipo) lleva una fecha posterior al borrado.
+    const cur = stamp || next.deleted ? null : await reqP(s.get(next.id));
+    if (cur && cur.deleted && (next.updatedAt || 0) < (cur.updatedAt || 0)) return cur;
+    await reqP(s.put(next));
+    return null;
+  });
+  if (erased) return erased;
   if (changed) notifyChanged();
   calentarLector(record.file, next.format);
   return next;
