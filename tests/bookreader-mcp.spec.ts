@@ -162,11 +162,13 @@ test('Agente con permiso de texto: la app sube el texto troceado y el agente lo 
     }
     await DB.saveSegmented('ddia', 'Designing Data-Intensive Applications', { annotatedText: lines.join('\n'), anchors, tokenEstimate: 1000, blockCount: n });
   });
-  // Sin agentes que lo pidan, no se sube: el texto no está en el servidor.
-  const textCalls = () => server.calls.filter((c) => c.startsWith('PUT /v1/o/')).length;
-  const putsBefore = textCalls();
+  // Sin agentes que lo pidan, no se sube: el texto no está en el servidor. Se miran los nombres y no
+  // cuántas subidas hubo: el fichero del libro sube por su cuenta y puede caer justo aquí.
   await page.evaluate(async () => (await import('/js/sync/book-text.js')).backfill());
-  expect(textCalls()).toBe(putsBefore);
+  expect(await page.evaluate(async () => {
+    const { BASE } = await import('/js/sync/layout.js');
+    return (await (await import('/js/sync/provider.js')).list(BASE + 'text/')).map((f: any) => f.path);
+  })).toEqual([]);
 
   await page.evaluate(async () => (await import('/js/ui/app-settings.js')).open('data'));
   await page.locator('#appset-br-agent-create').click();
