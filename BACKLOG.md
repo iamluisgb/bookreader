@@ -22,7 +22,7 @@ Cada ficha conserva en `Contexto:` el texto antiguo de lo que queda por hacer. U
 ### BR-52 · Al borrar un libro, su texto para agentes sale del servidor sin esperar
 
 - Estado: En revisión
-- Hecha cuando: en producción, borrar un libro mientras la app prepara textos para agentes deja el servidor sin su texto ni su índice al acabar esa preparación, y los demás libros conservan los suyos.
+- Hecha cuando: en producción, borrar un libro mientras la app prepara textos para agentes deja el servidor sin su texto ni su índice al acabar esa preparación, y los demás libros conservan los suyos. Y lo mismo si lo borra un agente con todas las apps cerradas (el texto, en el momento; su sitio en el índice, al abrir una) o si ya no hay ningún agente con permiso de texto.
 - Esfuerzo: S
 - Antes: sin código (relacionada: IA10, en el histórico)
 
@@ -31,19 +31,26 @@ Tareas:
 - [x] BR-52.2 Que un borrado interrumpa la pasada en marcha y pida otra (2026-12-31)
 - [x] BR-52.3 Quitar también el texto con el espacio lleno y los trozos de una subida cortada (2026-12-31)
 - [x] BR-52.4 Que guardar la portada no devuelva a la biblioteca un libro recién borrado (2026-12-31)
+- [x] BR-52.5 Que el Worker quite el texto cuando borra un agente, sin esperar a que se abra una app (2026-12-31)
+- [x] BR-52.6 Que la app limpie lo borrado aunque no haya agentes con permiso de texto (2026-12-31)
+- [ ] BR-52.7 Desplegar el Worker y Pages, y comprobar las dos partes en producción con una licencia de prueba nueva
 
 Registro:
 - 2026-12-31 · En revisión · un test del CI fallaba a veces y el fallo era de la app; arreglo y PR hechos · claude (worker)
+- 2026-12-31 · En revisión · la primera parte ya está en producción; PR de la segunda (app cerrada y sin agentes) · claude (worker)
 
 Contexto:
 
 La cola de `app/js/sync/book-text.js` leía la biblioteca una vez. Un borrado posterior no se veía hasta la pasada
 siguiente, que arranca con el sync. El texto y el índice, cifrados, seguían mientras tanto en el servidor.
 
-**Fuera, a propósito** (tocan otras piezas):
-- Si borra un agente por MCP y no hay ninguna app abierta, el texto se va cuando se abra una. Quitarlo en el momento
-  exige que lo haga el Worker.
-- Sin ningún agente con permiso de texto, la cola no corre y no limpia lo que ya hubiera subido.
+**Segunda parte.** Cuando borra un agente, el Worker tiene la clave durante la petición: quita el texto y el almacén de
+pasajes, solo si el catálogo dice en ese momento que el libro está borrado. El índice de la biblioteca no lo rehace:
+son 64 particiones cifradas y no caben en su CPU (ADR-059). Eso lo acaba la app al abrirse.
+
+**Fuera, a propósito:**
+- El texto de los libros que siguen en la biblioteca se queda en el servidor al retirar el último permiso.
+- El equipo que creó el agente sigue subiendo texto nuevo después de retirarlo (`sync_book_text` no se apaga nunca).
 
 ## Bloqueada
 

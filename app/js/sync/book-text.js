@@ -9,8 +9,9 @@
 // pasaje como lo hace la app.
 //
 // Solo se sube si hay un agente que pueda leerlo (bookreader-auth · bookTextWanted) y con el
-// sync de BookReader activo. El motor de sync no lo baja nunca (solo mira books/): es un
-// fichero para agentes, no para dispositivos.
+// sync de BookReader activo. Quitar el de los libros borrados no espera a que lo haya (BR-52).
+// El motor de sync no lo baja nunca (solo mira books/): es un fichero para agentes, no para
+// dispositivos.
 //
 // IA10 F1 · Todos los libros, no solo los abiertos: `fill` trocea en segundo plano cada libro
 // (ai/segment-file.js), de uno en uno, en reposo y nunca con el lector abierto. Si el fichero no
@@ -39,11 +40,18 @@ const unfetchable = new Set();         // libros cuyo fichero no se pudo bajar d
 
 export const pathOf = (bookId) => BASE + 'text/' + bookId + '.json';
 
+const bookOf = (path) => path.slice((BASE + 'text/').length).replace(/(\.json|\/.*)$/, '');
+
 async function digest(text) {
   const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
   return [...new Uint8Array(d)].slice(0, 12).map(b => b.toString(16).padStart(2, '0')).join('');
 }
 
+// Con el sync de BookReader y permiso para escribir en él: basta para limpiar.
+function canClean() {
+  return Provider.activeId() === 'bookreader' && BRAuth.isConnected() && !BRAuth.readOnlyInfo();
+}
+// Y además hay un agente que puede leer el texto: entonces también se sube.
 function enabled() {
   return Provider.activeId() === 'bookreader' && BRAuth.isConnected() && BRAuth.bookTextWanted();
 }
@@ -173,10 +181,14 @@ const inSync = (b, Blobs) => !unfetchable.has(b.id) && !!(b.blob && b.blob.path)
 // Trocea y sube, de uno en uno, cada libro de la biblioteca sin texto actual en el servidor.
 // Se para si se apaga el permiso, si no cabe (avisa en Ajustes, no bloquea nada) o ante un error
 // de red: el siguiente sync bien acabado lo retoma donde quedó.
+//
+// Sin ningún agente que lea el texto no se sube nada, pero lo que quede de los libros borrados se
+// va igual (BR-52).
 export function backfill() {
-  if (!enabled()) return Promise.resolve(0);
+  if (!enabled() && !canClean()) return Promise.resolve(0);
   if (running) return running;
   running = (async () => {
+    if (!enabled()) { await cleanOnly(); return 0; }
     const [DB, Store, SegmentFile, Blobs] = await Promise.all([
       import('../ai/db.js'), import('../library/store.js'), import('../ai/segment-file.js'), import('./blobs.js'),
     ]);
@@ -256,6 +268,33 @@ export function bookDeleted() {
   if (running) removed = true;
 }
 
+// Sin agentes que lean el texto: solo se quita lo de los libros borrados. Listar el servidor en
+// cada sync por si acaso no compensa: con los mismos borrados que la última vez que quedó limpio,
+// no se pide nada.
+let cleaned = '';
+async function cleanOnly() {
+  removed = false;
+  const [Store, LibIndex] = await Promise.all([import('../library/store.js'), import('./library-index.js')]);
+  const gone = (await Store.getAllRecords()).filter(r => r.deleted);
+  const now = gone.map(r => r.id + ':' + (r.deletedAt || 0)).sort().join();
+  if (now === cleaned) return;
+  try {
+    const { deleted, stillGone, files } = await dropDeleted(Store, gone);
+    const indexer = await LibIndex.forApp();
+    if (indexer) await indexer.refresh({ books: [], remote: {}, deleted, gone: stillGone });
+    if (!files.some(f => deleted.has(bookOf(f.path)))) cleaned = now;
+  } catch (e) { console.warn('book-text:', e.message); }   // sin red: el siguiente sync lo repite
+}
+
+// El texto de los libros borrados, fuera del servidor.
+async function dropDeleted(Store, records) {
+  const deleted = new Set(records.filter(r => r.deleted).map(r => r.id));
+  const stillGone = async (id) => !!(await Store.getRaw(id))?.deleted;
+  // Una subida que empezó antes del borrado acaba primero; si no, dejaría el texto detrás.
+  await Promise.allSettled([...uploading.values()]);
+  return { deleted, stillGone, files: await removeTexts(deleted, stillGone) };
+}
+
 // IA10 F2 · Tras el texto, el índice de la biblioteca (library-index.js): los libros con texto
 // al día que aún no están indexados, y fuera los borrados (su índice y su texto). Con el espacio
 // lleno no se indexa nada nuevo, pero los borrados se van igual: es justo lo que hace sitio.
@@ -264,15 +303,12 @@ async function refreshIndex(DB, Store) {
   if (!indexer) return 0;
   removed = false;   // lo borrado hasta aquí sale en esta lectura; lo de después pide otra pasada
   const records = await Store.getAllRecords();
-  const deleted = new Set(records.filter(r => r.deleted).map(r => r.id));
-  const gone = async (id) => !!(await Store.getRaw(id))?.deleted;
-  // Una subida que empezó antes del borrado acaba primero; si no, dejaría el texto detrás.
-  await Promise.allSettled([...uploading.values()]);
-  const remote = await remoteTexts(await removeTexts(deleted, gone));
+  const { deleted, stillGone, files } = await dropDeleted(Store, records);
+  const remote = await remoteTexts(files);
   const current = Object.fromEntries(Object.entries(remote).filter(([, r]) => fresh(r, DB.SEG_VERSION)));
   const books = quotaFull ? [] : records.filter(r => !r.deleted);
   const n = await indexer.refresh({
-    books, remote: current, deleted, gone, stop: () => !enabled() || removed,
+    books, remote: current, deleted, gone: stillGone, stop: () => !enabled() || removed,
     between: async () => { await idle(); progress(); },
   });
   progress();
@@ -283,10 +319,9 @@ async function refreshIndex(DB, Store) {
 // solo los índices: una subida o un borrado a medias dejan trozos sin índice. `gone(id)` confirma
 // justo antes que sigue borrado (se pudo deshacer entre medias). Devuelve los ficheros que quedan.
 async function removeTexts(deleted, gone) {
-  const dir = BASE + 'text/';
   const byBook = new Map();
-  for (const f of await Provider.list(dir)) {
-    const id = f.path.slice(dir.length).replace(/(\.json|\/.*)$/, '');
+  for (const f of await Provider.list(BASE + 'text/')) {
+    const id = bookOf(f.path);
     byBook.set(id, [...(byBook.get(id) || []), f]);
   }
   for (const [id, files] of byBook) {
