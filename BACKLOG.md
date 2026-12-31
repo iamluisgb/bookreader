@@ -1,7 +1,7 @@
 # Backlog — BookReader
 
 Prefijo: BR
-Siguiente código: BR-52
+Siguiente código: BR-53
 Quirón: bookreader, biblioteca-lista-para-agentes, cobrar-plus-y-pro, distribucion-bookreader-90-dias
 Norma: docs/backlog-y-features.md del repo quiron
 
@@ -18,6 +18,32 @@ Cada ficha conserva en `Contexto:` el texto antiguo de lo que queda por hacer. U
 ## En curso
 
 ## En revisión
+
+### BR-52 · Al borrar un libro, su texto para agentes sale del servidor sin esperar
+
+- Estado: En revisión
+- Hecha cuando: en producción, borrar un libro mientras la app prepara textos para agentes deja el servidor sin su texto ni su índice al acabar esa preparación, y los demás libros conservan los suyos.
+- Esfuerzo: S
+- Antes: sin código (relacionada: IA10, en el histórico)
+
+Tareas:
+- [x] BR-52.1 Reproducir con un test el borrado durante la pasada (2026-12-31)
+- [x] BR-52.2 Que un borrado interrumpa la pasada en marcha y pida otra (2026-12-31)
+- [x] BR-52.3 Quitar también el texto con el espacio lleno y los trozos de una subida cortada (2026-12-31)
+- [x] BR-52.4 Que guardar la portada no devuelva a la biblioteca un libro recién borrado (2026-12-31)
+
+Registro:
+- 2026-12-31 · En revisión · un test del CI fallaba a veces y el fallo era de la app; arreglo y PR hechos · claude (worker)
+
+Contexto:
+
+La cola de `app/js/sync/book-text.js` leía la biblioteca una vez. Un borrado posterior no se veía hasta la pasada
+siguiente, que arranca con el sync. El texto y el índice, cifrados, seguían mientras tanto en el servidor.
+
+**Fuera, a propósito** (tocan otras piezas):
+- Si borra un agente por MCP y no hay ninguna app abierta, el texto se va cuando se abra una. Quitarlo en el momento
+  exige que lo haga el Worker.
+- Sin ningún agente con permiso de texto, la cola no corre y no limpia lo que ya hubiera subido.
 
 ## Bloqueada
 
