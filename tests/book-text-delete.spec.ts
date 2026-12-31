@@ -312,3 +312,149 @@ test('Guardar una ficha leída antes del borrado no resucita el libro; deshacer,
   });
   expect(out).toEqual({ after: false, undone: true, imported: true });
 });
+
+// ---- Sin ningún agente con permiso de texto ---------------------------------------------------
+
+// Se retira el último permiso. Un equipo lo sabe por el token de sesión (`bookText`); el que creó
+// el agente lleva además su propia marca, que aquí se quita: hace de «otro equipo de la cuenta».
+const revokeAll = (page: Page) => page.evaluate(async () => {
+  const A = await import('/js/sync/bookreader-auth.js');
+  for (const t of await A.mcpTokens()) await A.revokeMcpToken(t.id);
+  localStorage.removeItem('bookreader_sync_book_text');
+  await A.getToken(true);
+  return A.bookTextWanted();
+});
+const syncAndClean = async (page: Page) => {
+  await page.evaluate(async () => (await import('/js/sync/engine.js')).syncNow());
+  await backfill(page);
+};
+const textPuts = async (page: Page, server: SyncServer, run: () => Promise<unknown>) => {
+  const pids = new Set(await page.evaluate(async () => {
+    const { BASE } = await import('/js/sync/layout.js');
+    const k = await (await import('/js/sync/bookreader-auth.js')).keys();
+    const C = await import('/js/sync/sync-crypto.js');
+    const Store = await import('/js/library/store.js');
+    return Promise.all((await Store.getAllRecords()).map((b: any) => C.pathId(k, BASE + 'text/' + b.id + '.json')));
+  }));
+  let n = 0;
+  await page.route(SYNC_URL + '/v1/o/**', async (route) => {
+    if (route.request().method() === 'PUT' && pids.has(new URL(route.request().url()).pathname.split('/').pop()!)) n++;
+    await route.fallback();
+  });
+  await run();
+  return n;
+};
+
+test('Sin agentes con permiso de texto: borrar un libro se lleva el suyo y no se sube nada nuevo', async ({ page }) => {
+  const server = await createSyncServer();
+  await boot(page, server, ['uno', 'queda']);
+  expect(await revokeAll(page)).toBe(false);
+  // Un libro sin texto en el servidor: sin permiso, no se prepara.
+  await page.evaluate(async (b64) => {
+    const Store = await import('/js/library/store.js');
+    const buf = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+    await Store.putBook({ id: 'nuevo', title: 'nuevo', author: 'X', format: 'epub', fileName: 'n.epub', file: buf.buffer, size: buf.length, addedAt: Date.now(), progress: 0, status: 'unread', shelfIds: [] });
+  }, EPUB);
+  const puts = await textPuts(page, server, async () => {
+    await removeBooks(page, ['uno']);
+    await syncAndClean(page);
+  });
+  expect(await onServer(page)).toEqual({ indexed: ['queda'], text: ['queda'] });
+  expect(puts).toBe(0);
+});
+
+test('Sin agentes: con los mismos borrados no se vuelve a preguntar; un corte se repite; el de un libro vivo se queda', async ({ page }) => {
+  const server = await createSyncServer();
+  const ctl = controller();
+  await boot(page, server, ['uno', 'dos', 'queda'], ctl.intercept);
+  await revokeAll(page);
+  // Sin borrados, la limpieza no gasta ni una petición.
+  const idle = server.calls.length;
+  await backfill(page);
+  expect(server.calls.length).toBe(idle);
+  // Sin red a mitad: no se da por limpio y el siguiente intento lo acaba.
+  await removeBooks(page, ['uno']);
+  const pid = await pidOf(page, 'index/manifest.json');
+  ctl.arm((p, method) => method === 'GET' && p.endsWith('/' + pid));
+  const pass = backfill(page);
+  await ctl.hit;
+  ctl.offline = true;
+  // Y mientras tanto se borra otro: esta pasada ya había mirado la biblioteca.
+  await removeBooks(page, ['dos']);
+  ctl.release();
+  await pass;
+  ctl.offline = false;
+  expect((await onServer(page)).indexed).toEqual(['dos', 'queda', 'uno']);
+  await backfill(page);
+  expect(await onServer(page)).toEqual({ indexed: ['queda'], text: ['queda'] });
+  const done = server.calls.length;
+  await backfill(page);
+  expect(server.calls.length).toBe(done);
+});
+
+test('Sin agentes y deshacer antes de la limpieza: el texto no se toca', async ({ page }) => {
+  const server = await createSyncServer();
+  const ctl = controller();
+  await boot(page, server, ['uno', 'queda'], ctl.intercept);
+  await revokeAll(page);
+  await removeBooks(page, ['uno']);
+  ctl.arm((p, method) => method === 'GET' && p === '/v1/list');
+  const pass = backfill(page);
+  await ctl.hit;
+  await page.evaluate(async () => (await import('/js/sync/agent-undo.js')).applyUndo({ restore: { uno: { title: 'uno', format: 'epub', blob: null } } }));
+  ctl.release();
+  await pass;
+  expect(await onServer(page)).toEqual({ indexed: ['queda', 'uno'], text: ['queda', 'uno'] });
+});
+
+test('Sin agentes y con la suscripción caducada: solo lectura, no se intenta borrar', async ({ page }) => {
+  const server = await createSyncServer();
+  await boot(page, server, ['uno', 'queda']);
+  await revokeAll(page);
+  await removeBooks(page, ['uno']);
+  await page.evaluate(() => {
+    const k = Object.keys(localStorage).find((x) => { try { return JSON.parse(localStorage.getItem(x)!).token?.startsWith('br-sync-'); } catch { return false; } })!;
+    localStorage.setItem(k, JSON.stringify({ ...JSON.parse(localStorage.getItem(k)!), readOnly: true }));
+  });
+  const before = server.calls.length;
+  await backfill(page);
+  expect(server.calls.length).toBe(before);
+});
+
+// ---- Un agente borra con las apps cerradas ----------------------------------------------------
+
+const agentDeletes = async (server: SyncServer, token: string, id: string) => {
+  const res = await server.worker.fetch(new Request(SYNC_URL + '/mcp', {
+    method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'delete_books', arguments: { bookIds: [id] } } }),
+  }), server.env);
+  const r = (await res.json()).result;
+  expect(r.isError ?? false, r.content[0].text).toBe(false);
+  return JSON.parse(r.content[0].text);
+};
+
+for (const synced of [true, false]) {
+  test(`Un agente borra sin apps a la escucha y se deshace ${synced ? 'tras' : 'antes de'} sincronizar: el texto sale ya y vuelve`, async ({ page }) => {
+    const server = await createSyncServer();
+    const token = await boot(page, server, ['uno', 'queda']);
+    const out = await agentDeletes(server, token, 'uno');
+    expect(out.textRemoved).toBe(true);
+    // Lo que falta es su sitio en el índice: lo acaba la app.
+    expect(await onServer(page)).toEqual({ indexed: ['queda', 'uno'], text: ['queda'] });
+    if (synced) {
+      await syncAndClean(page);
+      expect(await onServer(page)).toEqual({ indexed: ['queda'], text: ['queda'] });
+    }
+    await page.evaluate(async (id) => (await import('/js/sync/agent-undo.js')).undoChange(id), out.changeId);
+    await syncAndClean(page);
+    expect(await onServer(page)).toEqual({ indexed: ['queda', 'uno'], text: ['queda', 'uno'] });
+    // Entero: se lee de principio a fin.
+    expect(await page.evaluate(async () => {
+      const P = await import('/js/sync/provider.js');
+      const { BASE } = await import('/js/sync/layout.js');
+      const toc = JSON.parse((await P.read(BASE + 'text/uno.json'))!.content);
+      const parts = await Promise.all(Array.from({ length: toc.parts }, (_, n) => P.read(BASE + `text/uno/p${n}.txt`)));
+      return parts.length > 0 && parts.every(Boolean) && !!(await P.read(BASE + 'text/uno/search.txt'));
+    })).toBe(true);
+  });
+}

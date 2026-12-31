@@ -20,6 +20,7 @@ import {
 } from './library-index-build.js';
 
 const CAS_RETRIES = 5;
+let dirtyTried = null;   // etag del manifiesto cuya compactación pendiente ya se intentó (ver refresh)
 export const SWEEP_GRACE_MS = 10 * 60 * 1000;
 
 export const randomId = () => [...crypto.getRandomValues(new Uint8Array(6))].map(b => b.toString(36).padStart(2, '0')).join('');
@@ -93,15 +94,18 @@ export function createIndexer(io, base) {
     return true;
   }
 
-  /** Da de baja un libro: deja de existir para la consulta al momento, y la compactación lo borra. */
+  /**
+   * Da de baja un libro: deja de existir para la consulta al momento, y la compactación lo borra.
+   * Su almacén (el texto de sus pasajes) va primero: si la compactación falla, ya no está.
+   */
   async function removeBook(bookId) {
+    await io.remove(storePath(base, bookId));
     const m = await updateManifest((m) => {
       if (!m.books[bookId]) return false;
       delete m.books[bookId];
       m.dirty = true;
     });
     if (m) await compact();
-    await io.remove(storePath(base, bookId)).catch(() => {});
   }
 
   /**
@@ -144,6 +148,14 @@ export function createIndexer(io, base) {
       if (e.code === 412) return false;
       throw e;
     }
+    // Si se compacta para dar de baja un libro, lo que nombraba el manifiesto anterior aún lleva sus
+    // postings: se va ya, sin el margen de `sweep` (que es para ficheros que nadie ha nombrado).
+    if (m.dirty) {
+      const old = m.deltas.map(d => deltaPath(base, d.id));
+      if (m.gen) for (let p = 0; p < PARTS; p++) old.push(basePath(base, m.gen, p));
+      const there = new Set((await io.list(base + DIR)).map(f => f.path));
+      for (const path of old) if (there.has(path)) await io.remove(path).catch(() => {});
+    }
     await sweep();
     return true;
   }
@@ -178,9 +190,16 @@ export function createIndexer(io, base) {
    * sigue borrado (se pudo deshacer entre medias). Devuelve cuántos libros indexó.
    */
   async function refresh({ books, remote, deleted, gone = async () => true, between = async () => {}, stop = () => false }) {
-    const { m } = await readManifest();
+    const { m, etag } = await readManifest();
+    let out = 0;
     for (const id of Object.keys(m.books)) {
-      if (deleted.has(id) && await gone(id)) await removeBook(id);
+      if (deleted.has(id) && await gone(id)) { await removeBook(id); out++; }
+    }
+    // Una baja que se quedó sin compactar (la app se cerró, no cabía): sin agentes que lean el texto
+    // no se indexa nada más, y sus postings no se irían nunca. Un intento por sesión y manifiesto.
+    if (!out && m.dirty && (m.gen || m.deltas.length) && etag !== dirtyTried) {
+      dirtyTried = etag;
+      await compact();
     }
     let n = 0;
     for (const b of books) {
