@@ -207,6 +207,7 @@ export async function applyLibrary(remote) {
         id, title: entry.title, format: entry.format, blob: entry.blob || null,
         deleted: true, deletedAt: entry.deletedAt, updatedAt: entry.updatedAt,
       }, { stamp: false });
+      if (cur && !cur.deleted) LibStore.notifyDeleted(id);
     } else {
       // Lo LOCAL manda en lo local: partir del registro de aquí y aplicar
       // encima solo los campos sincronizables. Así el binario descargado, la

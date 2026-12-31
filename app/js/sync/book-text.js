@@ -32,6 +32,7 @@ const REMOTE_KEY = 'sync_text_remote'; // { [bookId]: { etag, v, segVersion } } 
 const FAILED_KEY = 'sync_text_failed'; // { [bookId]: { seg, why } } no dio texto con esta SEG_VERSION
 let running = null;
 let again = false;                     // llegó un libro nuevo con la cola en marcha: otra pasada al acabar
+let removed = false;                   // se borró un libro después de que la cola mirara la biblioteca
 let quotaFull = false;
 const uploading = new Map();           // bookId → Promise: el evento y la cola no suben dos veces
 const unfetchable = new Set();         // libros cuyo fichero no se pudo bajar del sync (en esta sesión)
@@ -86,6 +87,8 @@ async function uploadNow(bookId) {
   const state = Storage.get(STATE_KEY, {}) || {};
   const sum = await digest(TEXT_FORMAT + ':' + text.segVersion + ':' + text.annotatedText);
   if (state[bookId] === sum) return false;
+  // Borrado mientras se troceaba: subirlo ahora lo devolvería al servidor.
+  if ((await (await import('../library/store.js')).getRaw(bookId))?.deleted) return false;
   const files = buildTextFiles(text.annotatedText, chaptersOf(anch && anch.entries), {
     bookId, title: (meta && meta.title) || null, segVersion: text.segVersion,
   });
@@ -103,10 +106,11 @@ async function uploadNow(bookId) {
 }
 
 // Qué libros tienen texto en el servidor, y con qué versión. Lista los nombres (D1, sin tocar
-// R2) y solo lee los índices que cambiaron desde la última vez (por etag).
-async function remoteTexts() {
+// R2) y solo lee los índices que cambiaron desde la última vez (por etag). `files`: el listado,
+// si quien llama ya lo tiene.
+async function remoteTexts(files = null) {
   const dir = BASE + 'text/';
-  const files = await Provider.list(dir);
+  files ||= await Provider.list(dir);
   const cache = Storage.get(REMOTE_KEY, {}) || {};
   const next = {};
   for (const f of files) {
@@ -187,6 +191,9 @@ export function backfill() {
     let n = 0;
     for (const b of await Store.getAllBooks()) {
       if (!enabled()) break;
+      // Se borró un libro: su texto no espera a que acabe la cola (con muchos libros por trocear
+      // son minutos). Se quita ya, y otra pasada sigue con los que faltan.
+      if (removed) { again = true; break; }
       if (fresh(remote[b.id], DB.SEG_VERSION) || failed[b.id]?.seg === DB.SEG_VERSION) continue;
       const local = await DB.get('bookText', b.id);
       const ready = !!local && local.segVersion === DB.SEG_VERSION;
@@ -217,7 +224,7 @@ export function backfill() {
       }
       progress();
     }
-    if (!quotaFull && enabled()) {
+    if (enabled()) {
       try { n += await refreshIndex(DB, Store); } catch (e) {
         if (Provider.isQuotaError(e)) quotaFull = true;
         else console.warn('library-index:', e.message);
@@ -227,7 +234,8 @@ export function backfill() {
   })().finally(() => {
     running = null;
     progress();
-    if (again) { again = false; backfill(); }
+    // Quien esperaba esta pasada espera también la siguiente: al acabar, todo lo pedido está hecho.
+    if (again || removed) { again = removed = false; return backfill(); }
   });
   return running;
 }
@@ -241,30 +249,58 @@ export function bookAdded() {
   else backfill();
 }
 
+// Un libro borrado (aquí, en otro equipo o por un agente). La cola en marcha ya leyó la lista de
+// libros y no lo vería: da otra pasada al terminar. Parada no hace falta nada: el borrado
+// provoca un sync, y su final arranca la cola.
+export function bookDeleted() {
+  if (running) removed = true;
+}
+
 // IA10 F2 · Tras el texto, el índice de la biblioteca (library-index.js): los libros con texto
-// al día que aún no están indexados, y fuera los borrados (su índice y su texto).
+// al día que aún no están indexados, y fuera los borrados (su índice y su texto). Con el espacio
+// lleno no se indexa nada nuevo, pero los borrados se van igual: es justo lo que hace sitio.
 async function refreshIndex(DB, Store) {
   const indexer = await (await import('./library-index.js')).forApp();
   if (!indexer) return 0;
-  const remote = await remoteTexts();
+  removed = false;   // lo borrado hasta aquí sale en esta lectura; lo de después pide otra pasada
   const records = await Store.getAllRecords();
   const deleted = new Set(records.filter(r => r.deleted).map(r => r.id));
-  for (const id of Object.keys(remote)) if (deleted.has(id)) await removeText(id);
+  const gone = async (id) => !!(await Store.getRaw(id))?.deleted;
+  // Una subida que empezó antes del borrado acaba primero; si no, dejaría el texto detrás.
+  await Promise.allSettled([...uploading.values()]);
+  const remote = await remoteTexts(await removeTexts(deleted, gone));
   const current = Object.fromEntries(Object.entries(remote).filter(([, r]) => fresh(r, DB.SEG_VERSION)));
-  const books = records.filter(r => !r.deleted);
+  const books = quotaFull ? [] : records.filter(r => !r.deleted);
   const n = await indexer.refresh({
-    books, remote: current, deleted, stop: () => !enabled(),
+    books, remote: current, deleted, gone, stop: () => !enabled() || removed,
     between: async () => { await idle(); progress(); },
   });
   progress();
   return n;
 }
 
-// Un libro borrado de la biblioteca: su texto se va del servidor.
-async function removeText(bookId) {
-  for (const f of await Provider.list(BASE + 'text/' + bookId + '/')) await Provider.remove(f.path).catch(() => {});
-  await Provider.remove(pathOf(bookId)).catch(() => {});
-  forget(bookId);
+// Los libros borrados de la biblioteca: su texto se va del servidor. Mira todos los ficheros, no
+// solo los índices: una subida o un borrado a medias dejan trozos sin índice. `gone(id)` confirma
+// justo antes que sigue borrado (se pudo deshacer entre medias). Devuelve los ficheros que quedan.
+async function removeTexts(deleted, gone) {
+  const dir = BASE + 'text/';
+  const byBook = new Map();
+  for (const f of await Provider.list(dir)) {
+    const id = f.path.slice(dir.length).replace(/(\.json|\/.*)$/, '');
+    byBook.set(id, [...(byBook.get(id) || []), f]);
+  }
+  for (const [id, files] of byBook) {
+    if (!deleted.has(id) || !(await gone(id))) continue;
+    forget(id);
+    // El índice, el primero: sin él, el agente ya no ve el libro y, si se deshace el borrado, se
+    // vuelve a subir entero. Si algo falla, lo que quede lo quita la pasada siguiente.
+    files.sort((x, y) => y.path.endsWith('.json') - x.path.endsWith('.json'));
+    try {
+      for (const f of files) await Provider.remove(f.path);
+      byBook.delete(id);
+    } catch (e) { console.warn('book-text:', e.message); }
+  }
+  return [...byBook.values()].flat();
 }
 
 // Para Ajustes → Datos → Agentes: cuántos libros puede leer un agente y por qué faltan los demás.
@@ -298,6 +334,7 @@ export function start() {
   window.addEventListener('bookreader:segmented', (e) => { upload(e.detail.bookId).catch(err => console.warn('book-text:', err.message)); });
   window.addEventListener('bookreader:book-text-wanted', () => { backfill(); });
   window.addEventListener('bookreader:book-imported', () => { bookAdded(); });
+  window.addEventListener('bookreader:book-deleted', () => { bookDeleted(); });
   // Tras cada ciclo de sync bien acabado (y con él, un token que dice si algún agente lo quiere).
   window.addEventListener('bookreader:sync-status', (e) => { if (e.detail === 'ok') backfill(); });
 }
