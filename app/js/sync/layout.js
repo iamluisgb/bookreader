@@ -38,7 +38,7 @@ const SECRET_KEYS = ['ai_key', 'drive_refresh_token', 'sync_key', 'sync_token'];
 // partición por dispositivo —lo único que hace que fusionar sea unir— se deshace en
 // silencio: uno de los dos deja de contar.
 // `sync_provider` es la elección de ESTE equipo (Drive o el sync de BookReader).
-// `sync_book_text` (subir el texto de los libros) y `sync_text_state` (qué texto ya subió) también.
+// `sync_text_state` (qué texto ya subió) también. `sync_book_text` ya no se usa (era de la v311 y anteriores).
 // `perfil_draft` es la vista previa del perfil público: una foto con portadas dentro, de usar y tirar.
 const SKIP_KEYS = ['sync_schema_migrated', 'sync_state', 'device_id', 'sync_provider', 'sync_book_text', 'sync_text_state', 'perfil_draft', 'cover_tries'];
 // Configuración del perfil público (library/publish.js): gana la más reciente. Con la regla general

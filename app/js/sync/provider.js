@@ -124,6 +124,9 @@ export function appUsage(prefix) { return active().appUsage(prefix); }
 // Solo el sync de BookReader (el índice de la biblioteca para agentes, IA10).
 export function canWriteBlocks() { return typeof active().writeBlocks === 'function'; }
 export function writeBlocks(path, blocks) { return active().writeBlocks(path, blocks); }
+// Ídem: el texto y el índice para agentes que hay en el servidor, y quitarlos si nadie los lee.
+export function agentText() { return active().agentText(); }
+export function dropAgentText() { return active().dropAgentText(); }
 
 // Un error de cuota de CUALQUIER proveedor: la cola de ficheros no debe seguir intentando
 // con el resto de libros tras uno de estos, venga de donde venga.
