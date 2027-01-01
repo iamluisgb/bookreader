@@ -177,6 +177,8 @@ Tareas:
 - [ ] BR-4.9 Página de precios con dos columnas
 - [ ] BR-4.10 Tope de IA de Plus en el gateway
 - [ ] BR-4.11 Empujón de instalar la PWA al activar la licencia
+- [ ] BR-4.12 Espacio del sync según el plan: 10 GB en Plus y 2 GB en la prueba (hoy es el mismo para todos)
+- [ ] BR-4.13 Subir el tope global de R2 antes de vender Plus: los 4 GiB reservados no cubren ni a una persona con 10 GB
 
 Registro:
 - 2026-12-27 · Bloqueada · viene del backlog antiguo; `CONFIG.organizationId` sigue vacío; el código está hecho en modo simulado · orqui (worker)
@@ -235,7 +237,7 @@ en nan~~ → **instrumentado en F1.2**; queda *leer* los datos tras unos días d
 > **Gratis:** todo lo que hace la app en el dispositivo (lector, agente con tu key, tarjetas, repaso,
 > mapas, infografías, perfiles), **sync por Drive con libros** y MCP local. **Plus, 8 €/mes**
 > (anual por decidir; propuesta 80 €/año): Claude o ChatGPT conectados a tu biblioteca (MCP remoto),
-> sync de BookReader e IA incluida. Prueba de Plus de 60 días sin tarjeta. ADR-061 supera ADR-060;
+> sync de BookReader con 10 GB e IA incluida. Prueba de Plus de 60 días sin tarjeta, con 2 GB. ADR-061 supera ADR-060;
 > investigación en [`docs/INVESTIGACION_PRECIOS.md`](docs/INVESTIGACION_PRECIOS.md).
 
 **Tareas:**
@@ -246,6 +248,8 @@ en nan~~ → **instrumentado en F1.2**; queda *leer* los datos tras unos días d
 4. **Prueba de Plus (60 días) al haber intención:** «Conectar con Claude», activar el sync o agotar
    la demo. Tope propio en el Worker: unos 2 GB y 1 € de inferencia en total. Ver cómo emitirla
    sin cuentas (¿licencia de prueba en Polar ligada a un email?).
+   **Espacio, decidido por Luis (2027-01-01): 10 GB en Plus y 2 GB en la prueba**, entre libros y datos.
+   Falta decidir cómo se reparte entre los dos y qué pasa con lo que sobre al acabar la prueba.
 5. **Paywall de Plus**, solo donde hay intención: conectar un agente, activar el sync de BookReader
    o agotar la demo de IA.
 6. **Página de precios** con dos columnas (Gratis y Plus) y la línea de los topes: «IA incluida para
