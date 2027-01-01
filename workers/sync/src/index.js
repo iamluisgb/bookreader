@@ -66,7 +66,7 @@ export function config(env) {
     classA: n(env.CAP_CLASS_A, 800000),
     classB: n(env.CAP_CLASS_B, 8000000),
     maxBytes: n(env.MAX_BYTES, 100 * 1024 * 1024),
-    dataQuota: n(env.DATA_QUOTA_BYTES, 256 * 1024 * 1024),
+    dataQuota: n(env.DATA_QUOTA_BYTES, 512 * 1024 * 1024),
     fileQuota: n(env.FILE_QUOTA_BYTES, 2 * 1024 ** 3),
     filesEnabled: String(env.FILES_ENABLED || '0') === '1',
     maxVersions: n(env.MAX_VERSIONS, 10),
