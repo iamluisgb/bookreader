@@ -1097,6 +1097,8 @@ body.has-taskchip .ai-taskchip.is-study { bottom: 74px; }
 .appset-muted { color: var(--text-soft); font-size: var(--fs-sm); line-height: 1.6; margin-bottom: 10px; }
 /* Enlaces compartidos (Ajustes → Datos). */
 .appset-links { display: flex; flex-direction: column; gap: 8px; margin-bottom: 6px; }
+#appset-br-biggest-list { margin-top: var(--s-3); }
+ul.appset-links { list-style: none; padding: 0; margin: 0 0 6px; }
 .appset-link { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--r-md); }
 .appset-link-text { flex: 1; min-width: 0; }
 .appset-link-name { font-weight: 600; font-size: var(--fs-md); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -76,6 +76,11 @@ export function uploadBlockReason(id) {
   return blocked.get(id) || '';
 }
 
+// ¿Se quedó algún libro sin subir en la última pasada porque no cabía? (Ajustes → Datos)
+export function hasBlockedUploads() {
+  return blocked.size > 0;
+}
+
 export function currentTransfer() {
   return current;
 }

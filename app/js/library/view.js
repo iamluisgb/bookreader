@@ -25,6 +25,7 @@ let onOpenBook = () => {};
 let onAddBook = () => {};
 let onDropFile = () => {};
 let onOpenSettings = () => {};
+let onGoLibrary = async () => {};
 
 // Criterio de orden de la rejilla. Se guarda por el mismo motivo que el plegado del
 // rail: es una preferencia de vista, no un dato de la biblioteca, así que no viaja en
@@ -157,6 +158,7 @@ export function init(opts = {}) {
   onAddBook = opts.onAddBook || (() => {});
   onDropFile = opts.onDropFile || (() => {});
   onOpenSettings = opts.onOpenSettings || (() => {});
+  onGoLibrary = opts.onGoLibrary || (async () => {});
   host.addEventListener('click', onClick);
   host.addEventListener('pointerover', (e) => {
     if (e.pointerType !== 'mouse') return;
@@ -1621,6 +1623,21 @@ async function onDrop(e) {
 // el mismo camino que tocar su portada, descarga incluida si el fichero no está aquí.
 export function openBookById(id) {
   return openCard(id);
+}
+
+// Llevar a un libro en la estantería con su menú abierto (Ajustes → Los libros que más ocupan):
+// ahí están exportar el archivo y eliminar. Sin filtros, que lo podrían estar escondiendo.
+export async function showBookMenu(id) {
+  if (!isOpen()) await onGoLibrary();   // se estaba leyendo
+  selection = new Map();
+  query = '';
+  filterProgress = 'all';
+  await render();
+  const kebab = host.querySelector(`.lib-card[data-id="${CSS.escape(id)}"] .lib-kebab`);
+  if (!kebab) return;
+  kebab.scrollIntoView({ block: 'center' });
+  kebab.focus();
+  await openBookMenu(id, kebab);
 }
 
 // Abrir una tarjeta. Si el fichero no está aquí, pulsar la portada equivale a
