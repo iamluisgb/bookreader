@@ -7,7 +7,8 @@
 //
 //   list(prefix)                      -> [{ path, etag, modifiedTime, size }]
 //   read(path)                        -> { content, etag, modifiedTime } | null
-//   write(path, content, { ifMatch }) -> { etag }        (err.code = 412 si no coincide)
+//   write(path, content, { ifMatch, mustCreate }) -> { etag }   (err.code = 412 si no coincide,
+//                                        o si ya existe y se pidió mustCreate)
 //   remove(path)                      -> void
 //   exists(path)                      -> { path, etag, size } | null
 //   readBinary(path, onProgress)      -> { blob, etag, size } | null
