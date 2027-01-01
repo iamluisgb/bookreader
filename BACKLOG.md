@@ -240,9 +240,11 @@ Tareas:
 - [ ] BR-5.9 Notas de la libreta por MCP
 - [ ] BR-5.10 Probar ChatGPT con OAuth, en modo desarrollador y en voz
 - [ ] BR-5.11 `LAUNCHED = true`, cuando BR-4 cobre
+- [ ] BR-5.12 Subir el tope por persona a 2 GiB de libros y 512 MiB de datos, y desplegarlo
 
 Registro:
 - 2026-12-27 · Bloqueada · viene del backlog antiguo; la CPU del MCP pasa del tope gratuito; la salida barata es una decisión de pago · orqui (worker)
+- 2027-01-01 · Bloqueada · Luis sube el tope por persona a 2 GiB de libros y 512 MiB de datos (BR-5.12); sigue pendiente el plan de pago · claude (worker)
 
 Contexto:
 
@@ -254,8 +256,8 @@ Contexto:
 > [retirado]. Sin `POLAR_ORG_ID` solo entran las keys
 > de prueba; el resto recibe `not_configured`. Topes de prueba: 4 GiB (desde
 > el 20-dic-2026; `share`, otros 4, y `arete-sync`, 0,5: 9,13 GB de los 10 gratis), 100 k y 1 M (`share`,
-> 800 k y 8 M); libros activados. **El tope por usuario llega antes:** 768 MiB de libros y 256 MiB de
-> datos. El perfil público (hasta 16 MB) no cuenta en ningún tope. La opción se ve con `?sync-preview=1`. **Para lanzar, en orden:**
+> 800 k y 8 M); libros activados. **Tope por usuario** (desde el 1-ene-2027): 2 GiB de libros y 512 MiB de datos; con
+> dos personas que lo llenen se pasa antes del global, y el sync deja de aceptar subidas de todos. El perfil público (hasta 16 MB) no cuenta en ningún tope. La opción se ve con `?sync-preview=1`. **Para lanzar, en orden:**
 > 0. Resolver la CPU del MCP (ver «la CPU del Worker» abajo): partir el layout o plan de pago.
 > 1. MON2 en producción (Polar real) y la suscripción de ADR-031 con su producto y su benefit.
 > 2. Decidir A/B y dejarlo en `workers/sync/wrangler.jsonc`: `CAP_*` y `FILES_ENABLED`. Lo gratis de

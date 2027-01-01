@@ -40,9 +40,11 @@
     // Ficheros de libro en el sync gestionado (F4). "0" = solo datos (opción B: los libros
     // siguen por Drive). "1" = también libros, con FILE_QUOTA_BYTES por usuario.
     "FILES_ENABLED": "1",
-    // Cuotas POR USUARIO. Datos = notas, ajustes, mazos… y sus versiones (KB por libro).
-    "DATA_QUOTA_BYTES": "268435456",
-    "FILE_QUOTA_BYTES": "805306368",
+    // Cuotas POR USUARIO: 2 GiB de libros y 512 MiB de datos (notas, ajustes, mazos… y sus versiones;
+    // KB por libro). Ojo: dos personas que las llenen ya pasan de CAP_STORAGE_BYTES, y entonces el sync
+    // deja de aceptar subidas de TODOS. El cron avisa al 80 % de ese tope.
+    "DATA_QUOTA_BYTES": "536870912",
+    "FILE_QUOTA_BYTES": "2147483648",
     // 100 MB: el tope de cuerpo de petición de Workers. Los libros más grandes van por partes.
     "MAX_BYTES": "104857600",
     // Versiones que se guardan de cada fichero de datos, y cuánto viven como mucho.
