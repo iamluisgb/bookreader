@@ -19,58 +19,6 @@ Cada ficha conserva en `Contexto:` el texto antiguo de lo que queda por hacer. U
 
 ## En revisión
 
-### BR-53 · Sin agentes que lean el texto, en el servidor no queda ni texto ni índice
-
-- Estado: En revisión
-- Hecha cuando: en producción, al retirar el último agente con permiso de texto desaparecen del servidor el texto y el índice de todos los libros, ningún equipo vuelve a subirlos, los libros y las notas siguen igual, y al crear otro agente con ese permiso los textos vuelven.
-- Esfuerzo: M
-- Antes: sin código (relacionada: BR-52)
-
-Tareas:
-- [x] BR-53.1 Reproducir con un test los dos fallos: el texto se queda y el equipo que creó el agente sigue subiendo (2027-01-01)
-- [x] BR-53.2 Que el Worker diga en cada listado si queda algún agente, y lo compruebe en la misma operación al borrar y al escribir texto (2027-01-01)
-- [x] BR-53.3 Que la app quite el texto y el índice cuando no queda ninguno, y los vuelva a subir con uno nuevo (2027-01-01)
-- [x] BR-53.4 Que el MCP local explique que hace falta un agente con permiso de texto (2027-01-01)
-- [ ] BR-53.5 Desplegar el Worker y después Pages, y comprobarlo en producción con una licencia de prueba
-
-Registro:
-- 2027-01-01 · En revisión · Luis pidió prepararlo tras ver BR-52; PR hecho, sin desplegar · claude (worker)
-
-Contexto:
-
-El Worker no puede borrar por su cuenta: las rutas van cifradas y no sabe cuáles son texto. Borra la app, en el
-primer sync tras quedarse sin agentes (retirados, caducados o de una cuenta que ya estaba así). Sin migración de D1.
-
-**Fuera, a propósito:**
-- Con todas las apps cerradas, el texto espera a que se abra una: el Worker no tiene la clave.
-- Una app v311 o anterior que siga abierta no dice que sube texto y el Worker no lo distingue: lo quita después
-  cualquier equipo al día.
-
-### BR-55 · Ver cuánto espacio del sync queda y qué libros ocupan más
-
-- Estado: En revisión
-- Hecha cuando: en producción, con una licencia de prueba, Ajustes → Datos enseña lo ocupado, lo libre y el total de libros y de notas con los topes que da el servidor, y desde «Los libros que más ocupan» se llega a un libro, se elimina y la barra baja.
-- Esfuerzo: M
-- Antes: sin código (relacionada: BR-4)
-
-Tareas:
-- [x] BR-55.1 Comprobar en el código qué deja de funcionar al llenarse cada tope (2027-01-01)
-- [x] BR-55.2 Barras, avisos al 80 % y al llenarse, y lista de libros por tamaño (2027-01-01)
-- [ ] BR-55.3 Desplegar Pages y comprobarlo en producción con una licencia de prueba
-
-Registro:
-- 2027-01-01 · En revisión · lo pidió Luis; PR hecho, sin desplegar · claude (worker)
-
-Contexto:
-
-Con el tope de datos lleno, un dispositivo sigue recibiendo lo de los demás y no envía nada suyo. Borrar notas no hace
-sitio: para quitarlas hay que escribir el fichero nuevo, que no cabe, y el viejo se queda como versión.
-
-**Fuera, a propósito:**
-- Quitar un libro del sync sin eliminarlo de la biblioteca: no existe esa acción. «Quitar descarga» solo libera el
-  dispositivo.
-- El código BR-54 lo lleva otra rama abierta a la vez.
-
 ## Bloqueada
 
 ### BR-1 · Decidir con datos cuánto texto del libro recibe el agente
@@ -177,6 +125,8 @@ Tareas:
 - [ ] BR-4.9 Página de precios con dos columnas
 - [ ] BR-4.10 Tope de IA de Plus en el gateway
 - [ ] BR-4.11 Empujón de instalar la PWA al activar la licencia
+- [ ] BR-4.12 Espacio del sync según el plan: 10 GB en Plus y 2 GB en la prueba (hoy es el mismo para todos)
+- [ ] BR-4.13 Subir el tope global de R2 antes de vender Plus: los 4 GiB reservados no cubren ni a una persona con 10 GB
 
 Registro:
 - 2026-12-27 · Bloqueada · viene del backlog antiguo; `CONFIG.organizationId` sigue vacío; el código está hecho en modo simulado · orqui (worker)
@@ -235,7 +185,7 @@ en nan~~ → **instrumentado en F1.2**; queda *leer* los datos tras unos días d
 > **Gratis:** todo lo que hace la app en el dispositivo (lector, agente con tu key, tarjetas, repaso,
 > mapas, infografías, perfiles), **sync por Drive con libros** y MCP local. **Plus, 8 €/mes**
 > (anual por decidir; propuesta 80 €/año): Claude o ChatGPT conectados a tu biblioteca (MCP remoto),
-> sync de BookReader e IA incluida. Prueba de Plus de 60 días sin tarjeta. ADR-061 supera ADR-060;
+> sync de BookReader con 10 GB e IA incluida. Prueba de Plus de 60 días sin tarjeta, con 2 GB. ADR-061 supera ADR-060;
 > investigación en [`docs/INVESTIGACION_PRECIOS.md`](docs/INVESTIGACION_PRECIOS.md).
 
 **Tareas:**
@@ -246,6 +196,8 @@ en nan~~ → **instrumentado en F1.2**; queda *leer* los datos tras unos días d
 4. **Prueba de Plus (60 días) al haber intención:** «Conectar con Claude», activar el sync o agotar
    la demo. Tope propio en el Worker: unos 2 GB y 1 € de inferencia en total. Ver cómo emitirla
    sin cuentas (¿licencia de prueba en Polar ligada a un email?).
+   **Espacio, decidido por Luis (2027-01-01): 10 GB en Plus y 2 GB en la prueba**, entre libros y datos.
+   Falta decidir cómo se reparte entre los dos y qué pasa con lo que sobre al acabar la prueba.
 5. **Paywall de Plus**, solo donde hay intención: conectar un agente, activar el sync de BookReader
    o agotar la demo de IA.
 6. **Página de precios** con dos columnas (Gratis y Plus) y la línea de los topes: «IA incluida para
@@ -3269,6 +3221,60 @@ Registro:
 - 2026-12-27 · Descartada · viene del backlog antiguo; el backlog lo daba por «no planificado»; incluye guardar el plegado entre sesiones · orqui (worker)
 
 ## Hecha (las últimas 10; el resto, en BACKLOG-HISTORICO.md)
+
+### BR-55 · Ver cuánto espacio del sync queda y qué libros ocupan más
+
+- Estado: Hecha
+- Hecha cuando: en producción, con una licencia de prueba, Ajustes → Datos enseña lo ocupado, lo libre y el total de libros y de notas con los topes que da el servidor, y desde «Los libros que más ocupan» se llega a un libro, se elimina y la barra baja.
+- Esfuerzo: M
+- Antes: sin código (relacionada: BR-4)
+
+Tareas:
+- [x] BR-55.1 Comprobar en el código qué deja de funcionar al llenarse cada tope (2027-01-01)
+- [x] BR-55.2 Barras, avisos al 80 % y al llenarse, y lista de libros por tamaño (2027-01-01)
+- [x] BR-55.3 Desplegar Pages y comprobarlo en producción: las pantallas con respuestas simuladas; los topes, con una licencia de prueba (2027-01-01)
+
+Registro:
+- 2027-01-01 · En revisión · lo pidió Luis; PR hecho, sin desplegar · claude (worker)
+- 2027-01-01 · Hecha · en producción (5b3bacf). Con la app publicada y las respuestas del sync simuladas en el navegador: a medias, al 80 %, lleno, solo lectura, la lista, el menú de un libro y eliminarlo (la barra bajó de 300 a 294 MB). Con el servidor real y una licencia de prueba, solo leyendo: `/v1/status` da los topes de libros (768 MB) y de notas (256 MB). Sin probar: eliminar un libro de una cuenta real · claude (worker)
+
+Contexto:
+
+Con el tope de datos lleno, un dispositivo sigue recibiendo lo de los demás y no envía nada suyo. Borrar notas no hace
+sitio: para quitarlas hay que escribir el fichero nuevo, que no cabe, y el viejo se queda como versión.
+
+**Fuera, a propósito:**
+- Quitar un libro del sync sin eliminarlo de la biblioteca: no existe esa acción. «Quitar descarga» solo libera el
+  dispositivo.
+- El código BR-54 lo lleva otra rama abierta a la vez.
+
+### BR-53 · Sin agentes que lean el texto, en el servidor no queda ni texto ni índice
+
+- Estado: Hecha
+- Hecha cuando: en producción, al retirar el último agente con permiso de texto desaparecen del servidor el texto y el índice de todos los libros, ningún equipo vuelve a subirlos, los libros y las notas siguen igual, y al crear otro agente con ese permiso los textos vuelven.
+- Esfuerzo: M
+- Antes: sin código (relacionada: BR-52)
+
+Tareas:
+- [x] BR-53.1 Reproducir con un test los dos fallos: el texto se queda y el equipo que creó el agente sigue subiendo (2027-01-01)
+- [x] BR-53.2 Que el Worker diga en cada listado si queda algún agente, y lo compruebe en la misma operación al borrar y al escribir texto (2027-01-01)
+- [x] BR-53.3 Que la app quite el texto y el índice cuando no queda ninguno, y los vuelva a subir con uno nuevo (2027-01-01)
+- [x] BR-53.4 Que el MCP local explique que hace falta un agente con permiso de texto (2027-01-01)
+- [x] BR-53.5 Desplegar el Worker y después Pages, y comprobarlo en producción con una licencia de prueba (2027-01-01)
+
+Registro:
+- 2027-01-01 · En revisión · Luis pidió prepararlo tras ver BR-52; PR hecho, sin desplegar · claude (worker)
+- 2027-01-01 · Hecha · en producción (aa4d0fd), comprobado: con otro agente no se borra nada, al retirar el último salen texto e índice y el resto queda idéntico, ningún equipo vuelve a subirlos, y con un agente nuevo vuelven · claude (worker)
+
+Contexto:
+
+El Worker no puede borrar por su cuenta: las rutas van cifradas y no sabe cuáles son texto. Borra la app, en el
+primer sync tras quedarse sin agentes (retirados, caducados o de una cuenta que ya estaba así). Sin migración de D1.
+
+**Fuera, a propósito:**
+- Con todas las apps cerradas, el texto espera a que se abra una: el Worker no tiene la clave.
+- Una app v311 o anterior que siga abierta no dice que sube texto y el Worker no lo distingue: lo quita después
+  cualquier equipo al día.
 
 ### BR-52 · Al borrar un libro, su texto para agentes sale del servidor sin esperar
 
