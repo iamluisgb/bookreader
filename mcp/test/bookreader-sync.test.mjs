@@ -16,6 +16,7 @@ import { env as workerEnv } from '../../workers/sync/test/harness.mjs';
 import * as C from '../../app/js/sync/sync-crypto.js';
 import { createSource } from '../src/sources/index.mjs';
 import { createDriveSource } from '../src/sources/drive.mjs';
+import { callTool } from '../src/tools.mjs';
 import { createMemoryProvider } from '../src/providers/memory.mjs';
 import { parsePairLink, readPairFile } from '../src/providers/bookreader-sync.mjs';
 import { BOOK_1, buildLayoutFiles } from './helpers/dataset.mjs';
@@ -93,4 +94,23 @@ test('el fichero del enlace tiene que ser privado (modo 600)', { skip: process.p
   await assert.rejects(() => readPairFile(f, readFile), /chmod 600/);
   await chmod(f, 0o600);
   assert.equal((await readPairFile(f, readFile)).license, LICENSE);
+});
+
+// BR-53 · Este MCP no es un agente para el servidor: si no hay ninguno con permiso de texto, los
+// textos no están. Cada tool que los necesita tiene que decir qué hace falta.
+test('sin textos en el sync, las tools del texto dicen que hace falta un agente con permiso', async () => {
+  const files = Object.fromEntries(Object.entries(buildLayoutFiles()).filter(([p]) => !/\/(text|index)\//.test(p)));
+  const { fetchImpl, raw } = await seeded(files);
+  const s = await source(fetchImpl, raw);
+  for (const [name, args] of [
+    ['get_toc', { bookId: BOOK_1.id }], ['read_chapter', { bookId: BOOK_1.id, chapter: 0 }],
+    ['search_book', { bookId: BOOK_1.id, query: 'consenso' }], ['get_passage', { bookId: BOOK_1.id, src: 'a1' }],
+    ['search_library', { query: 'consenso' }],
+  ]) {
+    const r = await callTool(s, name, args);
+    assert.ok(r.isError, name);
+    assert.match(r.content[0].text, /Ajustes → Datos → Agentes \(MCP\) con el permiso de leer el texto/, name);
+  }
+  // Lo demás sigue igual.
+  assert.ok((await s.getHighlights(BOOK_1.id)).length > 0);
 });

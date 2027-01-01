@@ -19,6 +19,7 @@ import {
   INDEX_FORMAT, MAX_TERMS, searchIndex, blockOf, passageIn, chapterOf, queryTerms,
 } from '../../app/js/sync/library-index-build.js';
 import { liveBooks, findShelf } from './library-tools.mjs';
+import { NEEDS_AGENT } from './text-tools.mjs';
 
 export const MAX_READS = 40;
 const MAX_QUERIES = 5;
@@ -85,7 +86,7 @@ const SEARCH_LIBRARY = {
     const readMany = async (rels) => { reads += rels.length; return source.indexFiles(rels); };
     reads++;
     const raw = await source.indexManifest();
-    if (raw === null) throw new ToolError(NO_INDEX);
+    if (raw === null) throw new ToolError(source.textNeedsAgent ? 'Tu biblioteca no tiene índice en el sync. ' + NEEDS_AGENT : NO_INDEX);
     const manifest = JSON.parse(raw);
     if (manifest.v !== INDEX_FORMAT) throw new ToolError('El índice de tu biblioteca es de otra versión de la app: ábrela para que lo rehaga.');
 

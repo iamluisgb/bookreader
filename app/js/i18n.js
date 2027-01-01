@@ -2084,6 +2084,7 @@ const EN = {
   'caduca el {date}': 'expires on {date}',
   'Revocar': 'Revoke',
   '«{name}» dejará de poder leer tu biblioteca al momento.': '“{name}” will stop being able to read your library right away.',
+  'Como ningún otro lee el texto de los libros, ese texto se borra del servidor; tus libros y notas se quedan.': 'Since no other agent reads the text of your books, that text is deleted from the server; your books and notes stay.',
   'Revocar acceso': 'Revoke access',
   'Acceso de «{name}» revocado.': 'Access for “{name}” revoked.',
   'No se pudo revocar: {msg}': 'Could not revoke: {msg}',

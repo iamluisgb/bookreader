@@ -149,12 +149,21 @@ export async function getToken(force = false) {
 }
 
 // ¿Subir el texto de los libros al sync? Solo si algún agente puede leerlo (un token con permiso
-// 'text'): lo dice el servidor al dar el token, y este dispositivo lo sabe al momento si es él
-// quien crea ese token. Ver book-text.js.
-const BOOK_TEXT_LOCAL = 'sync_book_text';
+// 'text'). Lo dice el servidor: al dar el token y en el listado de cada sync. Ver book-text.js.
 export function bookTextWanted() {
   const s = tokenInfo();
-  return !!((s && s.bookText) || Storage.get(BOOK_TEXT_LOCAL, false));
+  return !!(s && s.bookText);
+}
+
+// Lo que se acaba de saber: por el servidor, o porque este equipo ha creado el agente.
+export function noteBookText(wanted) {
+  const s = tokenInfo();
+  if (s && !!s.bookText !== wanted) Storage.set(TOKEN_KEY, { ...s, bookText: wanted });
+}
+
+// Se ha creado o retirado un agente aquí: la cola del texto lo mira ya, sin esperar al sync.
+function agentsChanged() {
+  window.dispatchEvent(new CustomEvent('bookreader:agents-changed'));
 }
 
 // Petición al Worker con el token; un 401 (token caducado o purgado) se renueva una vez.
@@ -499,8 +508,8 @@ export async function createMcpToken(name, { days = 90, scopes = [] } = {}) {
     body: JSON.stringify({ name, days, scopes, key: Storage.get(KEY_KEY), license: licenseKey() }),
   });
   if (res.ok && scopes.includes('text')) {
-    Storage.set(BOOK_TEXT_LOCAL, true);
-    window.dispatchEvent(new CustomEvent('bookreader:book-text-wanted'));
+    noteBookText(true);
+    agentsChanged();
   }
   if (!res.ok) {
     const e = await apiError(res);
@@ -540,8 +549,8 @@ export async function answerOauthRequest(id, { approve, scopes = [] }) {
   if (!res.ok) throw await apiError(res);
   const out = await res.json();
   if (approve && scopes.includes('text')) {
-    Storage.set(BOOK_TEXT_LOCAL, true);
-    window.dispatchEvent(new CustomEvent('bookreader:book-text-wanted'));
+    noteBookText(true);
+    agentsChanged();
   }
   return out;
 }
@@ -556,4 +565,5 @@ export async function mcpChanges() {
 export async function revokeMcpToken(id) {
   const res = await api('/v1/mcp-tokens/' + encodeURIComponent(id), { method: 'DELETE' });
   if (!res.ok) throw await apiError(res);
+  agentsChanged();
 }

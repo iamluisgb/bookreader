@@ -32,7 +32,7 @@ import { anotar } from './registro.js';
 import { wrap, unwrap, storeToken, keyOpens, normScopes, SCOPES } from './mcp.js';
 
 const REQUEST_TTL_MS = 15 * 60 * 1000;
-const CODE_TTL_MS = 5 * 60 * 1000;
+export const CODE_TTL_MS = 5 * 60 * 1000;
 export const TOKEN_DAYS = 90;
 const DEFAULT_APP_URL = 'https://bookreader.raiatech.com/app/';
 const CIMD_MAX_BYTES = 10 * 1024;
