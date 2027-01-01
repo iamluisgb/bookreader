@@ -9,7 +9,8 @@
 // pasaje como lo hace la app.
 //
 // Solo se sube si hay un agente que pueda leerlo (bookreader-auth · bookTextWanted) y con el
-// sync de BookReader activo. Quitar el de los libros borrados no espera a que lo haya (BR-52).
+// sync de BookReader activo. Cuando deja de haberlo, el texto y el índice de TODOS los libros se van
+// del servidor (BR-53, `withoutAgents`), y vuelven a subirse si se crea otro.
 // El motor de sync no lo baja nunca (solo mira books/): es un fichero para agentes, no para
 // dispositivos.
 //
@@ -34,6 +35,7 @@ const FAILED_KEY = 'sync_text_failed'; // { [bookId]: { seg, why } } no dio text
 let running = null;
 let again = false;                     // llegó un libro nuevo con la cola en marcha: otra pasada al acabar
 let removed = false;                   // se borró un libro después de que la cola mirara la biblioteca
+let leftovers = false;                 // puede haber en el servidor algo que el último listado no vio
 let quotaFull = false;
 const uploading = new Map();           // bookId → Promise: el evento y la cola no suben dos veces
 const unfetchable = new Set();         // libros cuyo fichero no se pudo bajar del sync (en esta sesión)
@@ -101,6 +103,7 @@ async function uploadNow(bookId) {
     bookId, title: (meta && meta.title) || null, segVersion: text.segVersion,
   });
   const dir = BASE + 'text/' + bookId + '/';
+  leftovers = true;
   // Trozos y búsqueda primero; el índice al final, cuando ya existe todo lo que nombra.
   for (const [n, part] of files.parts.entries()) await put(dir + 'p' + n + '.txt', part);
   await put(dir + 'search.txt', files.search);
@@ -182,66 +185,14 @@ const inSync = (b, Blobs) => !unfetchable.has(b.id) && !!(b.blob && b.blob.path)
 // Se para si se apaga el permiso, si no cabe (avisa en Ajustes, no bloquea nada) o ante un error
 // de red: el siguiente sync bien acabado lo retoma donde quedó.
 //
-// Sin ningún agente que lea el texto no se sube nada, pero lo que quede de los libros borrados se
-// va igual (BR-52).
+// Sin ningún agente que lea el texto no se sube nada, y lo que haya en el servidor se quita. Si el
+// último se retira con la cola en marcha, se para y acaba igual.
 export function backfill() {
   if (!enabled() && !canClean()) return Promise.resolve(0);
   if (running) return running;
   running = (async () => {
-    if (!enabled()) { await cleanOnly(); return 0; }
-    const [DB, Store, SegmentFile, Blobs] = await Promise.all([
-      import('../ai/db.js'), import('../library/store.js'), import('../ai/segment-file.js'), import('./blobs.js'),
-    ]);
-    quotaFull = false;
-    const remote = await remoteTexts();
-    const failed = Storage.get(FAILED_KEY, {}) || {};
-    let room = Infinity;
-    try {
-      const st = await BRAuth.status();
-      room = st.quota.data - st.used.data - st.used.versions;
-    } catch { /* sin estado, el servidor dirá 'quota' si no cabe */ }
-    let n = 0;
-    for (const b of await Store.getAllBooks()) {
-      if (!enabled()) break;
-      // Se borró un libro: su texto no espera a que acabe la cola (con muchos libros por trocear
-      // son minutos). Se quita ya, y otra pasada sigue con los que faltan.
-      if (removed) { again = true; break; }
-      if (fresh(remote[b.id], DB.SEG_VERSION) || failed[b.id]?.seg === DB.SEG_VERSION) continue;
-      const local = await DB.get('bookText', b.id);
-      const ready = !!local && local.segVersion === DB.SEG_VERSION;
-      const here = Store.hasFile(b);
-      if (!ready && !here && !inSync(b, Blobs)) continue;
-      forget(b.id);   // el servidor no lo tiene: lo que diga este equipo ya no vale
-      if (!ready) {
-        await idle();
-        // El fichero bajado no se guarda: solo hace falta para trocearlo, y muere con este bloque.
-        let file = null;
-        if (!here) {
-          try { file = await Blobs.fetchForText(b); } catch (e) { console.warn('book-text:', e.message); break; }
-          if (!file) { unfetchable.add(b.id); progress(); continue; }
-        }
-        const ok = await SegmentFile.ensureSegmented(b.id, null, { file });
-        if (!ok) { markFailed(b.id, DB.SEG_VERSION, 'parse'); progress(); continue; }
-      }
-      const text = ready ? local : await DB.get('bookText', b.id);
-      if (!text || !text.annotatedText || !text.annotatedText.trim()) { markFailed(b.id, DB.SEG_VERSION, 'empty'); progress(); continue; }
-      const size = estimate(text.annotatedText);
-      if (size > room) { quotaFull = true; break; }
-      try {
-        if (await upload(b.id)) { n++; room -= size; }
-      } catch (e) {
-        if (Provider.isQuotaError(e)) quotaFull = true;
-        else console.warn('book-text:', e.message);
-        break;
-      }
-      progress();
-    }
-    if (enabled()) {
-      try { n += await refreshIndex(DB, Store); } catch (e) {
-        if (Provider.isQuotaError(e)) quotaFull = true;
-        else console.warn('library-index:', e.message);
-      }
-    }
+    const n = enabled() ? await uploadAll() : 0;
+    if (!enabled() && canClean()) await withoutAgents();
     return n;
   })().finally(() => {
     running = null;
@@ -250,6 +201,65 @@ export function backfill() {
     if (again || removed) { again = removed = false; return backfill(); }
   });
   return running;
+}
+
+async function uploadAll() {
+  leftovers = true;
+  const [DB, Store, SegmentFile, Blobs] = await Promise.all([
+    import('../ai/db.js'), import('../library/store.js'), import('../ai/segment-file.js'), import('./blobs.js'),
+  ]);
+  quotaFull = false;
+  const remote = await remoteTexts();
+  if (!enabled()) return 0;   // el listado acaba de decir que ya no hay ninguno
+  const failed = Storage.get(FAILED_KEY, {}) || {};
+  let room = Infinity;
+  try {
+    const st = await BRAuth.status();
+    room = st.quota.data - st.used.data - st.used.versions;
+  } catch { /* sin estado, el servidor dirá 'quota' si no cabe */ }
+  let n = 0;
+  for (const b of await Store.getAllBooks()) {
+    if (!enabled()) break;
+    // Se borró un libro: su texto no espera a que acabe la cola (con muchos libros por trocear
+    // son minutos). Se quita ya, y otra pasada sigue con los que faltan.
+    if (removed) { again = true; break; }
+    if (fresh(remote[b.id], DB.SEG_VERSION) || failed[b.id]?.seg === DB.SEG_VERSION) continue;
+    const local = await DB.get('bookText', b.id);
+    const ready = !!local && local.segVersion === DB.SEG_VERSION;
+    const here = Store.hasFile(b);
+    if (!ready && !here && !inSync(b, Blobs)) continue;
+    forget(b.id);   // el servidor no lo tiene: lo que diga este equipo ya no vale
+    if (!ready) {
+      await idle();
+      // El fichero bajado no se guarda: solo hace falta para trocearlo, y muere con este bloque.
+      let file = null;
+      if (!here) {
+        try { file = await Blobs.fetchForText(b); } catch (e) { console.warn('book-text:', e.message); break; }
+        if (!file) { unfetchable.add(b.id); progress(); continue; }
+      }
+      const ok = await SegmentFile.ensureSegmented(b.id, null, { file });
+      if (!ok) { markFailed(b.id, DB.SEG_VERSION, 'parse'); progress(); continue; }
+    }
+    const text = ready ? local : await DB.get('bookText', b.id);
+    if (!text || !text.annotatedText || !text.annotatedText.trim()) { markFailed(b.id, DB.SEG_VERSION, 'empty'); progress(); continue; }
+    const size = estimate(text.annotatedText);
+    if (size > room) { quotaFull = true; break; }
+    try {
+      if (await upload(b.id)) { n++; room -= size; }
+    } catch (e) {
+      if (Provider.isQuotaError(e)) quotaFull = true;
+      else console.warn('book-text:', e.message);
+      break;
+    }
+    progress();
+  }
+  if (enabled()) {
+    try { n += await refreshIndex(DB, Store); } catch (e) {
+      if (Provider.isQuotaError(e)) quotaFull = true;
+      else console.warn('library-index:', e.message);
+    }
+  }
+  return n;
 }
 
 // Un libro recién importado: su texto se prepara ya, no al siguiente sync. Si la cola está en
@@ -268,9 +278,39 @@ export function bookDeleted() {
   if (running) removed = true;
 }
 
-// Sin agentes que lean el texto: solo se quita lo de los libros borrados. Listar el servidor en
-// cada sync por si acaso no compensa: con los mismos borrados que la última vez que quedó limpio,
-// no se pide nada.
+// Se creó o se retiró un agente en este equipo. Con la cola en marcha, otra pasada al acabar: lo que
+// ya miró (qué hay en el servidor, si se sube o no) puede haber cambiado.
+function agentsChanged() {
+  leftovers = true;
+  if (running) again = true;
+  else backfill();
+}
+
+// Sin ningún agente que lea el texto: fuera todo el texto y el índice, también los de los libros que
+// siguen en la biblioteca (BR-53). Qué hay y si queda algún agente lo dice el listado que acaba de
+// pedir el sync, así que sin nada que quitar no se pregunta nada. Solo vale un «no» explícito del
+// servidor: sin red, con la sesión caducada o si no lo dice, no se borra. Y al borrar, el Worker lo
+// vuelve a comprobar.
+async function withoutAgents() {
+  removed = false;
+  try {
+    // Lo que este equipo esté subiendo acaba (o lo rechaza el Worker) antes de mirar.
+    await Promise.allSettled([...uploading.values()]);
+    const last = Provider.agentText().wanted;
+    if (leftovers || last === undefined || last === true) await Provider.list(BASE);
+    const { wanted, paths } = Provider.agentText();
+    if (wanted === null) { leftovers = false; await cleanOnly(); return; }
+    // Hay uno nuevo: toca subir, no borrar.
+    if (wanted || (paths.length && !(await Provider.dropAgentText()))) { again = true; return; }
+    leftovers = false;
+    if (!paths.length) return;
+    Storage.remove(STATE_KEY);
+    Storage.remove(REMOTE_KEY);
+  } catch (e) { console.warn('book-text:', e.message); }   // el siguiente sync lo repite
+}
+
+// Con un Worker anterior, que no dice si queda algún agente: solo se quita lo de los libros borrados
+// (BR-52). Con los mismos borrados que la última vez que quedó limpio, no se pide nada.
 let cleaned = '';
 async function cleanOnly() {
   removed = false;
@@ -366,8 +406,11 @@ export async function coverage() {
 }
 
 export function start() {
+  // Hasta la v311, el equipo que creaba un agente lo apuntaba aquí y no lo borraba nunca: seguía
+  // subiendo texto sin que quedara ninguno.
+  Storage.remove('sync_book_text');
   window.addEventListener('bookreader:segmented', (e) => { upload(e.detail.bookId).catch(err => console.warn('book-text:', err.message)); });
-  window.addEventListener('bookreader:book-text-wanted', () => { backfill(); });
+  window.addEventListener('bookreader:agents-changed', () => { agentsChanged(); });
   window.addEventListener('bookreader:book-imported', () => { bookAdded(); });
   window.addEventListener('bookreader:book-deleted', () => { bookDeleted(); });
   // Tras cada ciclo de sync bien acabado (y con él, un token que dice si algún agente lo quiere).

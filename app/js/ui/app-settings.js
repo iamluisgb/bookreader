@@ -1750,7 +1750,10 @@ function wireBookReaderSync(content, show) {
       const row = e.target.closest('[data-act="revoke"]')?.closest('.appset-link');
       const tk = row && tokens.find(x => x.id === row.dataset.id);
       if (!tk) return;
-      if (!(await confirmBox(t('«{name}» dejará de poder leer tu biblioteca al momento.', { name: tk.name }),
+      const reads = (x) => (x.scopes || []).includes('text');
+      const last = reads(tk) && !tokens.some(x => x !== tk && reads(x));
+      if (!(await confirmBox(t('«{name}» dejará de poder leer tu biblioteca al momento.', { name: tk.name })
+        + (last ? ' ' + t('Como ningún otro lee el texto de los libros, ese texto se borra del servidor; tus libros y notas se quedan.') : ''),
         { title: t('Revocar acceso'), okText: t('Revocar'), danger: true }))) return;
       try { await BRAuth.revokeMcpToken(tk.id); show(t('Acceso de «{name}» revocado.', { name: tk.name })); }
       catch (err) { show(t('No se pudo revocar: {msg}', { msg: err.message }), true); }
@@ -1771,6 +1774,7 @@ function wireBookReaderSync(content, show) {
     const BookText = await import('../sync/book-text.js');
     let cov;
     try { cov = await BookText.coverage(); } catch { box.hidden = true; return; }
+    if (!BRAuth.bookTextWanted()) { box.hidden = true; return; }   // el servidor dice que ya no hay ninguno
     const by = (why) => cov.missing.filter(m => m.why === why);
     const titles = (list) => list.slice(0, 6).map(m => '«' + m.title + '»').join(', ') + (list.length > 6 ? ' ' + t('y {n} más', { n: list.length - 6 }) : '');
     const lines = [];

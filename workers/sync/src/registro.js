@@ -48,6 +48,7 @@ const OPERACIONES = [
   ['POST', /^\/v1\/profile\/publish$/, 'perfil.publicar'],
   ['DELETE', /^\/v1\/profile\/publish$/, 'perfil.retirar'],
   ['GET', /^\/v1\/list$/, 'objeto.listar'],
+  ['POST', /^\/v1\/agent-text\/drop$/, 'texto.quitar'],
   ['DELETE', /^\/v1\/all$/, 'todo.borrar'],
   ['POST', /^\/v1\/all\/cancel$/, 'todo.cancelar'],
   ['GET', /^\/v1\/mcp-tokens$/, 'agente.listar'],
@@ -87,6 +88,8 @@ export const MOTIVOS = new Set([
   // datos
   'bad_request', 'not_found', 'gone', 'precondition_failed', 'length_required', 'too_large', 'too_many', 'quota',
   'capacity', 'files_disabled', 'expired', 'used', 'email',
+  // texto para agentes: ya no queda ninguno que lo lea, o aún queda
+  'no_text_agent', 'text_agent',
   // subida de un libro
   'size_mismatch', 'hash_mismatch', 'not_epub', 'not_pdf', 'drm', 'no_library',
   // perfil público

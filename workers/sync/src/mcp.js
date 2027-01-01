@@ -28,7 +28,7 @@ import * as C from '../../../app/js/sync/sync-crypto.js';
 import { createDriveSource } from '../../../mcp/src/sources/drive.mjs';
 import { toolsFor, callTool } from '../../../mcp/src/tools.mjs';
 import { SourceError } from '../../../mcp/src/errors.mjs';
-import { spend, refused, sha256Hex, randomId, config, checkLicense, userIdOf, writeBytes } from './index.js';
+import { spend, refused, sha256Hex, randomId, config, checkLicense, userIdOf, writeBytes, dropObjects } from './index.js';
 import { anotar, registrarLlamada } from './registro.js';
 import { uploadsFor } from './upload.js';
 import { listSkills, getSkill, readSkillResource, skillResources, listPrompts, getPrompt } from '../../../mcp/src/skills.mjs';
@@ -355,28 +355,17 @@ export function r2Provider(env, user, raw, { canWrite = false, canDelete = false
   // cambiado desde que se leyó: D1 lo comprueba en la misma transacción que los desengancha. Si
   // cambió (alguien pudo deshacer el borrado), se vuelve a leer y a elegir. Devuelve true si al
   // acabar no queda ninguno.
-  // Las claves pasan a 'pending' antes de tocar R2: si la petición se corta ahí, nadie las ve ya y
-  // la purga diaria las borra (index.js · purge). Una subida a medias no se toca: es de una app
-  // abierta, y esa app limpia lo suyo.
   const removeWhile = async (guardPath, choose) => {
     for (let attempt = 0; attempt <= WRITE_RETRIES; attempt++) {
       const { k, pid: guard, row, value } = await readRaw(guardPath);
       if (!row) return false;
       const paths = await choose(value);
       if (!paths.length) return true;
-      const pids = JSON.stringify(await Promise.all(paths.map((p) => C.pathId(k, p))));
-      const mine = `user = ? AND path IN (SELECT value FROM json_each(?))
-        AND EXISTS (SELECT 1 FROM objects WHERE user = ? AND path = ? AND etag = ?)`;
-      const args = [user, pids, user, guard, row.etag];
-      const [, gone, now] = await env.DB.batch([
-        env.DB.prepare(`UPDATE blobs SET state = 'pending' WHERE key IN (SELECT key FROM objects WHERE ${mine})`).bind(...args),
-        env.DB.prepare(`DELETE FROM objects WHERE ${mine} RETURNING key`).bind(...args),
-        env.DB.prepare('SELECT etag FROM objects WHERE user = ? AND path = ?').bind(user, guard),
-      ]);
-      if (now.results[0]?.etag !== row.etag) continue;
-      const dead = gone.results.map((r) => r.key);
-      for (let i = 0; i < dead.length; i += 1000) await env.SYNC.delete(dead.slice(i, i + 1000));   // tope de R2 por llamada
-      if (dead.length) await env.DB.prepare('DELETE FROM blobs WHERE key IN (SELECT value FROM json_each(?))').bind(JSON.stringify(dead)).run();
+      const now = await dropObjects(env, user, await Promise.all(paths.map((p) => C.pathId(k, p))), {
+        cond: 'EXISTS (SELECT 1 FROM objects WHERE user = ? AND path = ? AND etag = ?)', args: [user, guard, row.etag],
+        check: env.DB.prepare('SELECT etag FROM objects WHERE user = ? AND path = ?').bind(user, guard),
+      });
+      if (now?.etag !== row.etag) continue;
       return true;
     }
     return false;

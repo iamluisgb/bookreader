@@ -57,8 +57,9 @@ export async function createSource(config, deps = {}) {
     const { raw, license } = deps.pair || (await readPairFile(config.pairFile, readFile));
     const provider = createBookReaderSyncProvider({ raw, license, fetchImpl, workerUrl: deps.workerUrl });
     // Con el enlace de emparejamiento, la clave es del usuario y se descifra en su máquina: el
-    // texto de los libros (si la app lo subió) se puede leer sin más permiso.
-    return Object.assign(createDriveSource({ provider, base: config.base, cacheMs: config.cacheMs, kind: 'bookreader' }), { canReadText: true });
+    // texto de los libros (si la app lo subió) se puede leer sin más permiso. Pero la app solo lo
+    // sube si hay un agente con permiso de texto (`textNeedsAgent`: los errores lo dicen).
+    return Object.assign(createDriveSource({ provider, base: config.base, cacheMs: config.cacheMs, kind: 'bookreader' }), { canReadText: true, textNeedsAgent: true });
   }
 
   throw new ConfigError('Fuente no soportada: ' + config.source);
