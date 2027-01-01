@@ -4,6 +4,11 @@ Registro histórico de lo entregado. Lo **pendiente** vive en [`BACKLOG.md`](BAC
 (`P42`, `IA9`…) se busca en su sección «Códigos antiguos».
 Los IDs (`E*`, `F*`, `T*`, `B*`) se conservan para trazar con el histórico de git.
 
+## 2027-01-01 — Más sitio en el sync de BookReader
+
+- El tope por persona pasa de 768 MiB a 2 GiB para los libros y de 256 a 512 MiB para notas y estudio (BR-5.12). Las
+  barras de Ajustes → Datos lo enseñan solas: los topes los da el servidor. El tope global no cambia (4 GiB).
+
 ## 2027-01-01 — Ajustes dice cuánto espacio del sync queda
 
 - Con el sync de BookReader, Ajustes → Datos enseña dos barras, «Libros» y «Notas y estudio», con lo ocupado, lo libre
