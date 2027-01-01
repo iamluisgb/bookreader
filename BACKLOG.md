@@ -19,36 +19,6 @@ Cada ficha conserva en `Contexto:` el texto antiguo de lo que queda por hacer. U
 
 ## En revisión
 
-### BR-54 · Una limpieza del índice que se corta se acaba al abrir la app
-
-- Estado: En revisión
-- Hecha cuando: en producción, con un agente que lee el texto, borrar un libro y cerrar la app mientras quita los ficheros viejos del índice no deja nada del libro: al abrirla otra vez se van, el índice de los demás libros sigue entero y una apertura sin restos no hace más peticiones que antes.
-- Esfuerzo: S
-- Antes: sin código (relacionadas: BR-52, BR-53)
-
-Tareas:
-- [x] BR-54.1 Reproducir con un test el corte en cada punto de la limpieza (2027-01-01)
-- [x] BR-54.2 Que el manifiesto apunte lo que jubila, y que al abrir se quite solo eso (2027-01-01)
-- [ ] BR-54.3 Desplegar Pages y comprobarlo en producción con una licencia de prueba
-
-Registro:
-- 2027-01-01 · En revisión · salió al probar BR-52 en producción y Luis pidió prepararlo; PR hecho, sin desplegar · claude (worker)
-
-Contexto:
-
-Al borrar un libro, la app escribe un índice nuevo, cambia el manifiesto y quita los ficheros viejos de uno en uno (en
-producción, uno o dos minutos en total). Cerrada en ese último tramo, nadie sabía ya qué sobraba hasta rehacer otra vez
-el índice. Sin ningún agente no pasa: BR-53 lo quita todo.
-
-Se descartó barrer por antigüedad al abrir: podía quitar ficheros que otro equipo lleva un rato escribiendo y aún no
-nombra el manifiesto, y dependía del reloj del equipo.
-
-**Fuera, a propósito:**
-- Los restos que dejara una versión anterior (v315 o menos) no están apuntados: se van, como hasta ahora, la próxima vez
-  que se rehaga el índice.
-- Si la app se cierra a mitad de indexar un libro que nunca llegó al índice y luego se borra, sus ficheros esperan también
-  a esa próxima vez. Visto en el código, no reproducido.
-
 ## Bloqueada
 
 ### BR-1 · Decidir con datos cuánto texto del libro recibe el agente
@@ -270,7 +240,7 @@ Tareas:
 - [ ] BR-5.9 Notas de la libreta por MCP
 - [ ] BR-5.10 Probar ChatGPT con OAuth, en modo desarrollador y en voz
 - [ ] BR-5.11 `LAUNCHED = true`, cuando BR-4 cobre
-- [ ] BR-5.12 Subir el tope por persona a 2 GiB de libros y 512 MiB de datos, y desplegarlo
+- [x] BR-5.12 Subir el tope por persona a 2 GiB de libros y 512 MiB de datos, y desplegarlo (2027-01-01)
 
 Registro:
 - 2026-12-27 · Bloqueada · viene del backlog antiguo; la CPU del MCP pasa del tope gratuito; la salida barata es una decisión de pago · orqui (worker)
@@ -3253,6 +3223,40 @@ Registro:
 - 2026-12-27 · Descartada · viene del backlog antiguo; el backlog lo daba por «no planificado»; incluye guardar el plegado entre sesiones · orqui (worker)
 
 ## Hecha (las últimas 10; el resto, en BACKLOG-HISTORICO.md)
+
+### BR-54 · Una limpieza del índice que se corta se acaba al abrir la app
+
+- Estado: Hecha
+- Hecha cuando: en producción, con un agente que lee el texto, borrar un libro y cerrar la app mientras quita los ficheros viejos del índice no deja nada del libro: al abrirla otra vez se van, el índice de los demás libros sigue entero y una apertura sin restos no hace más peticiones que antes.
+- Esfuerzo: S
+- Antes: sin código (relacionadas: BR-52, BR-53)
+
+Tareas:
+- [x] BR-54.1 Reproducir con un test el corte en cada punto de la limpieza (2027-01-01)
+- [x] BR-54.2 Que el manifiesto apunte lo que jubila, y que al abrir se quite solo eso (2027-01-01)
+- [x] BR-54.3 Desplegar Pages y comprobarlo en producción con una licencia de prueba (2027-01-01)
+
+Registro:
+- 2027-01-01 · En revisión · salió al probar BR-52 en producción y Luis pidió prepararlo; PR hecho, sin desplegar · claude (worker)
+- 2027-01-01 · Hecha · en producción (b38b87a), cerrada la app tras 12 borrados del índice: al abrirla se van los 52 ficheros que quedaban y no queda texto, pasajes, índice ni palabras del libro; los otros dos se siguen encontrando y abrir sin restos no hace ningún borrado ni listado de más · claude (worker)
+
+Contexto:
+
+Al borrar un libro, la app escribe un índice nuevo, cambia el manifiesto y quita los ficheros viejos de uno en uno (en
+producción, uno o dos minutos en total). Cerrada en ese último tramo, nadie sabía ya qué sobraba hasta rehacer otra vez
+el índice. Sin ningún agente no pasa: BR-53 lo quita todo.
+
+Se descartó barrer por antigüedad al abrir: podía quitar ficheros que otro equipo lleva un rato escribiendo y aún no
+nombra el manifiesto, y dependía del reloj del equipo.
+
+**Fuera, a propósito:**
+- Los restos que dejara una versión anterior (v315 o menos) no están apuntados: se van, como hasta ahora, la próxima vez
+  que se rehaga el índice.
+- Si la app se cierra antes, mientras **escribe** el índice nuevo, esa copia a medias no la nombra nadie. No lleva el libro
+  borrado, pero sí los demás: si luego se borra otro, sus palabras siguen ahí hasta que se rehaga el índice pasados
+  10 minutos. Visto en producción (10 ficheros); las búsquedas no lo devuelven.
+- Si la app se cierra a mitad de indexar un libro que nunca llegó al índice y luego se borra, sus ficheros esperan también
+  a esa próxima vez. Visto en el código, no reproducido.
 
 ### BR-55 · Ver cuánto espacio del sync queda y qué libros ocupan más
 
