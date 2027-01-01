@@ -4,6 +4,20 @@ Registro histórico de lo entregado. Lo **pendiente** vive en [`BACKLOG.md`](BAC
 (`P42`, `IA9`…) se busca en su sección «Códigos antiguos».
 Los IDs (`E*`, `F*`, `T*`, `B*`) se conservan para trazar con el histórico de git.
 
+## 2026-12-31 — El texto de un libro borrado también se va con la app cerrada o sin agentes
+
+- Si un agente borra un libro por MCP, su texto y sus pasajes (cifrados) salen del servidor en esa misma petición.
+  Antes esperaban a que se abriera una app (BR-52.5). `delete_books` lo dice en `textRemoved`.
+- La app acaba después lo que el servidor no puede: quitar el libro del índice de la biblioteca. Mientras tanto,
+  ningún agente lo ve ni lo encuentra.
+- Sin ningún agente con permiso de texto, la app no quitaba nunca el texto de los libros borrados. Ahora sí, sin
+  subir nada nuevo (BR-52.6).
+- El índice ya no conserva palabras de un libro borrado cuando se acababa de indexar o cuando la limpieza se cortó
+  a medias.
+- «Deshacer» funciona igual: el texto vuelve a subirse. El de un libro que sigue en la biblioteca no se toca.
+- Tests: `workers/sync/test/mcp-delete-text.test.mjs`, `tests/book-text-delete.spec.ts` y
+  `mcp/test/library-index.test.mjs`. Service worker v311.
+
 ## 2026-12-31 — Al borrar un libro, su texto para agentes sale del servidor
 
 - Si se borraba un libro mientras la app preparaba textos para agentes, su texto y su índice (cifrados) seguían en

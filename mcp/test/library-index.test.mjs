@@ -187,3 +187,37 @@ test('un delta con secciones por partición: cada término se encuentra, y vuelv
   assert.deepEqual(lookup(sectioned, 'zzzz'), []);
   assert.deepEqual(decodeFile(sectioned), decodeFile(plain));
 });
+
+test('quitar un libro se lleva también los postings recién escritos, sin esperar a otra compactación', async () => {
+  const { p, ix } = await library(['ddia', 'andes', 'mesh']);
+  // Todo se acaba de subir: por fecha, el barrido lo respetaría.
+  const list = p.list;
+  p.list = async (prefix) => (await list(prefix)).map((f) => ({ ...f, modifiedTime: new Date().toISOString() }));
+  await ix.removeBook('andes');
+  for (const path of p.paths().filter((x) => x.startsWith(BASE + 'index/') && x.endsWith('.txt'))) {
+    assert.ok(!(await p.read(path)).content.split('\n')[0].split('\t').includes('andes'), path);
+  }
+});
+
+test('una baja que no llegó a compactarse se acaba después, aunque no se indexe nada más', async () => {
+  const { p, ix } = await library(['ddia', 'andes']);
+  const write = p.write;
+  p.write = async (path, content) => { if (/\/b[a-z0-9]+\//.test(path)) throw new Error('no cabe'); return write(path, content); };
+  await assert.rejects(ix.refresh({ books: [], remote: {}, deleted: new Set(['andes']) }));
+  assert.equal(p.paths().includes(storePath(BASE, 'andes')), false, 'el texto de sus pasajes se va aunque falle lo demás');
+  assert.equal((await ix.manifest()).dirty, true);
+  // Sigue sin caber: se intenta una vez, no en cada sync.
+  let tries = 0;
+  const failing = p.write;
+  p.write = async (path, content) => { tries++; return failing(path, content); };
+  await assert.rejects(ix.refresh({ books: [], remote: {}, deleted: new Set(['andes']) }));
+  await ix.refresh({ books: [], remote: {}, deleted: new Set(['andes']) });
+  assert.equal(tries, 1);
+  // Otra sesión (el módulo, recién cargado), ya con sitio.
+  p.write = write;
+  const again = (await import('../../app/js/sync/library-index.js?otra-sesion')).createIndexer(p, BASE);
+  await again.refresh({ books: [], remote: {}, deleted: new Set(['andes']) });
+  const m = await again.manifest();
+  assert.equal(m.dirty, undefined);
+  assert.deepEqual(Object.keys(m.books), ['ddia']);
+});

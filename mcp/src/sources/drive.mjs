@@ -399,6 +399,25 @@ export function createDriveSource({ provider, base = DEFAULT_BASE, cacheMs = 150
       return r ? r.content : null;
     },
     /**
+     * BR-52: quita del servidor el texto de los libros de `ids` que estén BORRADOS en el catálogo,
+     * tal como está en ese momento: su índice, sus trozos, su búsqueda y su almacén de pasajes. Lo
+     * que no se puede hacer aquí (su sitio en el índice de la biblioteca: hay que rehacer los
+     * postings, y no cabe en la CPU de un Worker) lo acaba la app al abrirse
+     * (app/js/sync/library-index.js). Devuelve si no queda nada de lo primero.
+     */
+    dropBookTexts: provider.removeWhile
+      ? async (ids) => provider.removeWhile(base + 'library.json', async (lib) => {
+          const gone = [...new Set(ids)].filter((id) => /^[A-Za-z0-9._-]+$/.test(id) && lib?.books?.[id]?.deleted === true);
+          const tocs = await readAll(gone.map((id) => base + 'text/' + id + '.json'));
+          return gone.flatMap((id, i) => {
+            const dir = base + 'text/' + id;
+            const parts = tocs[i] ? Math.min(9999, JSON.parse(tocs[i].content).parts || 0) : 0;
+            return [dir + '.json', dir + '/search.txt', base + 'index/s/' + id + '.bin',
+              ...Array.from({ length: parts }, (_, n) => `${dir}/p${n}.txt`)];
+          });
+        })
+      : undefined,
+    /**
      * El índice de toda la biblioteca (IA10; formato en app/js/sync/library-index-build.js):
      * `indexFiles` da ficheros de `index/` en texto plano (particiones y deltas), en lote,
      * y `indexBlocks` bloques sueltos del almacén de pasajes de un libro (`specs` del
