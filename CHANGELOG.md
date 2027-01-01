@@ -4,6 +4,18 @@ Registro histórico de lo entregado. Lo **pendiente** vive en [`BACKLOG.md`](BAC
 (`P42`, `IA9`…) se busca en su sección «Códigos antiguos».
 Los IDs (`E*`, `F*`, `T*`, `B*`) se conservan para trazar con el histórico de git.
 
+## 2027-01-01 — Ajustes dice cuánto espacio del sync queda
+
+- Con el sync de BookReader, Ajustes → Datos enseña dos barras, «Libros» y «Notas y estudio», con lo ocupado, lo libre
+  y el total. Las versiones anteriores cuentan en la segunda, porque gastan el mismo tope, y se dice (BR-55). Los topes
+  los da el servidor.
+- Desde el 80 % sale un aviso, y otro al llenarse: qué deja de sincronizar y qué se puede hacer. «Lleno» es también que
+  lo último que se intentó subir no cupo, aunque quede un hueco.
+- «Los libros que más ocupan»: lo que hay en el sync, por tamaño. Cada uno lleva a su menú en la biblioteca, donde se
+  exporta o se elimina. Al eliminarlo, los que esperaban sitio se suben solos.
+- Dos patrones nuevos en el sistema de diseño: Medidor (`.meter`) y Aviso (`.notice`).
+- Test: `tests/sync-space.spec.ts`. Service worker v315.
+
 ## 2027-01-01 — Sin agentes que lean el texto, en el servidor no queda ninguno
 
 - Al retirar el último agente con permiso de texto, o cuando caduca, el texto y el índice de todos los libros salen

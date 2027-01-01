@@ -35,6 +35,7 @@ import { icon } from './icons.js';
 import { escapeHtml } from './escape.js';
 import { alertBox, choiceBox, confirmBox, formBox } from './dialog.js';
 import { ago } from './when.js';
+import { spaceHtml, paintBiggest } from './sync-space.js';
 import { t, getLang, setLang } from '../i18n.js';
 import { helpUrl, helpAttrs } from './help-link.js';
 import * as Settings from '../settings.js';
@@ -1219,6 +1220,9 @@ function dataHtml() {
       </div>
       <div id="appset-br-on" hidden>
         <p class="appset-muted" id="appset-br-status">${t('Consultando espacio…')}</p>
+        <div id="appset-br-space" role="group" aria-label="${t('Espacio en tu sync')}" hidden></div>
+        <button id="appset-br-biggest" class="appset-tpl-cancel appset-data-md" aria-expanded="false" aria-controls="appset-br-biggest-list" hidden>${icon('books', { size: 'md' })} ${t('Los libros que más ocupan')}</button>
+        <div id="appset-br-biggest-list" hidden></div>
         <div id="appset-br-wipe" hidden>
           <p class="appset-muted" id="appset-br-wipe-text"></p>
           <button id="appset-br-wipe-cancel" class="btn btn--primary primary-btn appset-save">${t('Cancelar el borrado')}</button>
@@ -1698,7 +1702,6 @@ function wireBookReaderSync(content, show) {
   // usa en otro). null = no se enseña.
   let needsKey = null;
 
-  const mb = (n) => (n / (1024 * 1024)).toFixed(1) + ' MB';
   const day = (ts) => new Date(ts).toLocaleDateString(getLang(), { day: 'numeric', month: 'long' });
 
   const state = () => {
@@ -1831,17 +1834,48 @@ function wireBookReaderSync(content, show) {
     };
   }
 
+  const closeBiggest = () => {
+    $('appset-br-biggest').setAttribute('aria-expanded', 'false');
+    $('appset-br-biggest-list').hidden = true;
+  };
+  $('appset-br-biggest').addEventListener('click', (e) => {
+    const box = $('appset-br-biggest-list');
+    if (!box.hidden) { closeBiggest(); return; }
+    e.currentTarget.setAttribute('aria-expanded', 'true');
+    box.hidden = false;
+    paintBiggest(box, async (id) => {
+      close();
+      (await import('../library/view.js')).showBookMenu(id);
+    });
+  });
+
+  // ¿Lo último que se intentó subir no cupo? Cada tope lo sabe quien sube: los libros, su cola; los
+  // datos, el último ciclo del motor.
+  const refused = () => {
+    const diag = SyncEngine.getDiag();
+    return {
+      files: Blobs.isEnabled() && Blobs.hasBlockedUploads(),
+      data: diag.lastErrorAt > diag.lastOkAt && diag.lastReason === 'quota',
+    };
+  };
+
   async function paintStatus() {
+    const space = $('appset-br-space'), biggest = $('appset-br-biggest');
+    statusEl.hidden = false;
     statusEl.textContent = t('Consultando espacio…');
     try {
       const st = await BRAuth.status();
-      let txt = t('Ocupas {used} de datos (más {versions} de versiones anteriores).', { used: mb(st.used.data), versions: mb(st.used.versions) });
-      if (st.files) txt += ' ' + t('Archivos de libros: {used} de {quota}.', { used: mb(st.used.files), quota: mb(st.quota.files) });
-      else txt += ' ' + t('Tu plan sincroniza notas, progreso y estudio; los archivos de los libros no.');
+      let txt = st.files ? '' : t('Tu plan sincroniza notas, progreso y estudio; los archivos de los libros no.');
       if (st.readOnly) {
-        txt = t('Tu suscripción no está activa: el sync queda en solo lectura hasta el {date}, y después se borra. Pasa tu sync a Google Drive o descarga un backup antes.', { date: day(st.purgeAt) }) + ' ' + txt;
+        txt = (t('Tu suscripción no está activa: el sync queda en solo lectura hasta el {date}, y después se borra. Pasa tu sync a Google Drive o descarga un backup antes.', { date: day(st.purgeAt) }) + ' ' + txt).trim();
       }
       statusEl.textContent = txt;
+      statusEl.hidden = !txt;
+      space.innerHTML = spaceHtml(st, { refused: refused(), agentText: BRAuth.bookTextWanted() });
+      space.hidden = false;
+      // En solo lectura no se puede borrar nada del sync: la lista no llevaría a ninguna parte.
+      biggest.hidden = !st.files || st.readOnly;
+      if (biggest.hidden) closeBiggest();
       // Alguien pidió «empezar de cero» sin la clave: este dispositivo la tiene y puede pararlo.
       $('appset-br-wipe').hidden = !st.wipeAt;
       if (st.wipeAt) {
@@ -1850,6 +1884,8 @@ function wireBookReaderSync(content, show) {
       filesRow.hidden = !st.files || st.readOnly;
       filesCheck.checked = Blobs.isEnabled();
     } catch (e) {
+      space.hidden = biggest.hidden = true;
+      closeBiggest();
       statusEl.textContent = e && e.message === 'reconnect' ? SyncProvider.get('bookreader').text.reconnect() : t('No se pudo consultar el sync: {msg}', { msg: e.message });
     }
   }

@@ -166,6 +166,20 @@
   </section>
 
   <section class="pl-sec">
+    <h2>Medidor y aviso</h2>
+    <p class="pl-why">Cuánto hay usado de un tope, con la cifra siempre escrita. Cerca del tope (80 %) y al llenarse, un aviso debajo dice qué deja de funcionar y qué se puede hacer: el color nunca va solo.</p>
+    <div class="meter-block">
+      <div class="meter-head"><span class="meter-name" id="pl-m1">Libros</span><span class="meter-value">312 MB de 768 MB</span></div>
+      <div class="meter" role="meter" aria-labelledby="pl-m1" aria-valuemin="0" aria-valuemax="100" aria-valuenow="41"><span style="width:41%"></span></div>
+      <p class="meter-note"><strong>456 MB libres</strong></p>
+    </div>
+    <div class="meter is-low" role="meter" aria-label="Cerca del tope" aria-valuemin="0" aria-valuemax="100" aria-valuenow="84"><span style="width:84%"></span></div>
+    <div class="meter is-full" role="meter" aria-label="Lleno" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><span style="width:100%"></span></div>
+    <div class="notice notice--warning"><span class="pl-warn"></span><p><strong>Queda poco espacio.</strong> Qué pasará y qué se puede hacer.</p></div>
+    <div class="notice notice--danger"><span class="pl-warn"></span><p><strong>Está lleno.</strong> Qué ha dejado de funcionar y qué se puede hacer.</p></div>
+  </section>
+
+  <section class="pl-sec">
     <h2>Forma</h2>
     <p class="pl-why">Radios por tamaño de objeto: más grande, más redondo.</p>
     <div class="pl-scroll"><table class="pl-spec" id="pl-radius">
@@ -264,6 +278,7 @@ const { MARK_ICONS, MARK_HUES } = await import('./js/library/shelves.js');
 const { markIcon } = await import('./js/ui/icons.js');
 document.getElementById('pl-marks').innerHTML = MARK_ICONS.map((n, i) =>
   `<div class="pl-icon" title="${n}"><span class="lib-rail-thumb lib-rail-thumb--mark has-icon" style="--mark-h:${MARK_HUES[i % MARK_HUES.length]}">${markIcon(n, { size: 'xl' })}</span><b>${n}</b></div>`).join('');
+document.querySelectorAll('.pl-warn').forEach(el => { el.outerHTML = icon('warning', { size: 'md' }); });
 document.getElementById('pl-icons').innerHTML = ICON_NAMES.filter(n => !n.endsWith('-fill')).map(n =>
   `<div class="pl-icon" title="${n}">${icon(n, { size: 'xl' })}<b>${n}</b>${SIGNIFICA[n] ? `<span>${SIGNIFICA[n]}</span>` : ''}</div>`).join('');
 </script>
