@@ -19,33 +19,6 @@ Cada ficha conserva en `Contexto:` el texto antiguo de lo que queda por hacer. U
 
 ## En revisión
 
-### BR-53 · Sin agentes que lean el texto, en el servidor no queda ni texto ni índice
-
-- Estado: En revisión
-- Hecha cuando: en producción, al retirar el último agente con permiso de texto desaparecen del servidor el texto y el índice de todos los libros, ningún equipo vuelve a subirlos, los libros y las notas siguen igual, y al crear otro agente con ese permiso los textos vuelven.
-- Esfuerzo: M
-- Antes: sin código (relacionada: BR-52)
-
-Tareas:
-- [x] BR-53.1 Reproducir con un test los dos fallos: el texto se queda y el equipo que creó el agente sigue subiendo (2027-01-01)
-- [x] BR-53.2 Que el Worker diga en cada listado si queda algún agente, y lo compruebe en la misma operación al borrar y al escribir texto (2027-01-01)
-- [x] BR-53.3 Que la app quite el texto y el índice cuando no queda ninguno, y los vuelva a subir con uno nuevo (2027-01-01)
-- [x] BR-53.4 Que el MCP local explique que hace falta un agente con permiso de texto (2027-01-01)
-- [ ] BR-53.5 Desplegar el Worker y después Pages, y comprobarlo en producción con una licencia de prueba
-
-Registro:
-- 2027-01-01 · En revisión · Luis pidió prepararlo tras ver BR-52; PR hecho, sin desplegar · claude (worker)
-
-Contexto:
-
-El Worker no puede borrar por su cuenta: las rutas van cifradas y no sabe cuáles son texto. Borra la app, en el
-primer sync tras quedarse sin agentes (retirados, caducados o de una cuenta que ya estaba así). Sin migración de D1.
-
-**Fuera, a propósito:**
-- Con todas las apps cerradas, el texto espera a que se abra una: el Worker no tiene la clave.
-- Una app v311 o anterior que siga abierta no dice que sube texto y el Worker no lo distingue: lo quita después
-  cualquier equipo al día.
-
 ### BR-55 · Ver cuánto espacio del sync queda y qué libros ocupan más
 
 - Estado: En revisión
@@ -3273,6 +3246,34 @@ Registro:
 - 2026-12-27 · Descartada · viene del backlog antiguo; el backlog lo daba por «no planificado»; incluye guardar el plegado entre sesiones · orqui (worker)
 
 ## Hecha (las últimas 10; el resto, en BACKLOG-HISTORICO.md)
+
+### BR-53 · Sin agentes que lean el texto, en el servidor no queda ni texto ni índice
+
+- Estado: Hecha
+- Hecha cuando: en producción, al retirar el último agente con permiso de texto desaparecen del servidor el texto y el índice de todos los libros, ningún equipo vuelve a subirlos, los libros y las notas siguen igual, y al crear otro agente con ese permiso los textos vuelven.
+- Esfuerzo: M
+- Antes: sin código (relacionada: BR-52)
+
+Tareas:
+- [x] BR-53.1 Reproducir con un test los dos fallos: el texto se queda y el equipo que creó el agente sigue subiendo (2027-01-01)
+- [x] BR-53.2 Que el Worker diga en cada listado si queda algún agente, y lo compruebe en la misma operación al borrar y al escribir texto (2027-01-01)
+- [x] BR-53.3 Que la app quite el texto y el índice cuando no queda ninguno, y los vuelva a subir con uno nuevo (2027-01-01)
+- [x] BR-53.4 Que el MCP local explique que hace falta un agente con permiso de texto (2027-01-01)
+- [x] BR-53.5 Desplegar el Worker y después Pages, y comprobarlo en producción con una licencia de prueba (2027-01-01)
+
+Registro:
+- 2027-01-01 · En revisión · Luis pidió prepararlo tras ver BR-52; PR hecho, sin desplegar · claude (worker)
+- 2027-01-01 · Hecha · en producción (aa4d0fd), comprobado: con otro agente no se borra nada, al retirar el último salen texto e índice y el resto queda idéntico, ningún equipo vuelve a subirlos, y con un agente nuevo vuelven · claude (worker)
+
+Contexto:
+
+El Worker no puede borrar por su cuenta: las rutas van cifradas y no sabe cuáles son texto. Borra la app, en el
+primer sync tras quedarse sin agentes (retirados, caducados o de una cuenta que ya estaba así). Sin migración de D1.
+
+**Fuera, a propósito:**
+- Con todas las apps cerradas, el texto espera a que se abra una: el Worker no tiene la clave.
+- Una app v311 o anterior que siga abierta no dice que sube texto y el Worker no lo distingue: lo quita después
+  cualquier equipo al día.
 
 ### BR-52 · Al borrar un libro, su texto para agentes sale del servidor sin esperar
 
