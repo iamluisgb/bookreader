@@ -37,7 +37,45 @@ async function fail(res) {
     err.code = 412;
     return err;
   }
-  return A.apiError(res);
+  const err = await A.apiError(res);
+  if (err.reason === 'no_text_agent') A.noteBookText(false);
+  return err;
+}
+
+// ---- Texto e índice para agentes (BR-53) -----------------------------------------------------
+//
+// Solo los leen los agentes, y el servidor no sabe qué ruta es cuál: se lo dice el `?agentText=1`
+// de cada escritura, y entonces la rechaza si ya no hay ningún agente que pueda leerlo.
+const AGENT_ONLY = /^bookreader\/(text|index)\//;
+const putUrl = (path, pid) => '/v1/o/' + pid + (AGENT_ONLY.test(path) ? '?agentText=1' : '');
+
+// Lo que dijo el último listado: si hay algún agente que lea el texto (undefined si aún no se ha
+// listado, null si el Worker es anterior y no lo dice) y qué ficheros para agentes había.
+let agentFiles = { wanted: undefined, paths: [] };
+export function agentText() { return agentFiles; }
+
+// Quita del servidor los ficheros para agentes del último listado. El Worker comprueba en la misma
+// operación que no queda ninguno que los lea: devuelve false si lo hay. Primero los índices de cada
+// libro: si se corta a medias y vuelve a haber un agente, sin ellos el libro se sube entero otra vez.
+const DROP_CHUNK = 500;
+export async function dropAgentText() {
+  const isIndex = (p) => p.endsWith('.json');
+  const paths = [...agentFiles.paths].sort((x, y) => isIndex(y) - isIndex(x));
+  const k = await A.keys();
+  for (let i = 0; i < paths.length; i += DROP_CHUNK) {
+    const pids = await Promise.all(paths.slice(i, i + DROP_CHUNK).map(p => C.pathId(k, p)));
+    const res = await A.api('/v1/agent-text/drop', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ paths: pids }),
+    });
+    if (!res.ok) {
+      const err = await fail(res);
+      if (err.reason !== 'text_agent') throw err;
+      A.noteBookText(true);
+      return false;
+    }
+  }
+  agentFiles = { wanted: false, paths: [] };
+  return true;
 }
 
 export function isQuotaError(err) {
@@ -47,14 +85,16 @@ export function isQuotaError(err) {
 export async function list(prefix = '') {
   const res = await A.api('/v1/list');
   if (!res.ok) throw await fail(res);
-  const { items = [] } = await res.json();
+  const { items = [], bookText } = await res.json();
   const k = await A.keys();
   const out = [];
+  const forAgents = [];
   let readable = 0;
   for (const it of items) {
     let path;
     try { path = await C.decryptName(k, it.name); } catch { continue; }
     readable++;
+    if (AGENT_ONLY.test(path)) forAgents.push(path);
     if (path === KEYCHECK || !path.startsWith(prefix)) continue;
     out.push({ path, etag: String(it.etag), modifiedTime: new Date(it.updatedAt).toISOString(), size: Number(it.size || 0) });
   }
@@ -65,6 +105,8 @@ export async function list(prefix = '') {
     err.code = 'wrong_key';
     throw err;
   }
+  agentFiles = { wanted: typeof bookText === 'boolean' ? bookText : null, paths: forAgents };
+  if (agentFiles.wanted !== null) A.noteBookText(agentFiles.wanted);
   return out;
 }
 
@@ -93,7 +135,7 @@ async function put(path, plain, { ifMatch, kind = 'data', mustCreate = false } =
   if (kind === 'data' && VERSIONED.test(path)) headers['X-Keep-Versions'] = '1';
   if (ifMatch !== undefined && ifMatch !== null && ifMatch !== '') headers['If-Match'] = String(ifMatch);
   else if (mustCreate) headers['If-None-Match'] = '*';
-  const res = await A.api('/v1/o/' + pid, { method: 'PUT', headers, body }, { timeoutMs: TRANSFER_TIMEOUT_MS });
+  const res = await A.api(putUrl(path, pid), { method: 'PUT', headers, body }, { timeoutMs: TRANSFER_TIMEOUT_MS });
   if (!res.ok) throw await fail(res);
   const data = await res.json();
   return { etag: String(data.etag), size: body.size };
@@ -117,7 +159,7 @@ export async function writeBlocks(path, blocks) {
   const headers = { 'X-Name': await C.encryptName(k, path), 'X-Kind': 'data' };
   const cur = await exists(path);
   if (cur) headers['If-Match'] = cur.etag;
-  const res = await A.api('/v1/o/' + pid, { method: 'PUT', headers, body: new Blob([body]) }, { timeoutMs: TRANSFER_TIMEOUT_MS });
+  const res = await A.api(putUrl(path, pid), { method: 'PUT', headers, body: new Blob([body]) }, { timeoutMs: TRANSFER_TIMEOUT_MS });
   if (!res.ok) throw await fail(res);
   return { etag: String((await res.json()).etag), offsets };
 }
