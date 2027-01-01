@@ -1,7 +1,7 @@
 # Backlog — BookReader
 
 Prefijo: BR
-Siguiente código: BR-53
+Siguiente código: BR-54
 Quirón: bookreader, biblioteca-lista-para-agentes, cobrar-plus-y-pro, distribucion-bookreader-90-dias
 Norma: docs/backlog-y-features.md del repo quiron
 
@@ -49,8 +49,34 @@ pasajes, solo si el catálogo dice en ese momento que el libro está borrado. El
 son 64 particiones cifradas y no caben en su CPU (ADR-059). Eso lo acaba la app al abrirse.
 
 **Fuera, a propósito:**
-- El texto de los libros que siguen en la biblioteca se queda en el servidor al retirar el último permiso.
-- El equipo que creó el agente sigue subiendo texto nuevo después de retirarlo (`sync_book_text` no se apaga nunca).
+- El texto de los libros que siguen en la biblioteca al retirar el último permiso: BR-53.
+
+### BR-53 · Sin agentes que lean el texto, en el servidor no queda ni texto ni índice
+
+- Estado: En revisión
+- Hecha cuando: en producción, al retirar el último agente con permiso de texto desaparecen del servidor el texto y el índice de todos los libros, ningún equipo vuelve a subirlos, los libros y las notas siguen igual, y al crear otro agente con ese permiso los textos vuelven.
+- Esfuerzo: M
+- Antes: sin código (relacionada: BR-52)
+
+Tareas:
+- [x] BR-53.1 Reproducir con un test los dos fallos: el texto se queda y el equipo que creó el agente sigue subiendo (2027-01-01)
+- [x] BR-53.2 Que el Worker diga en cada listado si queda algún agente, y lo compruebe en la misma operación al borrar y al escribir texto (2027-01-01)
+- [x] BR-53.3 Que la app quite el texto y el índice cuando no queda ninguno, y los vuelva a subir con uno nuevo (2027-01-01)
+- [x] BR-53.4 Que el MCP local explique que hace falta un agente con permiso de texto (2027-01-01)
+- [ ] BR-53.5 Desplegar el Worker y después Pages, y comprobarlo en producción con una licencia de prueba
+
+Registro:
+- 2027-01-01 · En revisión · Luis pidió prepararlo tras ver BR-52; PR hecho, sin desplegar · claude (worker)
+
+Contexto:
+
+El Worker no puede borrar por su cuenta: las rutas van cifradas y no sabe cuáles son texto. Borra la app, en el
+primer sync tras quedarse sin agentes (retirados, caducados o de una cuenta que ya estaba así). Sin migración de D1.
+
+**Fuera, a propósito:**
+- Con todas las apps cerradas, el texto espera a que se abra una: el Worker no tiene la clave.
+- Una app v311 o anterior que siga abierta no dice que sube texto y el Worker no lo distingue: lo quita después
+  cualquier equipo al día.
 
 ## Bloqueada
 
