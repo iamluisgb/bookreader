@@ -1745,7 +1745,7 @@ function initSidebar() {
     document.getElementById('notes-count').textContent = n ? String(n) : '';
   });
   // Con ratón o toque, la fila suelta el foco: si se lo quedaba, la primera flecha para pasar página
-  // le pintaba el anillo de teclado, y Espacio o Intro volvían a saltar a ella. `detail` es 0 con el
+  // le pintaba el anillo de teclado, e Intro volvía a saltar a ella. `detail` es 0 con el
   // teclado, que sí lo conserva. Tab sigue desde la fila pulsada.
   document.getElementById('toc-list').addEventListener('click', (e) => {
     if (e.detail) e.target.closest('a')?.blur();
