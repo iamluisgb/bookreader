@@ -255,7 +255,7 @@ test('perfil: idioma, presentación, foto, nota con enlace y «2026 en libros» 
   const ids = await seed(page);
   await page.evaluate(async ({ C }) => {
     const S: any = await import('/js/library/store.js');
-    await S.updateBook(C, { finishedAt: Date.now() - 86400000 });
+    await S.updateBook(C, { finishedAt: Date.now() });   // no «ayer»: el 1 de enero es otro año
   }, { C });
   await shelfMenu(page, ids.hi);
   await page.locator('.lib-menu-item[data-act="publish"]').click();
