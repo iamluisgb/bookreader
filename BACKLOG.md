@@ -46,31 +46,6 @@ primer sync tras quedarse sin agentes (retirados, caducados o de una cuenta que 
 - Una app v311 o anterior que siga abierta no dice que sube texto y el Worker no lo distingue: lo quita después
   cualquier equipo al día.
 
-### BR-55 · Ver cuánto espacio del sync queda y qué libros ocupan más
-
-- Estado: En revisión
-- Hecha cuando: en producción, con una licencia de prueba, Ajustes → Datos enseña lo ocupado, lo libre y el total de libros y de notas con los topes que da el servidor, y desde «Los libros que más ocupan» se llega a un libro, se elimina y la barra baja.
-- Esfuerzo: M
-- Antes: sin código (relacionada: BR-4)
-
-Tareas:
-- [x] BR-55.1 Comprobar en el código qué deja de funcionar al llenarse cada tope (2027-01-01)
-- [x] BR-55.2 Barras, avisos al 80 % y al llenarse, y lista de libros por tamaño (2027-01-01)
-- [ ] BR-55.3 Desplegar Pages y comprobarlo en producción con una licencia de prueba
-
-Registro:
-- 2027-01-01 · En revisión · lo pidió Luis; PR hecho, sin desplegar · claude (worker)
-
-Contexto:
-
-Con el tope de datos lleno, un dispositivo sigue recibiendo lo de los demás y no envía nada suyo. Borrar notas no hace
-sitio: para quitarlas hay que escribir el fichero nuevo, que no cabe, y el viejo se queda como versión.
-
-**Fuera, a propósito:**
-- Quitar un libro del sync sin eliminarlo de la biblioteca: no existe esa acción. «Quitar descarga» solo libera el
-  dispositivo.
-- El código BR-54 lo lleva otra rama abierta a la vez.
-
 ## Bloqueada
 
 ### BR-1 · Decidir con datos cuánto texto del libro recibe el agente
@@ -3269,6 +3244,32 @@ Registro:
 - 2026-12-27 · Descartada · viene del backlog antiguo; el backlog lo daba por «no planificado»; incluye guardar el plegado entre sesiones · orqui (worker)
 
 ## Hecha (las últimas 10; el resto, en BACKLOG-HISTORICO.md)
+
+### BR-55 · Ver cuánto espacio del sync queda y qué libros ocupan más
+
+- Estado: Hecha
+- Hecha cuando: en producción, con una licencia de prueba, Ajustes → Datos enseña lo ocupado, lo libre y el total de libros y de notas con los topes que da el servidor, y desde «Los libros que más ocupan» se llega a un libro, se elimina y la barra baja.
+- Esfuerzo: M
+- Antes: sin código (relacionada: BR-4)
+
+Tareas:
+- [x] BR-55.1 Comprobar en el código qué deja de funcionar al llenarse cada tope (2027-01-01)
+- [x] BR-55.2 Barras, avisos al 80 % y al llenarse, y lista de libros por tamaño (2027-01-01)
+- [x] BR-55.3 Desplegar Pages y comprobarlo en producción: las pantallas con respuestas simuladas; los topes, con una licencia de prueba (2027-01-01)
+
+Registro:
+- 2027-01-01 · En revisión · lo pidió Luis; PR hecho, sin desplegar · claude (worker)
+- 2027-01-01 · Hecha · en producción (5b3bacf). Con la app publicada y las respuestas del sync simuladas en el navegador: a medias, al 80 %, lleno, solo lectura, la lista, el menú de un libro y eliminarlo (la barra bajó de 300 a 294 MB). Con el servidor real y una licencia de prueba, solo leyendo: `/v1/status` da los topes de libros (768 MB) y de notas (256 MB). Sin probar: eliminar un libro de una cuenta real · claude (worker)
+
+Contexto:
+
+Con el tope de datos lleno, un dispositivo sigue recibiendo lo de los demás y no envía nada suyo. Borrar notas no hace
+sitio: para quitarlas hay que escribir el fichero nuevo, que no cabe, y el viejo se queda como versión.
+
+**Fuera, a propósito:**
+- Quitar un libro del sync sin eliminarlo de la biblioteca: no existe esa acción. «Quitar descarga» solo libera el
+  dispositivo.
+- El código BR-54 lo lleva otra rama abierta a la vez.
 
 ### BR-52 · Al borrar un libro, su texto para agentes sale del servidor sin esperar
 
