@@ -2022,6 +2022,8 @@ primera prueba real necesitó 9 llamadas, eligió candidatos adivinando por el t
   - Si lo borra un agente (31-dic-2026, BR-52), el Worker quita en la petición el texto y el almacén de pasajes, que
     son ficheros enteros. Rehacer manifiesto y particiones sigue siendo del dispositivo, por la misma CPU. El cron no
     puede: no tiene la clave.
+  - Cada compactación apunta en el manifiesto (`trash`) la generación y los deltas que jubila (1-ene-2027, BR-54). Si se
+    corta antes de quitarlos, la pasada siguiente sabe qué sobra sin mirar fechas.
 - El formato del índice es un contrato versionado (`INDEX_FORMAT`), como `TEXT_FORMAT`.
 - Detalle y fases en BACKLOG · IA10.
 

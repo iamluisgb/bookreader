@@ -133,13 +133,20 @@ export function createIndexer(io, base) {
     }
     const gen = randomId();
     const written = [];
+    let old;
     try {
       for (let p = 0; p < PARTS; p++) {
         if (!parts[p].size) continue;
         await io.write(basePath(base, gen, p), encodeFile(parts[p]));
         written.push(basePath(base, gen, p));
       }
-      const next = { ...m, gen, deltas: [], dirty: undefined };
+      // Lo que deja de valer queda apuntado en el propio manifiesto: si la app se cierra antes de
+      // quitarlo, al abrirla se sabe qué sobra (refresh). Con lo de una limpieza anterior a medias.
+      const there = (await io.list(base + DIR)).map(f => f.path);
+      const retired = [...(m.trash || []), ...(m.gen ? ['b' + m.gen + '/'] : []), ...m.deltas.map(d => 'd/' + d.id + '.txt')]
+        .filter(t => there.some(path => path.startsWith(base + DIR + t)));
+      old = inTrash(retired, there);
+      const next = { ...m, gen, deltas: [], dirty: undefined, trash: retired.length ? retired : undefined };
       for (const b of Object.values(next.books)) b.loc = 'base';
       await io.write(manifestPath(base), JSON.stringify(next), { ifMatch: etag || undefined });
     } catch (e) {
@@ -150,14 +157,16 @@ export function createIndexer(io, base) {
     }
     // Si se compacta para dar de baja un libro, lo que nombraba el manifiesto anterior aún lleva sus
     // postings: se va ya, sin el margen de `sweep` (que es para ficheros que nadie ha nombrado).
-    if (m.dirty) {
-      const old = m.deltas.map(d => deltaPath(base, d.id));
-      if (m.gen) for (let p = 0; p < PARTS; p++) old.push(basePath(base, m.gen, p));
-      const there = new Set((await io.list(base + DIR)).map(f => f.path));
-      for (const path of old) if (there.has(path)) await io.remove(path).catch(() => {});
-    }
+    if (m.dirty) for (const path of old) await io.remove(path).catch(() => {});
     await sweep();
     return true;
+  }
+
+  // Los ficheros de `paths` que nombra `trash`, lo jubilado por las compactaciones: una generación
+  // (`b<gen>/`) o un delta. Sus identificadores son al azar y no se reutilizan, así que se pueden
+  // quitar siempre, sin mirar fechas. Lo que otro equipo esté escribiendo nunca está aquí.
+  function inTrash(trash, paths) {
+    return paths.filter(path => trash.some(t => path.startsWith(base + DIR + t)));
   }
 
   // Borra lo que el manifiesto ya no nombra: generaciones viejas, deltas fundidos, almacenes de
@@ -187,10 +196,13 @@ export function createIndexer(io, base) {
    * cambió (`remote`: bookId → { etag } de su text/<id>.json) y da de baja los borrados de la
    * biblioteca. `between()` se espera antes de cada libro (la cola de book-text.js: en reposo y
    * nunca con el lector abierto). `gone(id)` confirma, justo antes de darlo de baja, que el libro
-   * sigue borrado (se pudo deshacer entre medias). Devuelve cuántos libros indexó.
+   * sigue borrado (se pudo deshacer entre medias). `files`: el listado del servidor que ya tiene
+   * quien llama; con él, saber si quedan restos no cuesta una petición. Devuelve cuántos indexó.
    */
-  async function refresh({ books, remote, deleted, gone = async () => true, between = async () => {}, stop = () => false }) {
+  async function refresh({ books, remote, deleted, files = [], gone = async () => true, between = async () => {}, stop = () => false }) {
     const { m, etag } = await readManifest();
+    // Restos de una limpieza que se cortó: llevan palabras de libros borrados (BR-54).
+    for (const path of inTrash(m.trash || [], files.map(f => f.path))) await io.remove(path).catch(() => {});
     let out = 0;
     for (const id of Object.keys(m.books)) {
       if (deleted.has(id) && await gone(id)) { await removeBook(id); out++; }

@@ -21,6 +21,15 @@ Los IDs (`E*`, `F*`, `T*`, `B*`) se conservan para trazar con el histórico de g
 - Dos patrones nuevos en el sistema de diseño: Medidor (`.meter`) y Aviso (`.notice`).
 - Test: `tests/sync-space.spec.ts`. Service worker v315.
 
+## 2027-01-01 — Una limpieza del índice que se corta se acaba al abrir la app
+
+- Al borrar un libro, la app quita los ficheros viejos del índice de la biblioteca, que llevan palabras suyas
+  (cifradas). Si se cerraba en ese momento, se quedaban en el servidor y volver a abrirla no los quitaba. Ahora el
+  manifiesto apunta qué sobra y la siguiente pasada lo quita (BR-54). Sin restos no hace ninguna petición más.
+- Solo se quita lo apuntado: lo que otro equipo esté escribiendo no se toca.
+- Tests: cortes en cada punto de la limpieza (`mcp/test/library-index.test.mjs`) y cerrando la app de verdad
+  (`tests/book-text-delete.spec.ts`). Service worker v316.
+
 ## 2027-01-01 — Sin agentes que lean el texto, en el servidor no queda ninguno
 
 - Al retirar el último agente con permiso de texto, o cuando caduca, el texto y el índice de todos los libros salen

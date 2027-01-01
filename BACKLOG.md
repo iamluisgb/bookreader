@@ -19,6 +19,36 @@ Cada ficha conserva en `Contexto:` el texto antiguo de lo que queda por hacer. U
 
 ## En revisión
 
+### BR-54 · Una limpieza del índice que se corta se acaba al abrir la app
+
+- Estado: En revisión
+- Hecha cuando: en producción, con un agente que lee el texto, borrar un libro y cerrar la app mientras quita los ficheros viejos del índice no deja nada del libro: al abrirla otra vez se van, el índice de los demás libros sigue entero y una apertura sin restos no hace más peticiones que antes.
+- Esfuerzo: S
+- Antes: sin código (relacionadas: BR-52, BR-53)
+
+Tareas:
+- [x] BR-54.1 Reproducir con un test el corte en cada punto de la limpieza (2027-01-01)
+- [x] BR-54.2 Que el manifiesto apunte lo que jubila, y que al abrir se quite solo eso (2027-01-01)
+- [ ] BR-54.3 Desplegar Pages y comprobarlo en producción con una licencia de prueba
+
+Registro:
+- 2027-01-01 · En revisión · salió al probar BR-52 en producción y Luis pidió prepararlo; PR hecho, sin desplegar · claude (worker)
+
+Contexto:
+
+Al borrar un libro, la app escribe un índice nuevo, cambia el manifiesto y quita los ficheros viejos de uno en uno (en
+producción, uno o dos minutos en total). Cerrada en ese último tramo, nadie sabía ya qué sobraba hasta rehacer otra vez
+el índice. Sin ningún agente no pasa: BR-53 lo quita todo.
+
+Se descartó barrer por antigüedad al abrir: podía quitar ficheros que otro equipo lleva un rato escribiendo y aún no
+nombra el manifiesto, y dependía del reloj del equipo.
+
+**Fuera, a propósito:**
+- Los restos que dejara una versión anterior (v315 o menos) no están apuntados: se van, como hasta ahora, la próxima vez
+  que se rehaga el índice.
+- Si la app se cierra a mitad de indexar un libro que nunca llegó al índice y luego se borra, sus ficheros esperan también
+  a esa próxima vez. Visto en el código, no reproducido.
+
 ## Bloqueada
 
 ### BR-1 · Decidir con datos cuánto texto del libro recibe el agente
@@ -3311,11 +3341,8 @@ son 64 particiones cifradas y no caben en su CPU (ADR-059). Eso lo acaba la app 
 **Fuera, a propósito:**
 - Los libros que siguen en la biblioteca al retirar el último permiso de texto: BR-53.
 
-**Queda, visto al probar en producción:** tras un borrado, la app rehace el índice y quita los ficheros viejos de uno en
-uno; en total tarda uno o dos minutos. Si se cierra en ese último tramo, las palabras del libro borrado, cifradas, se
-quedan en los que faltan. Ningún agente las encuentra, pero reabrir la app no los quita: el manifiesto ya está limpio, y
-el barrido (`library-index.js` · `sweep`) solo corre al compactar otra vez. Arreglo probable: barrer también al abrir,
-una vez por sesión.
+**Visto al probar en producción:** si la app se cierra al final de la limpieza, quedan palabras cifradas del libro
+borrado en ficheros viejos del índice: BR-54.
 
 ## Códigos antiguos
 
