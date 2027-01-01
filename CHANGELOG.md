@@ -18,7 +18,15 @@ Los IDs (`E*`, `F*`, `T*`, `B*`) se conservan para trazar con el histórico de g
 - **MCP local con el sync de BookReader:** no cuenta como agente. Sin uno con permiso de texto ya no puede leer ni
   buscar en los libros, y lo explica. El resto de sus tools sigue igual.
 - Tests: `tests/book-text-last-agent.spec.ts`, `workers/sync/test/agent-text.test.mjs` y
-  `mcp/test/bookreader-sync.test.mjs`. Service worker v312.
+  `mcp/test/bookreader-sync.test.mjs`. Service worker v314.
+
+## 2027-01-01 — El foco del índice no choca con la ficha del capítulo actual
+
+- Al pulsar un capítulo del índice y seguir leyendo con las flechas, su fila se quedaba con el recuadro de foco
+  aunque el capítulo actual ya fuera otro. Con ratón o toque, la fila suelta ahora el foco. Tab sigue desde ella.
+- Con el teclado, el recuadro tiene el ancho de la ficha del capítulo actual, no lo tapa la fila de al lado y se ve
+  entero también en los capítulos atenuados por el objetivo.
+- Test: `tests/toc-focus.spec.ts`. Service worker v313.
 
 ## 2026-12-31 — El texto de un libro borrado también se va con la app cerrada o sin agentes
 
