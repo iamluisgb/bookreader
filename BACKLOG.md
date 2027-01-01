@@ -19,38 +19,6 @@ Cada ficha conserva en `Contexto:` el texto antiguo de lo que queda por hacer. U
 
 ## En revisión
 
-### BR-52 · Al borrar un libro, su texto para agentes sale del servidor sin esperar
-
-- Estado: En revisión
-- Hecha cuando: en producción, borrar un libro mientras la app prepara textos para agentes deja el servidor sin su texto ni su índice al acabar esa preparación, y los demás libros conservan los suyos. Y lo mismo si lo borra un agente con todas las apps cerradas (el texto, en el momento; su sitio en el índice, al abrir una) o si ya no hay ningún agente con permiso de texto.
-- Esfuerzo: S
-- Antes: sin código (relacionada: IA10, en el histórico)
-
-Tareas:
-- [x] BR-52.1 Reproducir con un test el borrado durante la pasada (2026-12-31)
-- [x] BR-52.2 Que un borrado interrumpa la pasada en marcha y pida otra (2026-12-31)
-- [x] BR-52.3 Quitar también el texto con el espacio lleno y los trozos de una subida cortada (2026-12-31)
-- [x] BR-52.4 Que guardar la portada no devuelva a la biblioteca un libro recién borrado (2026-12-31)
-- [x] BR-52.5 Que el Worker quite el texto cuando borra un agente, sin esperar a que se abra una app (2026-12-31)
-- [x] BR-52.6 Que la app limpie lo borrado aunque no haya agentes con permiso de texto (2026-12-31)
-- [ ] BR-52.7 Desplegar el Worker y Pages, y comprobar las dos partes en producción con una licencia de prueba nueva
-
-Registro:
-- 2026-12-31 · En revisión · un test del CI fallaba a veces y el fallo era de la app; arreglo y PR hechos · claude (worker)
-- 2026-12-31 · En revisión · la primera parte ya está en producción; PR de la segunda (app cerrada y sin agentes) · claude (worker)
-
-Contexto:
-
-La cola de `app/js/sync/book-text.js` leía la biblioteca una vez. Un borrado posterior no se veía hasta la pasada
-siguiente, que arranca con el sync. El texto y el índice, cifrados, seguían mientras tanto en el servidor.
-
-**Segunda parte.** Cuando borra un agente, el Worker tiene la clave durante la petición: quita el texto y el almacén de
-pasajes, solo si el catálogo dice en ese momento que el libro está borrado. El índice de la biblioteca no lo rehace:
-son 64 particiones cifradas y no caben en su CPU (ADR-059). Eso lo acaba la app al abrirse.
-
-**Fuera, a propósito:**
-- El texto de los libros que siguen en la biblioteca al retirar el último permiso: BR-53.
-
 ### BR-53 · Sin agentes que lean el texto, en el servidor no queda ni texto ni índice
 
 - Estado: En revisión
@@ -3276,6 +3244,45 @@ Registro:
 - 2026-12-27 · Descartada · viene del backlog antiguo; el backlog lo daba por «no planificado»; incluye guardar el plegado entre sesiones · orqui (worker)
 
 ## Hecha (las últimas 10; el resto, en BACKLOG-HISTORICO.md)
+
+### BR-52 · Al borrar un libro, su texto para agentes sale del servidor sin esperar
+
+- Estado: Hecha
+- Hecha cuando: en producción, borrar un libro mientras la app prepara textos para agentes deja el servidor sin su texto ni su índice al acabar esa preparación, y los demás libros conservan los suyos. Y lo mismo si lo borra un agente con todas las apps cerradas (el texto, en el momento; su sitio en el índice, al abrir una) o si ya no hay ningún agente con permiso de texto.
+- Esfuerzo: S
+- Antes: sin código (relacionada: IA10, en el histórico)
+
+Tareas:
+- [x] BR-52.1 Reproducir con un test el borrado durante la pasada (2026-12-31)
+- [x] BR-52.2 Que un borrado interrumpa la pasada en marcha y pida otra (2026-12-31)
+- [x] BR-52.3 Quitar también el texto con el espacio lleno y los trozos de una subida cortada (2026-12-31)
+- [x] BR-52.4 Que guardar la portada no devuelva a la biblioteca un libro recién borrado (2026-12-31)
+- [x] BR-52.5 Que el Worker quite el texto cuando borra un agente, sin esperar a que se abra una app (2026-12-31)
+- [x] BR-52.6 Que la app limpie lo borrado aunque no haya agentes con permiso de texto (2026-12-31)
+- [x] BR-52.7 Desplegar el Worker y Pages, y comprobar las dos partes en producción con una licencia de prueba nueva (2027-01-01)
+
+Registro:
+- 2026-12-31 · En revisión · un test del CI fallaba a veces y el fallo era de la app; arreglo y PR hechos · claude (worker)
+- 2026-12-31 · En revisión · la primera parte ya está en producción; PR de la segunda (app cerrada y sin agentes) · claude (worker)
+- 2027-01-01 · Hecha · en producción (31a34d8), comprobado: borrar con la cola en marcha, borrar un agente con la app cerrada, deshacer, y borrar sin agentes desde otro equipo · claude (worker)
+
+Contexto:
+
+La cola de `app/js/sync/book-text.js` leía la biblioteca una vez. Un borrado posterior no se veía hasta la pasada
+siguiente, que arranca con el sync. El texto y el índice, cifrados, seguían mientras tanto en el servidor.
+
+**Segunda parte.** Cuando borra un agente, el Worker tiene la clave durante la petición: quita el texto y el almacén de
+pasajes, solo si el catálogo dice en ese momento que el libro está borrado. El índice de la biblioteca no lo rehace:
+son 64 particiones cifradas y no caben en su CPU (ADR-059). Eso lo acaba la app al abrirse.
+
+**Fuera, a propósito:**
+- Los libros que siguen en la biblioteca al retirar el último permiso de texto: BR-53.
+
+**Queda, visto al probar en producción:** tras un borrado, la app rehace el índice y quita los ficheros viejos de uno en
+uno; en total tarda uno o dos minutos. Si se cierra en ese último tramo, las palabras del libro borrado, cifradas, se
+quedan en los que faltan. Ningún agente las encuentra, pero reabrir la app no los quita: el manifiesto ya está limpio, y
+el barrido (`library-index.js` · `sweep`) solo corre al compactar otra vez. Arreglo probable: barrer también al abrir,
+una vez por sesión.
 
 ## Códigos antiguos
 
