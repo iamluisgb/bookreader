@@ -31,7 +31,7 @@
 //   cifrados con una clave que nunca le llega. Al atender una petición NO se usa console.*: cada
 //   línea llevaría la URL pegada. Lo que se registra y cómo, en registro.js.
 
-import { oauthRoute, requestInfo, answerRequest, purgeRequests, resourceMetadataUrl } from './oauth.js';
+import { oauthRoute, requestInfo, answerRequest, purgeRequests, resourceMetadataUrl, CODE_TTL_MS } from './oauth.js';
 import { mcpRoute, createTokenRoute, listTokensRoute, revokeTokenRoute, listChangesRoute, getUndoRoute, markUndoneRoute, purgeChanges } from './mcp.js';
 import { UPLOAD_RE, uploadRoute, purgeUploads } from './upload.js';
 import { publishRoute, PUBLIC_ORIGIN } from './publish.js';
@@ -199,6 +199,56 @@ async function joinWaitlist(request, env, cors, now = Date.now()) {
   return json({ ok: true }, 200, cors);
 }
 
+// ---- ¿Algún agente puede leer el texto de los libros? (BR-53) --------------------------------
+
+// Un token vivo con permiso `text`, o una conexión OAuth ya aprobada con él que aún no ha canjeado
+// su código. Es una condición de SQL y no una consulta aparte para que quien borra o escribe el
+// texto la compruebe en la misma operación: entre preguntar y actuar se puede crear o retirar uno.
+const TEXT_AGENT = `(EXISTS (SELECT 1 FROM mcp_tokens WHERE user = ? AND expires_at > ? AND (',' || scopes || ',') LIKE '%,text,%')
+  OR EXISTS (SELECT 1 FROM oauth_requests WHERE user = ? AND approved_at > ? AND (',' || granted || ',') LIKE '%,text,%'))`;
+const textAgentArgs = (user, now) => [user, now, user, now - CODE_TTL_MS];
+
+async function hasTextAgent(env, user, now = Date.now()) {
+  return !!(await env.DB.prepare(`SELECT ${TEXT_AGENT} AS x`).bind(...textAgentArgs(user, now)).first()).x;
+}
+
+// Desengancha de una vez los objetos de `pids` si se cumple `cond` (en la misma transacción) y
+// borra sus bytes. Las claves pasan a 'pending' antes de tocar R2: si la petición se corta ahí,
+// nadie las ve ya y la purga diaria las borra. Una subida a medias no se toca. `check` es otra
+// consulta de esa transacción: devuelve su primera fila, para saber por qué no se borró nada.
+export async function dropObjects(env, user, pids, { cond, args, check }) {
+  const mine = `user = ? AND kind = 'data' AND path IN (SELECT value FROM json_each(?)) AND ${cond}`;
+  const all = [user, JSON.stringify(pids), ...args];
+  const [, gone, checked] = await env.DB.batch([
+    env.DB.prepare(`UPDATE blobs SET state = 'pending' WHERE key IN (SELECT key FROM objects WHERE ${mine})`).bind(...all),
+    env.DB.prepare(`DELETE FROM objects WHERE ${mine} RETURNING key`).bind(...all),
+    check,
+  ]);
+  const dead = gone.results.map((r) => r.key);
+  for (let i = 0; i < dead.length; i += 1000) await env.SYNC.delete(dead.slice(i, i + 1000));   // tope de R2 por llamada
+  if (dead.length) await env.DB.prepare('DELETE FROM blobs WHERE key IN (SELECT value FROM json_each(?))').bind(JSON.stringify(dead)).run();
+  return checked.results[0];
+}
+
+// POST /v1/agent-text/drop { paths }: la app pide quitar el texto y el índice que solo leen los
+// agentes. Aquí las rutas son opacas y no se sabe cuáles son; lo que sí se sabe es si queda algún
+// agente que los lea, y entonces no se borra nada (409).
+const DROP_MAX = 1000;
+async function dropAgentText(request, env, cors, who, now = Date.now()) {
+  if (who.readOnly) return json({ error: 'read_only' }, 403, cors);
+  let body;
+  try { body = await request.json(); } catch { body = null; }
+  const paths = body?.paths;
+  if (!Array.isArray(paths) || paths.length > DROP_MAX || !paths.every((p) => typeof p === 'string' && PATH_RE.test(p))) {
+    return json({ error: 'bad_request' }, 400, cors);
+  }
+  const args = textAgentArgs(who.user, now);
+  const { x } = await dropObjects(env, who.user, paths, {
+    cond: `NOT ${TEXT_AGENT}`, args, check: env.DB.prepare(`SELECT ${TEXT_AGENT} AS x`).bind(...args),
+  });
+  return x ? json({ error: 'text_agent' }, 409, cors) : json({ ok: true }, 200, cors);
+}
+
 async function issueToken(request, env, cors, now = Date.now()) {
   // Desde un navegador, solo los orígenes de la app: otra web no puede usar una licencia
   // aunque la tenga. Sin `Origin` no es un navegador sino un programa del usuario (el MCP de
@@ -242,11 +292,9 @@ async function issueToken(request, env, cors, now = Date.now()) {
     .bind(await sha256Hex(token), user, expiresAt, readOnly ? 1 : 0).run();
   // ¿Algún agente puede leer el texto de los libros? Entonces los dispositivos lo suben al sync
   // (bookreader/text/<id>.json, app/js/sync/book-text.js); si no, no gastan espacio en ello.
-  const textToken = await env.DB.prepare(
-    `SELECT 1 AS x FROM mcp_tokens WHERE user = ? AND expires_at > ? AND (',' || scopes || ',') LIKE '%,text,%' LIMIT 1`,
-  ).bind(user, now).first();
+  const bookText = await hasTextAgent(env, user, now);
   return json({
-    token, expiresAt, readOnly, files: c.filesEnabled, bookText: !!textToken,
+    token, expiresAt, readOnly, files: c.filesEnabled, bookText,
     lapsedAt, purgeAt: lapsedAt ? lapsedAt + c.graceDays * DAY : null,
   }, 200, cors);
 }
@@ -303,22 +351,25 @@ function readMeta(request) {
 
 // Mueve el puntero de `path` a la clave nueva, si el etag actual sigue siendo el esperado.
 // Devuelve { ok, old } (old = fila anterior, o null). Las claves sobrantes las limpia quien llama.
-async function commit(env, { user, path, name, key, etag, size, kind, ifMatch, mustCreate }, now = Date.now()) {
+// Con `agentText`, además solo si en ese momento queda algún agente que lea el texto.
+async function commit(env, { user, path, name, key, etag, size, kind, ifMatch, mustCreate, agentText }, now = Date.now()) {
   const old = await env.DB.prepare('SELECT key, etag FROM objects WHERE user = ? AND path = ?').bind(user, path).first();
   if (ifMatch && old && old.etag !== ifMatch) return { ok: false, old };
   if (mustCreate && old) return { ok: false, old };
+  const cond = agentText ? TEXT_AGENT : '1';
+  const args = agentText ? textAgentArgs(user, now) : [];
   let row;
   if (old) {
     // CAS sobre lo que se acaba de leer: si otro escribió entre medias, no se toca.
     row = await env.DB.prepare(
       `UPDATE objects SET key = ?, etag = ?, size = ?, name = ?, kind = ?, updated_at = ?
-       WHERE user = ? AND path = ? AND etag = ? RETURNING key`,
-    ).bind(key, etag, size, name, kind, now, user, path, old.etag).first();
+       WHERE user = ? AND path = ? AND etag = ? AND ${cond} RETURNING key`,
+    ).bind(key, etag, size, name, kind, now, user, path, old.etag, ...args).first();
   } else {
     row = await env.DB.prepare(
       `INSERT INTO objects (user, path, name, key, etag, size, kind, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(user, path) DO NOTHING RETURNING key`,
-    ).bind(user, path, name, key, etag, size, kind, now).first();
+       SELECT ?, ?, ?, ?, ?, ?, ?, ? WHERE ${cond} ON CONFLICT(user, path) DO NOTHING RETURNING key`,
+    ).bind(user, path, name, key, etag, size, kind, now, ...args).first();
   }
   if (!row) return { ok: false, old };
   await env.DB.prepare(`UPDATE blobs SET state = 'live', upload_id = NULL WHERE key = ?`).bind(key).run();
@@ -350,13 +401,21 @@ async function putObject(path, request, env, cors, who, now = Date.now()) {
     const { success } = await env.WRITES.limit({ key: who.user });
     if (!success) return json({ error: 'rate_limited' }, 429, cors);
   }
+  // `?agentText=1`: es texto o índice para agentes (la ruta va cifrada y no lo dice). En la URL y no
+  // en una cabecera: un Worker anterior la ignora, y una cabecera que no conoce la cortaría el CORS.
+  const agentText = new URL(request.url).searchParams.get('agentText') === '1';
+  if (agentText && !(await hasTextAgent(env, who.user, now))) return json({ error: 'no_text_agent' }, 409, cors);
   // Antes de gastar nada: un If-Match que ya no coincide es un 412 sin tocar R2.
   if (meta.ifMatch || meta.mustCreate) {
     const cur = await env.DB.prepare('SELECT etag FROM objects WHERE user = ? AND path = ?').bind(who.user, path).first();
     if (cur && (meta.mustCreate || cur.etag !== meta.ifMatch)) return json({ error: 'precondition_failed', etag: cur.etag }, 412, cors);
   }
-  const w = await writeBytes(env, { user: who.user, path, body: request.body, size: len, ...meta }, now);
-  if (w.error === 'precondition_failed') return json({ error: w.error, etag: w.current }, 412, cors);
+  const w = await writeBytes(env, { user: who.user, path, body: request.body, size: len, ...meta, agentText }, now);
+  if (w.error === 'precondition_failed') {
+    // El último agente se retiró mientras se subía: no es un conflicto que se arregle reintentando.
+    if (agentText && !(await hasTextAgent(env, who.user))) return json({ error: 'no_text_agent' }, 409, cors);
+    return json({ error: w.error, etag: w.current }, 412, cors);
+  }
   if (w.error) return json({ error: w.error }, 507, cors);
   return json({ etag: w.etag, size: len }, 200, { ...cors, ETag: w.etag });
 }
@@ -365,7 +424,7 @@ async function putObject(path, request, env, cors, who, now = Date.now()) {
 // puntero con CAS y retira la clave anterior (como versión si se pide). La usan el PUT de los
 // dispositivos y el MCP cuando un agente escribe (src/mcp.js). Devuelve { etag } o { error }
 // ('quota' | 'capacity' | 'precondition_failed', con `current` = el etag que hay).
-export async function writeBytes(env, { user, path, name, body, size, kind = 'data', ifMatch = null, mustCreate = false, keepVersions = false }, now = Date.now()) {
+export async function writeBytes(env, { user, path, name, body, size, kind = 'data', ifMatch = null, mustCreate = false, keepVersions = false, agentText = false }, now = Date.now()) {
   const etag = randomId();
   const key = blobKey(user, path, etag);
   const why = await reserve(env, { key, user, path, size, kind }, now);
@@ -381,7 +440,8 @@ export async function writeBytes(env, { user, path, name, body, size, kind = 'da
     await env.DB.prepare('DELETE FROM blobs WHERE key = ?').bind(key).run();
     throw e;
   }
-  const r = await commit(env, { user, path, name, key, etag, size, kind, ifMatch, mustCreate }, now);
+  // La hora del final: una subida larga no cuenta con un agente que ya caducó.
+  const r = await commit(env, { user, path, name, key, etag, size, kind, ifMatch, mustCreate, agentText }, agentText ? Date.now() : now);
   if (!r.ok) {
     await dropBlob(env, key);
     return { error: 'precondition_failed', current: r.old && r.old.etag };
@@ -591,11 +651,14 @@ async function deleteObject(path, env, cors, who) {
   return json({ ok: true }, 200, cors);
 }
 
+// `bookText`: si algún agente puede leer el texto. Va aquí porque cada sync pide este listado: así
+// todos los equipos se enteran de que se retiró (o se creó) uno sin otra petición.
 async function listObjects(env, cors, who) {
-  const { results = [] } = await env.DB.prepare(
-    'SELECT path, name, etag, size, kind, updated_at AS updatedAt FROM objects WHERE user = ?',
-  ).bind(who.user).all();
-  return json({ items: results }, 200, cors);
+  const [{ results = [] }, bookText] = await Promise.all([
+    env.DB.prepare('SELECT path, name, etag, size, kind, updated_at AS updatedAt FROM objects WHERE user = ?').bind(who.user).all(),
+    hasTextAgent(env, who.user),
+  ]);
+  return json({ items: results, bookText }, 200, cors);
 }
 
 async function metaOf(path, env, cors, who) {
@@ -825,6 +888,7 @@ async function atender(request, env, ctx) {
     if (pathname === '/v1/status' && method === 'GET') return json(await status(env, who), 200, cors);
     if (pathname === '/v1/profile/publish' && ['POST', 'GET', 'DELETE'].includes(method)) return await publishRoute(request, env, cors, who, json);
     if (pathname === '/v1/list' && method === 'GET') return await listObjects(env, cors, who);
+    if (pathname === '/v1/agent-text/drop' && method === 'POST') return await dropAgentText(request, env, cors, who);
     if (pathname === '/v1/all' && method === 'DELETE') return await wipeRoute(request, env, cors, who);
     if (pathname === '/v1/all/cancel' && method === 'POST') return await cancelWipeRoute(request, env, cors, who);
     if (pathname === '/v1/pair' && method === 'POST') return await createPairRoute(request, env, cors, who, { json, randomId });
