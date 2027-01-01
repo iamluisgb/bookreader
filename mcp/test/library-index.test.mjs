@@ -221,3 +221,106 @@ test('una baja que no llegó a compactarse se acaba después, aunque no se index
   assert.equal(m.dirty, undefined);
   assert.deepEqual(Object.keys(m.books), ['ddia']);
 });
+
+// ---- La app se cierra a mitad de una limpieza (BR-54) ----------------------------------------
+
+const GONE = { books: [], remote: {}, deleted: new Set(['andes']) };
+const session = async (io, name) => (await import('../../app/js/sync/library-index.js?' + name)).createIndexer(io, BASE);
+const indexFiles = (p) => p.paths().filter((x) => x.startsWith(BASE + 'index/') && x !== manifestPath(BASE));
+async function holding(p, id) {
+  const out = [];
+  for (const path of indexFiles(p)) {
+    if (path === storePath(BASE, id)) out.push(path);
+    else if (path.endsWith('.txt') && decodeFile((await p.read(path)).content).has(id)) out.push(path);
+  }
+  return out;
+}
+// Una generación, dos deltas y todo recién escrito: por fecha no se podría quitar nada.
+async function fresh() {
+  const { p, ix } = await library(['ddia', 'andes'], { compactAtEnd: true });
+  for (const id of ['mesh', 'harness']) { seed(p, id, LIBRARY[id]); await ix.indexBook(id); }
+  const list = p.list;
+  p.list = async (prefix) => (await list(prefix)).map((f) => ({ ...f, modifiedTime: new Date().toISOString() }));
+  return { p, ix };
+}
+// El proveedor, con las escrituras condicionadas al etag de verdad.
+const strict = (p) => ({
+  ...p,
+  async write(path, content, { ifMatch } = {}) {
+    const cur = await p.read(path);
+    if (ifMatch ? cur?.etag !== ifMatch : cur) throw Object.assign(new Error('412'), { code: 412 });
+    return p.write(path, content);
+  },
+});
+
+test('la app se cierra en cualquier punto de la limpieza: al reabrir no queda nada del libro borrado', async () => {
+  const whole = await fresh();
+  await whole.ix.refresh(GONE);
+  const expected = await results(whole.p, whole.ix);
+  let cuts = 0;
+  for (let at = 0; ; at++) {
+    const { p } = await fresh();
+    let n = 0;
+    const step = (f) => async (...a) => { if (n >= at) throw new Error('cerrada'); n++; return f(...a); };
+    const closed = { ...p, write: step(p.write), remove: step(p.remove) };
+    const done = await (await session(closed, 'corte')).refresh(GONE).then(() => n < at, () => false);
+    if (done) break;
+    cuts++;
+    const again = await session(p, 'reabre' + at);
+    await again.refresh({ ...GONE, files: await p.list(BASE) });
+    assert.deepEqual(await holding(p, 'andes'), [], 'corte tras ' + at + ' cambios');
+    assert.deepEqual(await results(p, again), expected, 'corte tras ' + at + ' cambios');
+  }
+  assert.ok(cuts > 64, 'cortes probados: ' + cuts);
+});
+
+test('dos limpiezas cortadas seguidas: la segunda no olvida lo que dejó la primera', async () => {
+  const { p } = await fresh();
+  const noRemove = (ids) => ({ ...p, remove: async (path) => { if (!ids.some((id) => path === storePath(BASE, id))) throw new Error('cerrada'); return p.remove(path); } });
+  await (await session(noRemove(['andes']), 'uno')).refresh(GONE);
+  assert.ok((await holding(p, 'andes')).length);
+  const both = { ...GONE, deleted: new Set(['andes', 'mesh']) };
+  await (await session(noRemove(['andes', 'mesh']), 'dos')).refresh({ ...both, files: await p.list(BASE) });
+  await (await session(p, 'tres')).refresh({ ...both, files: await p.list(BASE) });
+  assert.deepEqual([...await holding(p, 'andes'), ...await holding(p, 'mesh')], []);
+});
+
+test('sin restos que quitar, abrir solo lee el manifiesto', async () => {
+  const { p, ix } = await fresh();
+  await ix.refresh(GONE);
+  const files = await p.list(BASE);
+  const calls = [];
+  const spy = Object.fromEntries(['list', 'read', 'write', 'remove', 'writeBlocks'].map((k) => [k, async (...a) => { calls.push(k); return p[k](...a); }]));
+  await (await session(spy, 'limpia')).refresh({ ...GONE, files });
+  assert.deepEqual(calls, ['read']);
+});
+
+test('quitar los restos no toca lo que otro equipo está escribiendo, aunque lleve horas', async () => {
+  for (const other of ['compactar', 'indexar']) {
+    const { p } = await fresh();
+    p.list = async (prefix) => p.paths().filter((x) => x.startsWith(prefix)).map((path) => ({ path, etag: '', modifiedTime: '2020-01-01T00:00:00.000Z' }));
+    const io = strict(p);
+    await (await session({ ...io, remove: async (path) => { if (path !== storePath(BASE, 'andes')) throw new Error('cerrada'); return p.remove(path); } }, 'a' + other)).refresh(GONE);
+    assert.ok((await holding(p, 'andes')).length);
+    // El otro equipo se para justo antes de cambiar el manifiesto: lo suyo aún no lo nombra nadie.
+    let reached, go;
+    const hit = new Promise((r) => { reached = r; });
+    const gate = new Promise((r) => { go = r; });
+    const slow = { ...io, write: async (path, ...a) => { if (path === manifestPath(BASE)) { reached(); await gate; } return io.write(path, ...a); } };
+    const ix2 = await session(slow, 'b' + other);
+    if (other === 'indexar') seed(p, 'graphs', LIBRARY.graphs);
+    const before = p.paths();
+    const job = other === 'compactar' ? ix2.compact() : ix2.indexBook('graphs');
+    await hit;
+    const theirs = p.paths().filter((x) => !before.includes(x));
+    assert.ok(theirs.length);
+    await (await session(io, 'c' + other)).refresh({ ...GONE, files: await p.list(BASE) });
+    assert.deepEqual(theirs.filter((x) => !p.paths().includes(x)), []);
+    assert.deepEqual(await holding(p, 'andes'), []);
+    go();
+    await job;
+    const ids = ['ddia', 'mesh', 'harness', ...(other === 'indexar' ? ['graphs'] : [])];
+    const ref = await library(ids, { compactAtEnd: true });
+    assert.deepEqual(await results(p, ix2), await results(ref.p, ref.ix), other);
+  }
+});

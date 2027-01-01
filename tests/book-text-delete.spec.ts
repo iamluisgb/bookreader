@@ -182,6 +182,43 @@ test('La app se cierra justo después de borrar: se borra al abrirla otra vez', 
   await expect.poll(() => onServer(again)).toEqual({ indexed: ['queda'], text: ['queda'] });
 });
 
+// BR-54 · Lo último de la limpieza es quitar los ficheros viejos del índice, que llevan palabras del
+// libro borrado. El manifiesto nuevo ya está escrito: solo lo que él apunta dice qué sobra.
+test('La app se cierra quitando los ficheros viejos del índice: al reabrir se van, y luego no se pregunta más', async ({ page, context }) => {
+  const server = await createSyncServer();
+  const ctl = controller();
+  await boot(page, server, ['uno', 'queda'], ctl.intercept);
+  const indexed = (p: Page) => p.evaluate(async () => {
+    const Provider = await import('/js/sync/provider.js');
+    const { BASE } = await import('/js/sync/layout.js');
+    const m = JSON.parse((await Provider.read(BASE + 'index/manifest.json')).content);
+    const paths = (await Provider.list(BASE + 'index/')).map((f: any) => f.path.slice((BASE + 'index/').length));
+    return { books: Object.keys(m.books), gen: m.gen, old: paths.filter((x: string) => /^(d\/|b)/.test(x) && !x.startsWith('b' + m.gen + '/')) };
+  });
+  const before = await indexed(page);
+  expect(before.old.length).toBe(2);
+  const pid = await pidOf(page, 'index/' + before.old[0]);
+  ctl.arm((p, method) => method === 'DELETE' && p.endsWith('/' + pid));
+  await removeBooks(page, ['uno']);
+  backfill(page).catch(() => {});
+  await ctl.hit;
+  await page.close();
+
+  const again = await context.newPage();
+  await installSyncServer(again, server);
+  await enableSyncPreview(again);
+  await again.goto('/');
+  await expect.poll(async () => (await indexed(again)).old).toEqual([]);
+  const after = await indexed(again);
+  expect(after.books).toEqual(['queda']);
+  expect(await onServer(again)).toEqual({ indexed: ['queda'], text: ['queda'] });
+  // Ya limpio, una pasada es lo de siempre: un listado de más no, y ningún borrado.
+  await backfill(again);
+  const from = server.calls.length;
+  await backfill(again);
+  expect(server.calls.slice(from).sort()).toEqual(['GET /v1/list', 'GET /v1/list', 'GET /v1/o/:path', 'GET /v1/status']);
+});
+
 test('Con el espacio lleno, el borrado también se lleva el texto', async ({ page }) => {
   const server = await createSyncServer();
   await boot(page, server, ['uno', 'queda']);
