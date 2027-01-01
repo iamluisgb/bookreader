@@ -36,16 +36,24 @@ const NO_TEXT =
   'el agente, la búsqueda o el estudio una vez (con el sync de BookReader y un agente con ' +
   'permiso para leer el texto).';
 
+// El MCP local lee con la clave del sync, sin token de agente: sin uno con permiso de texto, la app
+// no sube los textos y quita los que hubiera (BR-53). Decir «ábrelo y úsalo» no serviría de nada.
+export const NEEDS_AGENT =
+  'El texto de los libros solo está en el sync mientras haya un agente con permiso para leerlo, y ' +
+  'este MCP local no cuenta como uno. Crea uno en BookReader → Ajustes → Datos → Agentes (MCP) con ' +
+  'el permiso de leer el texto de los libros y deja la app abierta mientras los sube.';
+const noText = (source) => new ToolError(source.textNeedsAgent ? 'Este libro no tiene texto en el sync. ' + NEEDS_AGENT : NO_TEXT);
+
 async function tocOf(source, args) {
   const bookId = await resolveBookArg(source, args);
   const toc = await source.bookText(bookId);
-  if (!toc || toc.v !== TEXT_FORMAT || !Array.isArray(toc.chapters) || !toc.chapters.length) throw new ToolError(NO_TEXT);
+  if (!toc || toc.v !== TEXT_FORMAT || !Array.isArray(toc.chapters) || !toc.chapters.length) throw noText(source);
   return { bookId, toc };
 }
 
 async function part(source, bookId, n) {
   const text = await source.bookTextFile(bookId, 'p' + n + '.txt');
-  if (text === null) throw new ToolError(NO_TEXT);
+  if (text === null) throw noText(source);
   return text;
 }
 
@@ -254,7 +262,7 @@ const SEARCH_BOOK = {
     const { bookId, toc } = await tocOf(source, args);
     const limit = Number.isInteger(args.limit) ? Math.min(SEARCH_MAX, Math.max(1, args.limit)) : SEARCH_DEFAULT;
     const text = await source.bookTextFile(bookId, 'search.txt');
-    if (text === null) throw new ToolError(NO_TEXT);
+    if (text === null) throw noText(source);
     const noise = new Set((toc.chapters || []).flatMap((c, i) => (isSearchNoise(c.title) ? [i] : [])));
     const found = searchLines(text, args.query, toc.search || {}, limit, noise);
     // El texto original de cada resultado, de su trozo (uno por trozo, aunque salgan varios).

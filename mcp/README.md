@@ -192,8 +192,8 @@ versión anterior queda en el historial de la app. Cada tarjeta tocada lleva `ed
 (`textAt`/`srsAt`, app/js/ai/db.js · mergeCardPair): reescribir una tarjeta mientras el móvil la
 repasa sin conexión no pierde ninguna de las dos cosas.
 
-El texto de los libros lo sube la app solo si algún agente tiene ese permiso, y solo de los
-libros que ya ha troceado (al usar en ellos el agente, la búsqueda o el estudio). Formato en
+El texto de los libros lo sube la app solo si algún agente tiene ese permiso. Al retirar el último, o
+cuando caduca, el texto y el índice salen del servidor; al crear otro, vuelven a subirse. Formato en
 `app/js/sync/book-text-build.js`: pensado para que ninguna tool lea el libro entero (el Worker
 tiene muy poco tiempo de CPU por petición).
 
@@ -422,6 +422,11 @@ y descifra en local con la **clave** del sync. Las dos van en el enlace de empar
    claude mcp add --scope user bookreader -- node /ruta/absoluta/bookreader/mcp/server.mjs \
      --pair-file ~/.config/bookreader/sync-pair
    ```
+
+**El texto de los libros necesita además un agente con permiso de texto** (Ajustes → Datos → Agentes
+(MCP)), aunque no lo uses: este MCP local entra con la clave del sync y el servidor no lo cuenta como
+agente. Sin ninguno, la app quita los textos del servidor y `get_toc`, `read_chapter`, `get_passage`,
+`search_book` y `search_library` contestan que falta ese permiso. Libros, subrayados, notas y mazos se leen igual.
 
 Ese fichero da acceso de lectura a **todo** tu sync: trátalo como una contraseña. Si se filtra, en la
 app → **Empezar de cero** cambia la clave (y el enlace viejo deja de servir).
