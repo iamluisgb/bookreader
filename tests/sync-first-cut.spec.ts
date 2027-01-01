@@ -18,7 +18,9 @@ type Hook = (n: number, phase: 'antes' | 'despues') => Promise<'cortar' | '412' 
 // `gate.hook` se llama con cada escritura del motor, numerada desde que se pone.
 type Gate = { hook: Hook | null; n: number; dead: boolean };
 type Device = { ctx: BrowserContext; gate: Gate; page: Page };
-type World = { device: (link?: string) => Promise<Device>; reopen: (d: Device) => Promise<void>; link: (p: Page) => Promise<string> };
+// `before`: lo que ya tenía el dispositivo antes de emparejarse. Emparejarse lanza su propio ciclo, así
+// que lo que se escriba después compite con él.
+type World = { device: (link?: string, before?: (p: Page) => Promise<void>) => Promise<Device>; reopen: (d: Device) => Promise<void>; link: (p: Page) => Promise<string> };
 
 const isWrite = (url: string, method: string) =>
   (url.startsWith(SYNC_URL + '/v1/o/') && method === 'PUT')
@@ -56,12 +58,13 @@ async function bookreader(browser: Browser): Promise<World> {
   const serve = await handlerOf((t) => installSyncServer(t, server), SYNC_URL);
   return {
     link: (p) => p.evaluate(async () => (await (await import('/js/sync/bookreader-auth.js')).createPairCode()).link),
-    async device(link) {
+    async device(link, before) {
       const ctx = await browser.newContext();
       const gate: Gate = { hook: null, n: 0, dead: false };
       await installSyncServer(ctx, server);
       await installGate(ctx, gate, serve);
       await seedBookReaderSync(ctx);
+      if (before) await prepare(ctx, before);
       const page = await ctx.newPage();
       await quiet(page);
       await page.goto('/' + (link ? link.slice(link.indexOf('#')) : ''));
@@ -77,12 +80,13 @@ async function drive(browser: Browser): Promise<World> {
   const serve = await handlerOf((t) => installDriveMocks(t, state), 'https://www.googleapis.com/');
   return {
     link: async () => '',
-    async device() {
+    async device(_link, before) {
       const ctx = await browser.newContext();
       const gate: Gate = { hook: null, n: 0, dead: false };
       await installDriveMocks(ctx, state);
       await installGate(ctx, gate, serve);
       await seedDriveToken(ctx);
+      if (before) await prepare(ctx, before);
       const page = await ctx.newPage();
       await quiet(page);
       await page.goto('/');
@@ -98,6 +102,14 @@ async function quiet(page: Page) {
     const real = window.setTimeout;
     (window as any).setTimeout = (fn: any, ms?: number, ...a: any[]) => (ms === 1500 || ms === 4000 ? 0 : real(fn, ms, ...a));
   });
+}
+
+async function prepare(ctx: BrowserContext, before: (p: Page) => Promise<void>) {
+  const page = await ctx.newPage();
+  await quiet(page);
+  await page.goto('/');
+  await before(page);
+  await page.close();
 }
 
 async function reopen(d: Device) {
@@ -223,11 +235,9 @@ for (const [name, world] of Object.entries(WORLDS)) {
       await read(a.page, X, 'PC', 7);
       await activate(a.page);
       const link = await w.link(a.page);
-      const b = await w.device(link);
-      await b.page.waitForTimeout(20);
-      await read(b.page, X, 'movil', 9);
       a.gate.hook = async (n, ph) => (n === 1 && ph === 'despues' ? 'cortar' : undefined);
       expect(await sync(a.page)).toBe('error');
+      const b = await w.device(link, (p) => read(p, X, 'movil', 9));
 
       // El móvil ya ve lo del PC, aunque este no llegara a subir el manifest, y no lo pisa.
       expect(await sync(b.page)).not.toBe('error');
@@ -241,6 +251,7 @@ for (const [name, world] of Object.entries(WORLDS)) {
       const a = await w.device();
       await activate(a.page);
       const b = await w.device(await w.link(a.page));
+      expect(await sync(b.page)).not.toBe('error');   // que acabe antes el ciclo del emparejamiento
       await read(a.page, X, 'PC', 7); await read(a.page, Y, 'PC');
       await b.page.waitForTimeout(20);
       await read(b.page, X, 'movil', 9);
