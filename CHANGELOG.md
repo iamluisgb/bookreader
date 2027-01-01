@@ -4,6 +4,22 @@ Registro histórico de lo entregado. Lo **pendiente** vive en [`BACKLOG.md`](BAC
 (`P42`, `IA9`…) se busca en su sección «Códigos antiguos».
 Los IDs (`E*`, `F*`, `T*`, `B*`) se conservan para trazar con el histórico de git.
 
+## 2027-01-01 — Sin agentes que lean el texto, en el servidor no queda ninguno
+
+- Al retirar el último agente con permiso de texto, o cuando caduca, el texto y el índice de todos los libros salen
+  del servidor en el sync siguiente (en el momento, si se retira desde la app). Antes se quedaban sin fecha de salida
+  (BR-53). Libros, notas, subrayados y mazos no se tocan, y con otro agente que lo lea no se borra nada.
+- El equipo donde se creó el agente seguía subiendo el texto de los libros nuevos para siempre. Ya no: lo dice el
+  servidor en cada sync, a todos los equipos.
+- El Worker comprueba en la misma operación si queda algún agente, al borrar y al recibir texto: una subida en marcha
+  en otro equipo ya no lo deja atrás. Un fallo, estar sin red o una sesión caducada no cuentan como «no hay agentes».
+- Al crear otro agente con ese permiso, los textos vuelven a subirse, también si se crea a mitad del borrado.
+- El aviso al revocar dice que se borra el texto cuando es el último que lo lee.
+- **MCP local con el sync de BookReader:** no cuenta como agente. Sin uno con permiso de texto ya no puede leer ni
+  buscar en los libros, y lo explica. El resto de sus tools sigue igual.
+- Tests: `tests/book-text-last-agent.spec.ts`, `workers/sync/test/agent-text.test.mjs` y
+  `mcp/test/bookreader-sync.test.mjs`. Service worker v312.
+
 ## 2026-12-31 — El texto de un libro borrado también se va con la app cerrada o sin agentes
 
 - Si un agente borra un libro por MCP, su texto y sus pasajes (cifrados) salen del servidor en esa misma petición.
