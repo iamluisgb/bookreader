@@ -2019,6 +2019,9 @@ primera prueba real necesitó 9 llamadas, eligió candidatos adivinando por el t
 **Consecuencias.**
 - La cobertura (cuántos libros tienen texto) pasa a ser algo que el lector ve y que se mide.
 - Borrar un libro tiene que borrar su rastro del índice.
+  - Si lo borra un agente (31-dic-2026, BR-52), el Worker quita en la petición el texto y el almacén de pasajes, que
+    son ficheros enteros. Rehacer manifiesto y particiones sigue siendo del dispositivo, por la misma CPU. El cron no
+    puede: no tiene la clave.
 - El formato del índice es un contrato versionado (`INDEX_FORMAT`), como `TEXT_FORMAT`.
 - Detalle y fases en BACKLOG · IA10.
 
