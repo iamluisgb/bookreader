@@ -4,6 +4,14 @@ Registro histórico de lo entregado. Lo **pendiente** vive en [`BACKLOG.md`](BAC
 (`P42`, `IA9`…) se busca en su sección «Códigos antiguos».
 Los IDs (`E*`, `F*`, `T*`, `B*`) se conservan para trazar con el histórico de git.
 
+## 2027-01-01 — El foco del índice no choca con la ficha del capítulo actual
+
+- Al pulsar un capítulo del índice y seguir leyendo con las flechas, su fila se quedaba con el recuadro de foco
+  aunque el capítulo actual ya fuera otro. Con ratón o toque, la fila suelta ahora el foco. Tab sigue desde ella.
+- Con el teclado, el recuadro tiene el ancho de la ficha del capítulo actual, no lo tapa la fila de al lado y se ve
+  entero también en los capítulos atenuados por el objetivo.
+- Test: `tests/toc-focus.spec.ts`. Service worker v313.
+
 ## 2026-12-31 — El texto de un libro borrado también se va con la app cerrada o sin agentes
 
 - Si un agente borra un libro por MCP, su texto y sus pasajes (cifrados) salen del servidor en esa misma petición.
