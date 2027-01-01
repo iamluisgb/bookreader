@@ -4,6 +4,16 @@ Registro histórico de lo entregado. Lo **pendiente** vive en [`BACKLOG.md`](BAC
 (`P42`, `IA9`…) se busca en su sección «Códigos antiguos».
 Los IDs (`E*`, `F*`, `T*`, `B*`) se conservan para trazar con el histórico de git.
 
+## 2027-01-01 — Una sincronización que se corta se recupera sola
+
+- Si la app se cerraba a mitad de la primera sincronización, un libro podía quedarse chocando (412) en cada intento: el
+  sync acababa siempre en error y no dejaba conectar agentes. Ahora se lee lo que ya hay en el servidor, se fusiona y se
+  sigue (BR-56). Las cuentas que ya estaban así salen solas al abrir esta versión.
+- Con Google Drive no se atascaba, pero en ese mismo caso un equipo podía pisar lo que otro acababa de subir del mismo
+  libro. Ya no: si existe, se fusiona.
+- Un libro que no consigue entrar no para a los demás: se sube el resto y el error dice qué libro es.
+- Test: `tests/sync-first-cut.spec.ts` corta el sync en cada escritura, con los dos proveedores. Service worker v317.
+
 ## 2027-01-01 — Más sitio en el sync de BookReader
 
 - El tope por persona pasa de 768 MiB a 2 GiB para los libros y de 256 a 512 MiB para notas y estudio (BR-5.12). Las

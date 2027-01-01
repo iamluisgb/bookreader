@@ -1,7 +1,7 @@
 # Backlog — BookReader
 
 Prefijo: BR
-Siguiente código: BR-56
+Siguiente código: BR-57
 Quirón: bookreader, biblioteca-lista-para-agentes, cobrar-plus-y-pro, distribucion-bookreader-90-dias
 Norma: docs/backlog-y-features.md del repo quiron
 
@@ -18,6 +18,41 @@ Cada ficha conserva en `Contexto:` el texto antiguo de lo que queda por hacer. U
 ## En curso
 
 ## En revisión
+
+### BR-56 · Una sincronización que se corta se recupera sola
+
+- Estado: En revisión
+- Hecha cuando: en producción, con la primera sincronización cortada después de que el servidor guarde un libro y antes de que llegue la respuesta, la siguiente apertura acaba bien, no falta ninguna nota ni subrayado, el progreso es el último, y se puede conectar un agente; y una cuenta atascada por la v316 sale sola al abrir la versión nueva.
+- Esfuerzo: S
+- Antes: sin código (relacionadas: BR-17, BR-54)
+
+Tareas:
+- [x] BR-56.1 Reproducir con tests el corte en cada escritura, con los dos proveedores (2027-01-01)
+- [x] BR-56.2 Leer y fusionar los libros que ya están en el servidor, haya manifest o no (2027-01-01)
+- [x] BR-56.3 Que un libro que no entra no pare a los demás y el error se entienda (2027-01-01)
+- [x] BR-56.4 Comprobar que una cuenta atascada por la v316 se recupera sola (2027-01-01)
+- [ ] BR-56.5 Desplegar Pages y comprobarlo en producción con una licencia de prueba
+
+Registro:
+- 2027-01-01 · En revisión · salió al probar BR-54 en producción y Luis pidió arreglarlo; PR hecho, sin desplegar · claude (worker)
+
+Contexto:
+
+El motor sube los libros y, lo último, el manifest. Si aún no había manifest, se saltaba la lectura de los libros: no
+miraba que ya hubiera alguno. Cuando la app se cerraba (o se perdía la respuesta) justo al guardar un libro, ese libro se
+intentaba crear en cada ciclo, el servidor contestaba que ya existía (412) y el manifest no llegaba a subirse nunca. Con
+el sync ya en marcha no pasa: hay manifest y se lee todo lo que salga en el listado.
+
+`wrong_key` al conectar un agente era lo mismo visto desde el Worker, que reconoce la clave por el manifest.
+
+Con Google Drive no se atascaba, pero era peor en silencio: al no comprobar si el libro ya existía, el segundo equipo
+pisaba lo que había subido el primero. Volvía solo si el primero sincronizaba otra vez.
+
+**Fuera, a propósito:**
+- Entre activar el sync y acabar el primer ciclo, conectar un agente sigue dando `wrong_key`, aunque la clave sea buena.
+  Lo suyo es que el Worker mire también el fichero de control de la clave.
+- Google Drive no tiene escritura condicionada: entre mirar si existe y escribir queda un hueco corto, como siempre.
+- Una ficha de libro dañada en el servidor (que no se descifra) sigue parando el ciclo entero. Visto en el código.
 
 ## Bloqueada
 

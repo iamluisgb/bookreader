@@ -5,15 +5,17 @@
 //      desde la última vez (sync_state), y los fusiona en local (merge por uid).
 //   2. PUSH: sube los libros cuyo updatedAt local supera al del manifest remoto,
 //      con ifMatch del último etag visto; el manifest va el último.
-//   3. Si algo devolvió 412 (otro dispositivo escribió entre medias), reintenta
-//      el ciclo completo con backoff + jitter (máx. 3). El merge es idempotente,
-//      así que reintentar es seguro.
+//   3. Si algo devolvió 412 (otro dispositivo escribió entre medias), se lee lo que hay, se
+//      fusiona y se reintenta (máx. 3): un libro, él solo, sin parar a los demás; el resto de
+//      ficheros, repitiendo el ciclo con backoff + jitter. El merge es idempotente, así que
+//      reintentar es seguro.
 //
 // Triggers: al arrancar, tras cambios locales (debounce), periódico con la
 // pestaña visible, al ocultarla (flush) y al recuperar la conexión.
 // Multi-pestaña: Web Locks — solo una pestaña sincroniza a la vez.
 // Estado: evento 'bookreader:sync-status' con 'off|syncing|ok|error|reconnect'.
 
+import { t } from '../i18n.js';
 import * as Provider from './provider.js';
 import * as Highlights from '../highlights.js';
 import * as Bookmarks from '../bookmarks.js';
@@ -145,6 +147,62 @@ export function notifyLocalChange() {
   debounceTimer = setTimeout(() => syncSoon(), cfg.debounceMs);
 }
 
+const retryWait = (attempt) => new Promise(res => setTimeout(res, 300 * (attempt + 1) + Math.random() * 300));
+
+// Con etag, escribe solo si nadie lo cambió; sin él, solo si no existe. En los dos casos, si no se
+// cumple, 412: nunca se pisa lo que no se ha leído.
+function writeJson(st, path, json) {
+  const ifMatch = st.books[path] || undefined;
+  return Provider.write(path, json, { ifMatch, mustCreate: !ifMatch });
+}
+
+// Fusiona en local la ficha de un libro leída del remoto y apunta qué versión era.
+async function applyRemoteBook(st, path, file) {
+  const id = path.slice((BASE + 'books/').length).replace(/\.json$/, '');
+  const remoteBook = JSON.parse(file.content);
+  applyingRemote = true;
+  try {
+    await restoreSnapshot({ books: { [id]: remoteBook } }, { mode: 'merge' });
+  } finally {
+    applyingRemote = false;
+  }
+  st.books[path] = file.etag;
+  // Lo que el remoto ya sabe de este libro. Compararlo con lo local es lo que
+  // detecta "tengo cambios que él no tiene" cuando los updatedAt ya empatan.
+  st.digests[path] = bookDigest(remoteBook);
+}
+
+// Sube un libro. Un 412 significa que en el remoto hay algo que este ciclo no había visto: se lee,
+// se fusiona y se prueba otra vez con su etag. Devuelve { ok, info, merged }; `ok` es false si tras
+// RETRIES intentos sigue chocando (lo leído ya está fusionado aquí, no se pierde nada).
+async function pushBook(st, id, path, book, info, save) {
+  let merged = false;
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const w = await writeJson(st, path, JSON.stringify(book));
+      st.books[path] = w.etag;
+      st.digests[path] = bookDigest(book);
+      save();
+      return { ok: true, info, merged };
+    } catch (e) {
+      if (!e || e.code !== 412) throw e;
+      if (attempt >= RETRIES - 1) return { ok: false, info, merged };
+      await retryWait(attempt);
+      const file = await Provider.read(path);
+      if (file) {
+        await applyRemoteBook(st, path, file);
+        merged = true;
+      } else {
+        delete st.books[path];
+      }
+      save();
+      const fresh = await buildSnapshot();
+      book = fresh.books[id] || book;
+      info = { ...info, updatedAt: (fresh.manifest.books[id] || info).updatedAt };
+    }
+  }
+}
+
 async function cycle() {
   const st = loadState();
   // El estado (últimos etags vistos) se persiste tras CADA escritura: si el
@@ -237,7 +295,11 @@ async function cycle() {
   // 14-dic: ~350 en 6 minutos) y, si la red se corta a mitad, la biblioteca ya está aquí y lo
   // bajado no se repite (cada ficha deja su etag en sync_state al aplicarse). El progreso sale
   // como 'bookreader:sync-progress' para quien lo quiera pintar (ui/pair-receive.js).
-  if (m) {
+  //
+  // Se bajan las que haya en el listado, también si aún no hay manifest (BR-56): la primera
+  // sincronización se pudo cortar, aquí o en otro equipo, después de subir libros y antes de subirlo.
+  // Saltárselas dejaba esos libros dando 412 en cada ciclo, sin llegar nunca a escribir el manifest.
+  {
     const pending = remoteFiles.filter(x => x.path.startsWith(BASE + 'books/') && st.books[x.path] !== x.etag);
     let merged = 0;
     const progress = (done) => {
@@ -248,24 +310,13 @@ async function cycle() {
       const f = pending[i];
       const file = await Provider.read(f.path);
       if (!file) { progress(i + 1); continue; }
-      const id = f.path.slice((BASE + 'books/').length).replace(/\.json$/, '');
-      const remoteBook = JSON.parse(file.content);
-      applyingRemote = true;
-      try {
-        await restoreSnapshot({ books: { [id]: remoteBook } }, { mode: 'merge' });
-      } finally {
-        applyingRemote = false;
-      }
-      st.books[f.path] = file.etag;
-      // Lo que el remoto ya sabe de este libro. Compararlo con lo local es lo que
-      // detecta "tengo cambios que él no tiene" cuando los updatedAt ya empatan.
-      st.digests[f.path] = bookDigest(remoteBook);
+      await applyRemoteBook(st, f.path, file);
       save();
       merged++;
       pulledBooks++;
       progress(i + 1);
     }
-    st.manifestEtag = m.etag;
+    if (m) st.manifestEtag = m.etag;
     save();
     if (merged) window.dispatchEvent(new CustomEvent('bookreader:remote-applied'));
   }
@@ -342,6 +393,8 @@ async function cycle() {
     if (info.title && info.title !== remoteTitle) titleHealed = true;
   }
   let pushed = 0;
+  let mergedInPush = false;
+  const stuck = []; // libros que siguen dando 412: no paran a los demás, se dicen al final
   for (const [id, info] of Object.entries(snap.manifest.books)) {
     const remoteAt = (remoteBooks[id] && remoteBooks[id].updatedAt) || 0;
     const path = BASE + info.file;
@@ -352,12 +405,19 @@ async function cycle() {
     const digest = bookDigest(snap.books[id]);
     const agreed = st.digests[path];
     if (info.updatedAt <= remoteAt && agreed !== undefined && digest === agreed) continue;
-    const w = await Provider.write(path, JSON.stringify(snap.books[id]), { ifMatch: st.books[path] });
-    st.books[path] = w.etag;
-    st.digests[path] = digest;
-    save();
+    const r = await pushBook(st, id, path, snap.books[id], info, save);
+    mergedInPush = mergedInPush || r.merged;
+    if (!r.ok) {
+      // El manifest no puede decir que este libro está al día: conserva lo que decía de él.
+      if (remoteBooks[id]) snap.manifest.books[id] = remoteBooks[id];
+      else delete snap.manifest.books[id];
+      stuck.push(info.title);
+      continue;
+    }
+    snap.manifest.books[id] = r.info;
     pushed++;
   }
+  if (mergedInPush) window.dispatchEvent(new CustomEvent('bookreader:remote-applied'));
   // 2a) PUSH de BIBLIOTECA — se sube solo si el contenido difiere de aquello en
   // lo que remoto y local ya coincidían (huella), no si "hay cambios locales":
   // así dos dispositivos con la misma biblioteca no se pisan el fichero en
@@ -372,7 +432,7 @@ async function cycle() {
     const fp = fingerprint(content);
     st[stateKey] = fp;
     if (fp === agreedFp) return { at: remoteAt || 0, pushed: false };
-    const w = await Provider.write(path, JSON.stringify(content), { ifMatch: st.books[path] });
+    const w = await writeJson(st, path, JSON.stringify(content));
     st.books[path] = w.etag;
     return { at: Date.now(), pushed: true };
   }
@@ -405,7 +465,7 @@ async function cycle() {
   let settingsAt = (remoteManifest && remoteManifest.settingsUpdatedAt) || 0;
   let settingsPushed = false;
   if (settingsFp !== st.settingsHash) {
-    const w = await Provider.write(SETTINGS_PATH, JSON.stringify(snap.settings), { ifMatch: st.books[SETTINGS_PATH] });
+    const w = await writeJson(st, SETTINGS_PATH, JSON.stringify(snap.settings));
     st.books[SETTINGS_PATH] = w.etag;
     st.settingsHash = settingsFp;
     settingsAt = Date.now();
@@ -427,9 +487,13 @@ async function cycle() {
   snap.manifest.settingsUpdatedAt = settingsAt;
 
   if (pushed || titleHealed || library.pushed || covers.pushed || settingsPushed || !m) {
-    const w = await Provider.write(BASE + 'manifest.json', JSON.stringify(snap.manifest), { ifMatch: m ? m.etag : undefined });
+    const w = await Provider.write(BASE + 'manifest.json', JSON.stringify(snap.manifest), { ifMatch: m ? m.etag : undefined, mustCreate: !m });
     st.manifestEtag = w.etag;
     save();
+  }
+  if (stuck.length) {
+    const names = stuck.map(title => (title ? '«' + title + '»' : t('un libro sin título'))).join(', ');
+    throw new Error(t('No se ha podido sincronizar {books}: su copia cambia a la vez desde otro sitio. El resto está sincronizado y se volverá a intentar solo.', { books: names }));
   }
   // pulled: cuántos ficheros remotos se aplicaron (libros + biblioteca + ajustes).
   // Es la métrica que responde "¿el ciclo de hoy trajo algo del otro dispositivo?".
@@ -460,11 +524,12 @@ async function runOnce() {
           setStatus('ok');
           return r;
         } catch (e) {
-          if (e && e.code === 412 && attempt < RETRIES - 1) {
-            await new Promise(res => setTimeout(res, 300 * (attempt + 1) + Math.random() * 300));
+          if (!e || e.code !== 412) throw e;
+          if (attempt < RETRIES - 1) {
+            await retryWait(attempt);
             continue;
           }
-          throw e;
+          throw new Error(t('Otro dispositivo está sincronizando a la vez y no se ha podido terminar. No se ha perdido nada y se volverá a intentar solo.'), { cause: e });
         }
       }
     });

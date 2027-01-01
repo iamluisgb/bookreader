@@ -106,9 +106,11 @@ export async function read(path) {
   return { content: await res.text(), etag: String(file.version), modifiedTime: file.modifiedTime };
 }
 
-export async function write(path, content, { ifMatch } = {}) {
+// `mustCreate`: crear solo si no existe (lo pide el motor cuando no conoce la versión). Sin él ni
+// `ifMatch`, pisa: es lo que quiere la copia manual (drive-sync.js).
+export async function write(path, content, { ifMatch, mustCreate = false } = {}) {
   const existing = await findByName(path);
-  if (ifMatch !== undefined && existing && String(existing.version) !== String(ifMatch)) {
+  if (existing && (mustCreate || (ifMatch !== undefined && String(existing.version) !== String(ifMatch)))) {
     const err = new Error('Precondition failed: el fichero cambió en remoto');
     err.code = 412;
     throw err;
