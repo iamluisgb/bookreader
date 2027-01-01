@@ -108,6 +108,8 @@ Catálogo con ejemplos vivos: `app/patterns.html`.
 | Chip de cita | `.ai-cite` | ir del texto del agente al pasaje |
 | Fuente de una respuesta | `.ai-sources` > `.ai-source(.is-active)` | las frases del libro que sostienen la respuesta, debajo de ella; la abierta y su chip van en `.is-active` |
 | Frase subrayada | `.hl-clamp > mark` con `--hl-color` | enseñar un subrayado fuera de la página con el trazo del rotulador, línea a línea |
+| Medidor | `.meter(.is-low/.is-full)` en `.meter-block` | cuánto hay usado de un tope; la cifra va escrita al lado |
+| Aviso | `.notice.notice--warning/--danger` | qué deja de funcionar y qué hacer, dentro de la pantalla; con icono, nunca solo color |
 | Acción destructiva | `.sel-act--danger`, `.dlg-danger` | borrar; usa `--danger` |
 
 **Estados:** para código nuevo, `.is-*` (`.is-active`, `.is-busy`, `.is-error`). `.active`

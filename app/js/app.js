@@ -805,6 +805,7 @@ function initLibrary() {
     onAddBook: () => document.getElementById('file-input').click(),
     onDropFile: (file) => loadFile(file),
     onOpenSettings: () => openAppSettings(),
+    onGoLibrary: () => goToLibrary(),
   });
   document.getElementById('open-app-settings')?.addEventListener('click', () => openAppSettings('agent'));
   document.getElementById('library-btn')?.addEventListener('click', () => goToLibrary());

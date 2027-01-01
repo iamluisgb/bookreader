@@ -251,7 +251,7 @@ test.describe('MON4 F3 — sync de BookReader de punta a punta', () => {
     await page.locator('.dlg-option', { hasText: 'No, es el primero' }).click();
     await expect(page.locator('#appset-data-msg')).toContainText('Sync de BookReader activado');
     await expect(page.locator('#appset-br-on')).toBeVisible();
-    await expect(page.locator('#appset-br-status')).toContainText('Ocupas');
+    await expect(page.locator('#appset-br-space-data')).toContainText('libres');
     await expect(page.locator('#appset-br-status')).toContainText('los archivos de los libros no');
 
     // «Añadir un dispositivo»: QR + enlace de un solo uso, con cuenta atrás (F2).

@@ -181,6 +181,7 @@ const ASSETS = [
   './js/ai/catalog.js',
   './js/ui/text.js',
   './js/ui/when.js',
+  './js/ui/sync-space.js',
   './js/ui/icons.js',
   './js/ui/sidebar.js',
   './js/ui/reading-pop.js',

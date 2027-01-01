@@ -96,6 +96,7 @@ function recordFailure(e, ms) {
   const st = loadState();
   st.diag.lastErrorAt = Date.now();
   st.diag.lastError = String((e && e.message) || 'error').slice(0, 300);
+  st.diag.lastReason = (e && e.reason) || '';   // 'quota' = no cupo (Ajustes lo distingue)
   st.diag.consecutive = (st.diag.consecutive || 0) + 1;
   pushHistory(st, { at: st.diag.lastErrorAt, ok: false, ms, error: st.diag.lastError });
   Storage.set(STATE_KEY, st);
