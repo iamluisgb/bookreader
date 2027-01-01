@@ -19,7 +19,7 @@ dentro, ¿dónde está la primera fuga?
 | Analítica | Umami sin cookies + embudo `brTrack` (primer mazo, vuelta a 7 d) | `app/js/analytics.js` |
 | Bots de IA | **Bloqueados por Cloudflare** (ClaudeBot, GPTBot, Google-Extended, CCBot…) | `curl …/robots.txt` |
 | Plan de lanzamiento | **No existe**; `LAUNCH_PLAN.md` se cita y nunca se commiteó | git log + 6 ficheros que lo citan |
-| Precio | Plus 8 €/mes; cuota de almacenamiento sin decidir (hoy 768 MiB + 256 MiB) | ADR-061 |
+| Precio | Plus 8 €/mes; cuota de almacenamiento sin decidir (hoy 2 GiB + 512 MiB) | ADR-061 |
 
 **El diagnóstico en una frase:** el activo (el catálogo) es invisible, el canal diferencial (MCP) está
 cerrado por configuración, y no hay plan porque nunca se escribió.
