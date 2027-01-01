@@ -1,7 +1,7 @@
 # Backlog — BookReader
 
 Prefijo: BR
-Siguiente código: BR-54
+Siguiente código: BR-56
 Quirón: bookreader, biblioteca-lista-para-agentes, cobrar-plus-y-pro, distribucion-bookreader-90-dias
 Norma: docs/backlog-y-features.md del repo quiron
 
@@ -45,6 +45,31 @@ primer sync tras quedarse sin agentes (retirados, caducados o de una cuenta que 
 - Con todas las apps cerradas, el texto espera a que se abra una: el Worker no tiene la clave.
 - Una app v311 o anterior que siga abierta no dice que sube texto y el Worker no lo distingue: lo quita después
   cualquier equipo al día.
+
+### BR-55 · Ver cuánto espacio del sync queda y qué libros ocupan más
+
+- Estado: En revisión
+- Hecha cuando: en producción, con una licencia de prueba, Ajustes → Datos enseña lo ocupado, lo libre y el total de libros y de notas con los topes que da el servidor, y desde «Los libros que más ocupan» se llega a un libro, se elimina y la barra baja.
+- Esfuerzo: M
+- Antes: sin código (relacionada: BR-4)
+
+Tareas:
+- [x] BR-55.1 Comprobar en el código qué deja de funcionar al llenarse cada tope (2027-01-01)
+- [x] BR-55.2 Barras, avisos al 80 % y al llenarse, y lista de libros por tamaño (2027-01-01)
+- [ ] BR-55.3 Desplegar Pages y comprobarlo en producción con una licencia de prueba
+
+Registro:
+- 2027-01-01 · En revisión · lo pidió Luis; PR hecho, sin desplegar · claude (worker)
+
+Contexto:
+
+Con el tope de datos lleno, un dispositivo sigue recibiendo lo de los demás y no envía nada suyo. Borrar notas no hace
+sitio: para quitarlas hay que escribir el fichero nuevo, que no cabe, y el viejo se queda como versión.
+
+**Fuera, a propósito:**
+- Quitar un libro del sync sin eliminarlo de la biblioteca: no existe esa acción. «Quitar descarga» solo libera el
+  dispositivo.
+- El código BR-54 lo lleva otra rama abierta a la vez.
 
 ## Bloqueada
 

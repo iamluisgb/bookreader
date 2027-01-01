@@ -1668,6 +1668,32 @@ body { font-family: var(--font-ui); -webkit-font-smoothing: antialiased; }
   outline-offset: 2px;
 }
 
+/* ---------------------------------------------------------------- Medidor y aviso ---
+   Patrón «Medidor»: cuánto hay usado de un tope (`role="meter"`, con la cifra siempre escrita al
+   lado). Al acercarse al tope cambia a --warning y al llenarse a --danger; quien avisa es el
+   «Aviso» de debajo, con icono y texto: el color nunca va solo. */
+.meter-block { margin: 0 0 var(--s-3); }
+.meter-head { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 0 var(--s-2); font-size: var(--fs-sm); }
+.meter-name { font-weight: 600; color: var(--text); }
+.meter-value { color: var(--text-soft); font-variant-numeric: tabular-nums; }
+.meter { height: var(--s-2); margin: var(--s-1) 0; background: var(--surface-3); border-radius: var(--r-pill); overflow: hidden; }
+.meter > span { display: block; height: 100%; background: var(--accent); border-radius: inherit; }
+.meter.is-low > span { background: var(--warning); }
+.meter.is-full > span { background: var(--danger); }
+.meter-note { margin: 0; font-size: var(--fs-xs); color: var(--text-soft); line-height: 1.5; font-variant-numeric: tabular-nums; }
+.meter-note strong { font-weight: 600; color: var(--text); }
+@media (forced-colors: active) { .meter { border: 1px solid CanvasText; } .meter > span { background: Highlight; forced-color-adjust: none; } }
+
+/* Patrón «Aviso»: qué deja de funcionar y qué se puede hacer, dentro de la pantalla. */
+.notice { display: flex; align-items: flex-start; gap: var(--s-2); margin: 0 0 var(--s-4); padding: var(--s-3); border-radius: var(--r-md);
+  font-size: var(--fs-sm); line-height: 1.5; color: var(--text); }
+.notice p { margin: 0; }
+.notice .icon { flex: none; margin-top: 2px; }
+.notice--warning { background: color-mix(in srgb, var(--warning) 14%, var(--surface-1)); }
+.notice--warning .icon { color: var(--warning); }
+.notice--danger { background: color-mix(in srgb, var(--danger) 12%, var(--surface-1)); }
+.notice--danger .icon { color: var(--danger); }
+
 /* ------------------------------------------------------- Controles segmentados ---
    Pista gris con la opción elegida «levantada» (blanca con sombra), como en iOS/macOS.
    Sirve para modo de lectura, pase de página, ajuste del PDF, pestañas del agente y la
