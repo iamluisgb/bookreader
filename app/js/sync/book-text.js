@@ -319,9 +319,9 @@ async function cleanOnly() {
   const now = gone.map(r => r.id + ':' + (r.deletedAt || 0)).sort().join();
   if (now === cleaned) return;
   try {
-    const { deleted, stillGone, files } = await dropDeleted(Store, gone);
+    const { deleted, stillGone, files, index } = await dropDeleted(Store, gone);
     const indexer = await LibIndex.forApp();
-    if (indexer) await indexer.refresh({ books: [], remote: {}, deleted, gone: stillGone });
+    if (indexer) await indexer.refresh({ books: [], remote: {}, deleted, files: index, gone: stillGone });
     if (!files.some(f => deleted.has(bookOf(f.path)))) cleaned = now;
   } catch (e) { console.warn('book-text:', e.message); }   // sin red: el siguiente sync lo repite
 }
@@ -332,7 +332,7 @@ async function dropDeleted(Store, records) {
   const stillGone = async (id) => !!(await Store.getRaw(id))?.deleted;
   // Una subida que empezó antes del borrado acaba primero; si no, dejaría el texto detrás.
   await Promise.allSettled([...uploading.values()]);
-  return { deleted, stillGone, files: await removeTexts(deleted, stillGone) };
+  return { deleted, stillGone, ...await removeTexts(deleted, stillGone) };
 }
 
 // IA10 F2 · Tras el texto, el índice de la biblioteca (library-index.js): los libros con texto
@@ -343,12 +343,12 @@ async function refreshIndex(DB, Store) {
   if (!indexer) return 0;
   removed = false;   // lo borrado hasta aquí sale en esta lectura; lo de después pide otra pasada
   const records = await Store.getAllRecords();
-  const { deleted, stillGone, files } = await dropDeleted(Store, records);
+  const { deleted, stillGone, files, index } = await dropDeleted(Store, records);
   const remote = await remoteTexts(files);
   const current = Object.fromEntries(Object.entries(remote).filter(([, r]) => fresh(r, DB.SEG_VERSION)));
   const books = quotaFull ? [] : records.filter(r => !r.deleted);
   const n = await indexer.refresh({
-    books, remote: current, deleted, gone: stillGone, stop: () => !enabled() || removed,
+    books, remote: current, deleted, files: index, gone: stillGone, stop: () => !enabled() || removed,
     between: async () => { await idle(); progress(); },
   });
   progress();
@@ -357,10 +357,13 @@ async function refreshIndex(DB, Store) {
 
 // Los libros borrados de la biblioteca: su texto se va del servidor. Mira todos los ficheros, no
 // solo los índices: una subida o un borrado a medias dejan trozos sin índice. `gone(id)` confirma
-// justo antes que sigue borrado (se pudo deshacer entre medias). Devuelve los ficheros que quedan.
+// justo antes que sigue borrado (se pudo deshacer entre medias). Devuelve los ficheros de texto que
+// quedan y, del mismo listado, los del índice.
 async function removeTexts(deleted, gone) {
   const byBook = new Map();
-  for (const f of await Provider.list(BASE + 'text/')) {
+  const all = await Provider.list(BASE);
+  for (const f of all) {
+    if (!f.path.startsWith(BASE + 'text/')) continue;
     const id = bookOf(f.path);
     byBook.set(id, [...(byBook.get(id) || []), f]);
   }
@@ -375,7 +378,7 @@ async function removeTexts(deleted, gone) {
       byBook.delete(id);
     } catch (e) { console.warn('book-text:', e.message); }
   }
-  return [...byBook.values()].flat();
+  return { files: [...byBook.values()].flat(), index: all.filter(f => f.path.startsWith(BASE + 'index/')) };
 }
 
 // Para Ajustes → Datos → Agentes: cuántos libros puede leer un agente y por qué faltan los demás.
