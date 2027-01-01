@@ -10,6 +10,7 @@ async function coverInfo(page) {
   return page.evaluate(async () => {
     const S: any = await import('/js/library/store.js');
     const r = (await S.getAllRecords()).find((x: any) => !x.deleted);
+    if (!r) return { id: null, w: 0, h: 0 };   // la página se pinta antes de guardar la ficha: el poll reintenta
     const img = new Image();
     await new Promise((res) => { img.onload = res; img.onerror = res; img.src = r.cover || ''; });
     return { id: r.id, w: img.naturalWidth, h: img.naturalHeight };
