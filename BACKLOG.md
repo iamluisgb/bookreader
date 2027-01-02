@@ -22,20 +22,19 @@ Cada ficha conserva en `Contexto:` el texto antiguo de lo que queda por hacer. U
 ### BR-65 · La web no enseña cubiertas de editorial
 
 - Estado: En revisión
-- Hecha cuando: en producción, ni la web, ni la ayuda, ni el perfil público de muestra sirven cubiertas de editorial, y volver a publicar el perfil desde la app no las devuelve.
+- Hecha cuando: en producción, ni la web ni la ayuda sirven cubiertas de editorial.
 - Esfuerzo: M
 
 Tareas:
 - [x] BR-65.1 Borrar las cubiertas sin uso y dibujar las del perfil de pruebas (2027-01-02)
 - [x] BR-65.2 Rehacer las capturas de la ayuda con libros de dominio público (2027-01-02)
-- [ ] BR-65.3 Decidir cómo se ve el perfil público: la app saca la portada del fichero del libro al publicar
 
 Registro:
-- 2027-01-02 · En revisión · PR hecho; el perfil público queda pendiente de decisión · claude (worker)
+- 2027-01-02 · En revisión · PR hecho · claude (worker)
 
 Contexto:
 
-El perfil público alojado no sale del repo: lo sirve el Worker de sync desde su almacén, con las portadas que la app extrae de cada fichero. Desplegar la web no lo cambia. Opciones para BR-65.3: una elección por libro entre la portada del libro y la dibujada (la del libro por defecto), sustituir a mano los ficheros publicados, o retirar el perfil.
+El perfil público de cada lector queda fuera: enseña la portada que la app saca de sus libros, y por decisión del 2027-01-02 se queda como está.
 
 ## Bloqueada
 
