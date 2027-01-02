@@ -42,7 +42,7 @@ test.describe('portada en inglés', () => {
     page.on('response', (r) => { if (/portada\//.test(r.url())) { pedidas.push(r.url()); if (r.status() >= 400) malas.push(r.url()); } });
     await page.goto(BASE + '/');
     await page.locator('.capas').scrollIntoViewIfNeeded();
-    await expect.poll(() => pedidas.some((u) => /capas-en\/ancha-36/.test(u))).toBe(true);
+    await expect.poll(() => pedidas.some((u) => /capas-en\/dorso\.webp/.test(u))).toBe(true);
     await page.locator('#fin').scrollIntoViewIfNeeded();
     await expect.poll(() => pedidas.some((u) => /estante-en\/ancha-10/.test(u))).toBe(true);
     expect(pedidas.filter((u) => /\/(capas|estante)\//.test(u))).toEqual([]);
