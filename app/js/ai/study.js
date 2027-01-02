@@ -29,6 +29,7 @@ import * as SegmentFile from './segment-file.js';
 import { sanitizeSvg, reviewDrawing } from './visual-cards.js';
 import { shuffledOptions } from './widgets/mcq.js';
 import { lockerFor } from './chapter-gate.js';
+import { stripCites } from './cite-tokens.js';
 import { CLOZE_RE, clozeExact } from './cloze-check.js';
 import * as Probes from './probes.js';
 import { jobWaiting } from './job-badge.js';
@@ -157,20 +158,34 @@ export async function loadLocker() {
   return lastLocker;
 }
 
-// Vencidas que SÍ salen hoy: sin las nuevas de capítulos que aún no has leído.
-export function dueAvailable(deck, locked, now = Date.now()) {
-  return (deck.cards || []).filter((c) => c && !c.deleted && Srs.isDue(c, now) && !locked(c, deck)).length;
+// BR-60 · La ÚNICA cuenta de lo que un botón de repaso puede anunciar: las tarjetas que entran
+// de verdad en la sesión que abre (la misma `buildQueue`: sin las nuevas de capítulos sin leer,
+// sin las que pasan del tope de nuevas y sin las que no tienen nada que enseñar). `held` y
+// `waiting` son las que se quedan fuera por el tope o por el capítulo, para poder decirlo.
+export function sessionCount(decks, locked, now = Date.now()) {
+  const { queue, held, waiting } = buildQueue(decks, { now, newLimit: newLimit(now), locked });
+  return { cards: queue.length, held: held.length, waiting };
 }
 
 // Vencidas hoy en el ámbito dado (por defecto, todo): total y mazos implicados.
 export async function dueToday(scope, now = Date.now()) {
   const [decks, locked] = await Promise.all([decksForScope(scope), loadLocker()]);
-  let cards = 0, withDue = [];
+  const withDue = decks.filter((d) => {
+    const n = sessionCount([d], locked, now);
+    return n.cards || n.held;   // con nuevas fuera del tope hay sesión: se ofrecen al terminar
+  });
+  return { ...sessionCount(decks, locked, now), decks: withDue };
+}
+
+// Mazos por id CANÓNICO de libro (los guardados bajo un alias cuentan para su libro).
+function decksByBook(decks) {
+  const out = new Map();
   for (const d of decks) {
-    const n = dueAvailable(d, locked, now);
-    if (n) { cards += n; withDue.push(d); }
+    const c = canonicalOf(d.bookId);
+    if (!out.has(c)) out.set(c, []);
+    out.get(c).push(d);
   }
-  return { cards, decks: withDue };
+  return out;
 }
 
 // Vencidas hoy por libro de la biblioteca (P58 F3, el punto del rail): un solo recorrido de
@@ -179,16 +194,10 @@ export async function dueToday(scope, now = Date.now()) {
 export async function dueByBook(now = Date.now()) {
   const [decks, books] = await Promise.all([DB.getAllDecks(), Store.getAllBooks()]);
   const locked = lockerFor(books, canonicalOf);
-  const byCanon = new Map();
-  for (const d of decks) {
-    const n = dueAvailable(d, locked, now);
-    if (!n) continue;
-    const c = canonicalOf(d.bookId);
-    byCanon.set(c, (byCanon.get(c) || 0) + n);
-  }
+  const byCanon = decksByBook(decks);
   const out = new Map();
   for (const b of books) {
-    const n = byCanon.get(canonicalOf(b.id));
+    const n = sessionCount(byCanon.get(canonicalOf(b.id)), locked, now).cards;
     if (n) out.set(b.id, n);
   }
   return out;
@@ -198,13 +207,9 @@ export async function dueByBook(now = Date.now()) {
 // tarjetas vivas, para estimar el dominio con Srs.knowledge.
 export async function scopeStats(scope, now = Date.now()) {
   const [decks, locked] = await Promise.all([decksForScope(scope), loadLocker()]);
-  let due = 0;
   const cards = [];
-  for (const d of decks) {
-    due += dueAvailable(d, locked, now);
-    for (const c of d.cards || []) if (c && !c.deleted) cards.push(c);
-  }
-  return { due, cards };
+  for (const d of decks) for (const c of d.cards || []) if (c && !c.deleted) cards.push(c);
+  return { due: sessionCount(decks, locked, now).cards, cards };
 }
 
 // Abre la sesión del día para un ámbito (por defecto, todo lo vencido).
@@ -224,19 +229,19 @@ export async function studyScopes(now = Date.now()) {
   // Identidad de cada libro de la biblioteca resuelta a su id canónico: un mazo
   // guardado bajo un alias del libro cuenta como ESA columna, no como otra.
   const libCanonical = new Map(books.map(b => [canonicalOf(b.id), b]));
+  const byCanon = decksByBook(decks);
   const dueByBook = new Map();   // clave: id canónico
   const orphanDecks = [];
-  let total = 0;
-  for (const d of decks) {
-    const n = dueAvailable(d, locked, now);
+  const total = sessionCount(decks, locked, now).cards;
+  for (const [cid, list] of byCanon) {
+    const n = sessionCount(list, locked, now).cards;
     if (!n) continue;
-    total += n;
-    const cid = canonicalOf(d.bookId);
-    if (libCanonical.has(cid)) dueByBook.set(cid, (dueByBook.get(cid) || 0) + n);
+    if (libCanonical.has(cid)) dueByBook.set(cid, n);
     // El libro ya no está en la biblioteca (o su identidad quedó vieja): esas tarjetas
     // vencidas no salen en ninguna fila si no se listan aparte, pero «Repasar hoy»
-    // SÍ las estudia (total = TODO lo vencido, huérfanos incluidos).
-    else orphanDecks.push({ bookId: cid, name: d.name || t('Sin título'), cards: n });
+    // SÍ las estudia (total = TODO lo vencido, huérfanos incluidos). Una fila por libro
+    // ausente: pulsarla abre todos sus mazos.
+    else orphanDecks.push({ bookId: cid, name: list[0].name || t('Sin título'), cards: n });
   }
   orphanDecks.sort((a, b) => b.cards - a.cards);
   const byCardsThenTitle = (a, b) => b.cards - a.cards || a.title.localeCompare(b.title);
@@ -257,7 +262,8 @@ export async function studyScopes(now = Date.now()) {
     members.forEach(b => placed.add(b.id));
     shelfScopes.push({
       id: sh.id, name: sh.name,
-      cards: members.reduce((s, b) => s + b.cards, 0),
+      // La cuenta de la sesión de la estantería entera, no la suma: el tope de nuevas es por sesión.
+      cards: sessionCount(members.flatMap(b => byCanon.get(canonicalOf(b.id))), locked, now).cards,
       books: members.map(({ id, title, cards }) => ({ id, title, cards })),
     });
   }
@@ -1405,7 +1411,7 @@ function undo() {
 // ---- Voltear, corregir y notas --------------------------------------------------
 
 async function passageOf(deck, card) {
-  if (card.quote) return card.quote;
+  if (card.quote) return stripCites(card.quote);
   if (!card.src || !deck.bookId) return '';
   try { return (await passagesFor(deck.bookId)).get(card.src) || ''; } catch { return ''; }
 }

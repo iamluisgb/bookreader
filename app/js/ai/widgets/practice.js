@@ -184,7 +184,8 @@ export async function saveResult({ deck, exercise, result, answers, ts, latencyM
   const cur = (await DB.getDecks(deck.bookId)).find((d) => d.id === deck.id);
   if (!cur) return 0;
   const have = new Set(DB.cardsOf(cur).map((c) => normFront(c.front)));
-  const fresh = matrixCards(exercise.spec, result).filter((c) => {
+  // `own`: nacen de lo que ha contestado el lector (chapter-gate.js).
+  const fresh = matrixCards(exercise.spec, result).map((c) => ({ ...c, own: true })).filter((c) => {
     const k = normFront(c.front);
     if (!k || have.has(k)) return false;
     have.add(k);

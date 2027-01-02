@@ -16,7 +16,7 @@ import { t } from '../i18n.js';
 import * as Jobs from './jobs.js';
 import * as DB from './db.js';
 import { deckSummary } from './deck-manager.js';
-import { open as openStudy, openToday as openStudyToday } from './study.js';
+import { open as openStudy, openToday as openStudyToday, dueToday, loadLocker } from './study.js';
 import { icon } from '../ui/icons.js';
 import { escapeHtml } from '../ui/escape.js';
 import { confirmBox } from '../ui/dialog.js';
@@ -93,6 +93,14 @@ function errorCard(job, ty) {
   </div>`;
 }
 
+// Lo que «Repasar» abriría ahora y la primera pregunta de esa cola.
+async function todayOf(bookId) {
+  const [{ cards, decks }, locked] = await Promise.all([dueToday({ type: 'book', bookId }), loadLocker()]);
+  let first = null;
+  for (const d of decks) first = first || DB.cardsOf(d).find((c) => isDue(c) && !locked(c, d));
+  return { cards, first };
+}
+
 // Fila de crear: un botón por tipo. Con el Studio vacío se estira en lista y cuenta qué hace
 // cada uno; con obra dentro, basta el nombre (el resto, en el title).
 function makeRow(first) {
@@ -104,12 +112,9 @@ function makeRow(first) {
 }
 
 // Lo que toca hoy de este libro, con la pregunta real delante: leerla ya es empezar.
-function todayCard(decks) {
-  let due = 0, first = null;
-  for (const d of decks) {
-    due += deckSummary(d).due;
-    first = first || DB.cardsOf(d).find(c => isDue(c));
-  }
+// BR-60 · `today` = { cards, first } sale de la misma cuenta que la sesión de «Repasar».
+function todayCard(today) {
+  const { cards: due = 0, first = null } = today || {};
   if (!due) return '';
   const q = first ? questionOf(first) : '';
   return `<div class="studio-today">
@@ -194,7 +199,8 @@ export function render() {
     DB.getDecks(ctx.bookId).catch(() => []),   // sin mazos legibles, la galería sale sin ellos
     // P24 · Lo que llegó en un dossier para este libro (vacío casi siempre).
     import('../share/studio-shared.js').then(m => m.sectionHtml(ctx.bookId)).catch(() => ''),
-  ]).then(([decks, sharedHtml]) => {
+    todayOf(ctx.bookId).catch(() => null),
+  ]).then(([decks, sharedHtml, today]) => {
       if (seq !== renderSeq) return;
       const job = Jobs.activeJob();
       const mine = job && job.bookId === ctx.bookId ? job : null;
@@ -204,7 +210,7 @@ export function render() {
       container.innerHTML =
         makeRow(!pieces && !live) +
         (ctx.segReady ? '' : `<p class="studio-hint">${t('Preparando el libro… la generación estará lista en unos segundos.')}</p>`) +
-        live + todayCard(decks) + pieces + decksFoot(decks) + sharedHtml;
+        live + todayCard(today) + pieces + decksFoot(decks) + sharedHtml;
     });
 }
 

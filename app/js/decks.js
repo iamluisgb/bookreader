@@ -17,6 +17,8 @@ import * as AiDB from './ai/db.js';
 import * as Store from './library/store.js';
 import * as DM from './ai/deck-manager.js';
 import * as Study from './ai/study.js';
+import { lockerFor } from './ai/chapter-gate.js';
+import { canonicalOf } from './sync/aliases.js';
 import { icon } from './ui/icons.js';
 import { escapeHtml } from './ui/escape.js';
 import { t } from './i18n.js';
@@ -101,7 +103,11 @@ async function paint() {
     mode = 'list';   // el mazo se borró debajo: vuelto a la lista
     deckId = null;
   }
-  b.innerHTML = renderList(decks || [], books || []);
+  // BR-60 · El número de «Estudiar todo» es el de la sesión que abre: la misma función.
+  const { groups } = DM.groupDecks(decks || [], books || []);
+  const locked = lockerFor(books || [], canonicalOf);
+  const session = new Map(groups.map((g) => [g.bookId, Study.sessionCount(g.decks, locked)]));
+  b.innerHTML = renderList(decks || [], books || [], session);
 }
 
 function typeLabel(deck) {
@@ -116,7 +122,7 @@ function deckName(deck) {
 
 // ---- Vista 1: resumen + grupos por libro + huérfanos -----------------------
 
-function renderList(decks, books) {
+function renderList(decks, books, session) {
   const sums = new Map(decks.map(d => [d.id, DM.deckSummary(d)]));
   const totalCards = decks.reduce((n, d) => n + sums.get(d.id).total, 0);
   const totalDue = decks.reduce((n, d) => n + sums.get(d.id).due, 0);
@@ -124,16 +130,22 @@ function renderList(decks, books) {
   const { groups, orphans } = DM.groupDecks(decks, books);
 
   const bookSections = groups.map(g => {
-    const due = g.decks.reduce((n, d) => n + (sums.get(d.id)?.due || 0), 0);
-    // Misma acción que el tile de Flashcards del Studio: repasar TODO lo vencido del
-    // libro con Study.openToday (scope de libro). Sin vencidas no se ofrece.
-    const studyAll = due
-      ? `<button class="btn btn--primary dk-study-all" data-act="dk-study-book" data-book="${escapeHtml(g.bookId)}">${icon('cards', { size: 'md' })} ${t('Estudiar todo · {n}', { n: due })}</button>`
+    const { cards = 0, held = 0, waiting = 0 } = session.get(g.bookId) || {};
+    // Misma acción que el tile de Flashcards del Studio: repasar lo que toca hoy del libro con
+    // Study.openToday (scope de libro). Si no toca nada, no se ofrece; y si hay vencidas que se
+    // quedan fuera, se dice por qué (la fila del mazo las sigue contando: a mano salen todas).
+    const studyAll = cards
+      ? `<button class="btn btn--primary primary-btn dk-study-all" data-act="dk-study-book" data-book="${escapeHtml(g.bookId)}">${icon('cards', { size: 'md' })} <span>${t('Estudiar todo · {n}', { n: cards })}</span></button>`
       : '';
+    const why = [
+      waiting === 1 ? t('<b>1</b> tarjeta nueva espera a que leas su capítulo.') : waiting ? t('<b>{n}</b> tarjetas nuevas esperan a que leas su capítulo.', { n: waiting }) : '',
+      !cards && held ? t('Quedan <b>{n}</b> tarjeta{s} nueva{s} fuera del tope de hoy.', { n: held, s: held === 1 ? '' : 's' }) : '',
+    ].filter(Boolean).map((p) => `<p class="dk-why">${p}</p>`).join('');
     return `
     <div class="dk-book">
       <div class="dk-book-h">${escapeHtml(g.title || t('Libro sin título'))}</div>
       ${studyAll}
+      ${why}
       ${g.decks.map(d => deckRow(d, sums.get(d.id))).join('')}
     </div>`;
   }).join('');
