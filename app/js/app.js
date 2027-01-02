@@ -1008,7 +1008,7 @@ async function openBookRecordNow(record, { fromRoute = false, loc = null, stream
       // Portada raquítica (thumb del sync que pisó la original) o ausente: con el PDF
       // ya cargado, regenerarla es una sola página a escala alta.
       await backfillCover(record);
-      if (loc) await seekTo(loc);
+      if (loc && loc !== currentLoc()) await seekTo(loc);
     } else {
       const ok = await loadEpub(buffer, record.fileBaseId || record.id, record.id);
       // Mismo criterio que en PDF: solo limpiar si este libro sigue siendo el actual.
@@ -1022,7 +1022,7 @@ async function openBookRecordNow(record, { fromRoute = false, loc = null, stream
       // biblioteca va con rebote y puede estar rancio: solo como fallback.
       // Y ninguna de las dos si el lector ya se ha movido mientras el libro se paginaba.
       if (EpubReader.movedSinceOpen()) { /* donde está él */ }
-      else if (loc) await seekTo(loc);
+      else if (loc) { if (!EpubReader.openedAt(loc)) await seekTo(loc); }
       else if (!EpubReader.restoredSavedPosition() && record.lastCfi) {
         try { await EpubReader.goTo(record.lastCfi); } catch (e) { /* posición no válida */ }
       }
@@ -2025,12 +2025,12 @@ async function loadEpub(buffer, bookId, aiBookId, persist = null) {
     if (!aiBookId) aiBookId = await AiDB.hashBuffer(buffer);
 
     // Setup callbacks BEFORE load so we don't miss first events
-    EpubReader.onProgress((pct, unit) => {
+    EpubReader.onProgress((pct, unit, spanned) => {
       updateBookmarkButton();
       updateProgressDetail(pct, totalWords);
       saveProgress(pct);
       syncRouteSoon();               // reflejar la posición en la URL (deep-link)
-      ReadingLog.position(unit);     // P25: cuánto de esto fue lectura, lo decide él
+      ReadingLog.position(unit, Date.now(), spanned);   // P25: cuánto fue lectura, lo decide él
       // La marca va por SECCIÓN, no por fichero: en scroll epub.js solo avisa de cambio de
       // capítulo ('rendered') al cambiar de fichero, y dentro de él la marca se quedaba en
       // la sección del último salto. Cada relocated (en scroll, con rebote de 150 ms).
@@ -2184,6 +2184,9 @@ async function loadPdf(buffer, bookId, aiBookId, persist = null, displayTitle = 
     // Registro de lectura (P25). Las palabras por página aún no se conocen (el muestreo
     // va más abajo, sin await): arranca con la página tipo y se corrige al llegar.
     ReadingLog.startBook(Aliases.canonicalOf(aiBookId), { maxStep: 2 });
+    // La primera página ya se pintó (y avisó) antes de empezar el registro: anclarla aquí,
+    // o su lectura no contaba en ninguna sesión.
+    ReadingLog.position(PdfReader.getCurrentPage());
 
     // Alimentar al agente y (si viene de un archivo) guardar en biblioteca ANTES del
     // guard de aborto: aunque el usuario salga o abra otro libro a mitad de carga,

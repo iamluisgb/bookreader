@@ -27,6 +27,7 @@ let claimSeq = 0;
 let rendition = null;
 let currentCfi = null;
 let restoredSaved = false;  // el open restauró lastPosition_ (manda sobre lastCfi de la biblioteca)
+let restoredCfi = null;
 let onProgressCallback = null;
 let onChapterCallback = null;
 let lastChapterLabel = null;   // IA2: último capítulo emitido (para detectar cambio real)
@@ -988,6 +989,11 @@ export function getCurrentCfi() {
 // posición guardada lo arrancaba de donde ya estaba leyendo.
 export function movedSinceOpen() { return navSeq !== openSeq; }
 
+// ¿El open ya dejó el libro en `cfi`? Entonces ir allí otra vez no es un salto.
+export function openedAt(cfi) {
+  return !!cfi && cfi === restoredCfi;
+}
+
 export function restoredSavedPosition() {
   return restoredSaved;
 }
@@ -1022,6 +1028,7 @@ export async function load(arrayBuffer, onProgress, bookId = null) {
   lastChapterLabel = null;
   pinnedCfi = null;
   restoredSaved = false;
+  restoredCfi = null;
   jumpCfi = null;
   tocTargets = null;
 
@@ -1151,6 +1158,7 @@ export async function load(arrayBuffer, onProgress, bookId = null) {
     await rendition.display();
   }
   restoredSaved = !!startCfi;
+  restoredCfi = startCfi;
   openSeq = navSeq;
   if (startCfi) markJump(startCfi, navSeq);
   console.log('Book displayed');
@@ -1496,7 +1504,9 @@ function updateProgress(location) {
   // El índice de localización va con el %: es la UNIDAD con la que el registro de lectura
   // mide cuánto se ha avanzado (P25). El % redondeado a entero no sirve — 1% de un libro
   // de 400 localizaciones son 4 de golpe.
-  if (onProgressCallback) onProgressCallback(pct, cur);
+  // Y cuántas localizaciones abarca la pantalla: de eso depende qué es una vuelta de página.
+  const spanned = Math.max(0, (location.end?.location || 0) - (location.start.location || 0));
+  if (onProgressCallback) onProgressCallback(pct, cur, spanned);
 }
 
 // Salto por fracción [0..1] de la barra de progreso: convierte a CFI con las

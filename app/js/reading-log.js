@@ -20,6 +20,12 @@
 // contiguos a ritmo plausible: es justo el caso de "busco algo y doy vueltas por el
 // capítulo". Quien salta a un marcador y se pone a leer recupera el conteo en tres tramos.
 //
+// La unidad es una vara gruesa: en un móvil caben dos pantallas en una localización, en un
+// monitor una pantalla son cinco, y en PDF se usa la media del libro para páginas que no lo
+// son. De ahí tres reglas (BR-61): el paso máximo y el techo de silencio crecen con lo que
+// hay EN PANTALLA; un tramo «demasiado rápido» se juzga junto con los anteriores antes de
+// descartarlo; y volver una página atrás cuenta el tiempo de la que se deja.
+//
 // Dos detalles que separan una cifra honesta de una inflada:
 //   - Deduplicar por unidad: cada unidad suma palabras UNA vez. Releer un párrafo tres
 //     veces es lectura real, pero no son tres párrafos leídos; el tiempo sí sigue contando.
@@ -56,6 +62,12 @@ const IDLE_MAX_MS = 10 * 60 * 1000;
 // contar. Cuesta hasta tres "páginas" de lectura legítima por salto; a cambio, rastrear un
 // capítulo entero a base de saltos no suma ni un minuto.
 const CONSULT_STEPS = 3;
+// Unidades de lectura anterior con las que se contrasta un tramo que a solas pasa de MAX_WPM:
+// el error de contar en unidades enteras (±1) se promedia; un barrido de verdad llena la
+// ventana en una o dos pasadas y deja de colar.
+const PACE_UNITS = 2;
+// Por debajo de esto no hay contraste que valga: es pasar páginas.
+const PACE_MIN_MS = 5000;
 // Volcado a IndexedDB con rebote: leer genera un evento por página y no hace falta una
 // escritura por página. Lo pendiente se vuelca también al cerrar libro/pestaña.
 const FLUSH_MS = 10000;
@@ -66,6 +78,8 @@ const FLUSH_MS = 10000;
 const FALLBACK_UNIT_WORDS = 300;
 
 let book = null;          // { id, unitWords, maxStep }
+let screen = 0;           // unidades que abarca la pantalla actual (end − start); 0 = no se sabe
+let recent = [];          // últimos tramos seguidos, { step, ms }, para juzgar el ritmo
 let anchor = null;        // { unit, t } — inicio del tramo abierto
 let lastUnit = 0;
 let lastEventAt = 0;      // última señal de vida (vuelta de página, aunque no mueva la unidad)
@@ -156,16 +170,44 @@ function idleMsFor(unitWords) {
   return Math.min(IDLE_MAX_MS, Math.max(IDLE_MS, (unitWords / MIN_WPM) * 60000));
 }
 
-export function classify(from, to, dt, gap, unitWords, maxStep) {
+// `shown` son las unidades que había como mínimo en pantalla: una de 900 palabras no se juzga
+// como si fuera una localización de 205.
+export function classify(from, to, dt, gap, unitWords, maxStep, shown = 1) {
   const step = to - from;
   if (step === 0) return 'hold';          // misma unidad: el tramo sigue abierto
-  if (gap > idleMsFor(unitWords)) return 'idle';  // se fue a por un café (o cerró el portátil)
+  if (gap > idleMsFor(unitWords * shown)) return 'idle';  // se fue a por un café (o cerró el portátil)
   if (step < 0 || step > maxStep) return 'seek';
   if (dt <= 0) return 'skim';
   const wpm = (step * unitWords) / (dt / 60000);
   if (wpm > MAX_WPM) return 'skim';
-  if (wpm < MIN_WPM) return 'idle';
+  if (wpm * Math.max(1, shown / step) < MIN_WPM) return 'idle';
   return 'read';
+}
+
+// Paso máximo de una vuelta de página con lo que hay en pantalla. Con letra pequeña en una
+// pantalla ancha son 5–10 localizaciones: con el tope fijo de 4 no se contaba nada.
+function maxStepNow(spanned = screen) {
+  return Math.max(book.maxStep, spanned + 1);
+}
+
+// El tramo abierto, juzgado hasta `to`, contrastando el ritmo con los anteriores.
+function judge(to, now, maxStep = maxStepNow()) {
+  const dt = now - anchor.t;
+  const step = to - anchor.unit;
+  // `screen - 0.5`: `screen` es entero y las unidades de los bordes están a medias.
+  let verdict = classify(anchor.unit, to, dt, now - lastEventAt, book.unitWords, maxStep, Math.max(1, screen - 0.5));
+  if (verdict === 'skim' && dt >= PACE_MIN_MS) {
+    const units = recent.reduce((n, r) => n + r.step, step);
+    const ms = recent.reduce((n, r) => n + r.ms, dt);
+    if ((units * book.unitWords) / (ms / 60000) <= MAX_WPM) verdict = 'read';
+  }
+  if (verdict === 'read' || verdict === 'skim') {
+    recent.push({ step, ms: dt });
+    while (recent.reduce((n, r) => n + r.step, 0) - recent[0].step >= PACE_UNITS) recent.shift();
+  } else if (verdict !== 'hold') {
+    recent = [];
+  }
+  return verdict;
 }
 
 // ---- Ciclo de vida del libro abierto ---------------------------------------
@@ -183,6 +225,8 @@ export function startBook(id, { unitWords = FALLBACK_UNIT_WORDS, maxStep = 4 } =
   lastUnit = 0;
   lastEventAt = 0;
   consult = 0;
+  screen = 0;
+  recent = [];
   credited = null;
   creditedDay = null;
   return loadCredited(id);
@@ -209,26 +253,33 @@ export function endBook(now = Date.now()) {
 export function markJump() {
   if (!book) return;
   anchor = null;              // el tramo en curso muere aquí: no se sabe qué se leyó
+  recent = [];
   consult = CONSULT_STEPS;
 }
 
-// Nueva posición del lector, en unidades (localización de EPUB o página de PDF).
-export function position(unit, now = Date.now()) {
+// Nueva posición del lector, en unidades (localización de EPUB o página de PDF). `spanned`:
+// cuántas unidades abarca la pantalla (EPUB: localización final − inicial).
+export function position(unit, now = Date.now(), spanned = 0) {
   if (!book || !(unit > 0)) return;
   lastUnit = unit;
-  if (!anchor) { anchor = { unit, t: now }; lastEventAt = now; return; }
+  if (!anchor) { anchor = { unit, t: now }; lastEventAt = now; screen = spanned; return; }
 
-  const gap = now - lastEventAt;
-  const verdict = classify(anchor.unit, unit, now - anchor.t, gap, book.unitWords, book.maxStep);
+  // Atrás, a una pantalla de distancia: releer. Lo que se mide es la pantalla que se deja.
+  const maxStep = maxStepNow(Math.max(screen, spanned));
+  const back = unit < anchor.unit && anchor.unit - unit <= maxStep;
+  const to = back ? anchor.unit + 1 : unit;
+  const verdict = judge(to, now, maxStep);
   lastEventAt = now;
+  screen = spanned;
   // Aún en la misma unidad: el tramo sigue vivo y la vuelta de página cuenta como señal de
   // vida (por eso lastEventAt se refresca justo antes de salir).
   if (verdict === 'hold') return;
 
   if (verdict === 'read') {
-    // En consulta el tramo es plausible pero todavía no cuenta: solo acerca la salida.
-    if (consult > 0) consult--;
-    else creditSpan(anchor.unit, unit, now - anchor.t, now);
+    // En consulta el tramo es plausible pero todavía no cuenta: solo acerca la salida (y
+    // volver atrás no la acerca).
+    if (consult > 0) { if (!back) consult--; }
+    else creditSpan(anchor.unit, to, now - anchor.t, now);
   }
   anchor = { unit, t: now };
 }
@@ -237,9 +288,8 @@ export function position(unit, now = Date.now()) {
 // así que se juzga como "se leyó la unidad actual" con el mismo baremo.
 function closeOpenSpan(now) {
   if (!anchor) return;
-  const dt = now - anchor.t;
-  const verdict = classify(anchor.unit, anchor.unit + 1, dt, now - lastEventAt, book.unitWords, book.maxStep);
-  if (verdict === 'read' && consult === 0) creditSpan(anchor.unit, anchor.unit + 1, dt, now);
+  const verdict = judge(anchor.unit + 1, now);
+  if (verdict === 'read' && consult === 0) creditSpan(anchor.unit, anchor.unit + 1, now - anchor.t, now);
   anchor = null;
 }
 
