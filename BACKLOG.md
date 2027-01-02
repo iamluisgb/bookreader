@@ -1,7 +1,7 @@
 # Backlog — BookReader
 
 Prefijo: BR
-Siguiente código: BR-63
+Siguiente código: BR-64
 Quirón: bookreader, biblioteca-lista-para-agentes, cobrar-plus-y-pro, distribucion-bookreader-90-dias
 Norma: docs/backlog-y-features.md del repo quiron
 
@@ -22,7 +22,7 @@ Cada ficha conserva en `Contexto:` el texto antiguo de lo que queda por hacer. U
 ### BR-61 · Análisis deja de descartar lectura real
 
 - Estado: En revisión
-- Hecha cuando: en producción, leer en doble página en un PC con letra pequeña suma en Análisis; volver una página atrás, cambiar de app a media página, la primera página de un PDF y recargar no restan lo leído; y el libro abierto sin nadie delante sigue sin sumar.
+- Hecha cuando: en producción, leer en doble página en un PC con letra pequeña suma en Análisis; volver una página atrás, cambiar de app a media página, la primera página de un PDF y recargar no restan lo leído; tras saltar desde el índice y seguir leyendo cuentan también las primeras páginas; y el libro abierto sin nadie delante sigue sin sumar.
 - Esfuerzo: M
 
 Tareas:
@@ -30,14 +30,15 @@ Tareas:
 - [x] BR-61.2 Un tramo rápido se juzga con los anteriores, y volver atrás cuenta su tiempo (2027-01-02)
 - [x] BR-61.3 La primera página de un PDF se ancla, y restaurar la posición al recargar no es un salto (2027-01-02)
 - [ ] BR-61.4 Desplegar y comprobarlo en un móvil, una tableta y un PC reales (iOS incluido)
-- [ ] BR-61.5 Decidir qué hacer con las tres páginas de consulta tras un salto y con las pausas largas
+- [ ] BR-61.5 Decidir qué hacer con las pausas largas
+- [x] BR-61.6 Tras un salto, lo leído se guarda y cuenta al encadenar tres tramos (2027-01-02)
 
 Registro:
 - 2027-01-02 · En revisión · medido con reloj simulado y en Chromium; PR hecho, sin desplegar · claude (worker)
 
 Contexto:
 
-El registro juzgaba el ritmo con la unidad nominal (localización de EPUB, página media del PDF). En pantallas anchas una vuelta de página pasa de 4 localizaciones y se tomaba por un salto. Lo descartado no se guardó, así que no se puede recuperar. No cambia qué significa la cifra: sigue siendo tiempo real entre vueltas de página a ritmo plausible. BR-61.5 sí la cambiaría. Aparte, visto al medir: abrir un EPUB con la posición llegada de otro aparato la vuelve a sellar sin haber leído.
+El registro juzgaba el ritmo con la unidad nominal (localización de EPUB, página media del PDF). En pantallas anchas una vuelta de página pasa de 4 localizaciones y se tomaba por un salto. Lo descartado no se guardó, así que no se puede recuperar. No cambia qué significa la cifra: sigue siendo tiempo real entre vueltas de página a ritmo plausible. BR-61.5 sí la cambiaría. Lo guardado tras un salto vive solo en memoria: si iOS mata la pestaña se pierde (unas páginas). El resellado de la posición visto al medir es BR-63.
 
 ## Bloqueada
 
@@ -3222,6 +3223,21 @@ Contexto:
 `app/js/ai/sources.js:45` usa un *lookbehind* (`(?<=…)`), que Safari no entiende antes de la 16.4: es un error de sintaxis y
 el módulo no carga, ni `panel.js`, que lo importa: la app arranca (el panel se carga aparte), pero el agente no. El repo
 no declara qué navegadores admite. Falta probarlo y decidir si se reescribe la expresión o se declara el mínimo.
+
+### BR-63 · Abrir un libro no marca como leída la posición que llegó de otro aparato
+
+- Estado: Idea
+- Antes: sin código (relacionada: BR-61)
+
+Registro:
+- 2027-01-02 · Idea · visto al medir BR-61 y comprobado en Chromium con un libro libre · claude (worker)
+
+Contexto:
+
+Al abrir un EPUB con una posición que llegó por sync, el lector la re-emite como comienzo de la página de este aparato, que
+no es la misma cadena, y `flushLastPosition` (`epub-reader.js`) la vuelve a sellar con la hora actual sin haber leído. Para
+el LWW del sync pasa a ser «la más reciente», y el `lastReadAt` del MCP la da por leída. En PDF, `saveLastPage` sella en
+cada apertura; el MCP no lee ese sello. Falta decidir el arreglo.
 
 ## Descartada
 

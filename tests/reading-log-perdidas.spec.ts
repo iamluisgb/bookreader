@@ -9,12 +9,17 @@ const U = 205;
 
 // Ejecuta un guion sobre el registro real y devuelve los milisegundos contados.
 // Guion: ['ir', unidad, unidadesEnPantalla] | ['esperar', segundos] | ['salto'] | ['ocultar', segundos]
-type Paso = ['ir', number, number?] | ['esperar', number] | ['salto'] | ['ocultar', number];
+type Paso = ['ir', number, number?] | ['esperar', number] | ['salto'] | ['ocultar', number] | ['otro'];
 async function contado(page: Page, guion: Paso[], opts = { unitWords: U, maxStep: 4 }) {
-  return page.evaluate(async ({ guion, opts }) => {
+  return (await registro(page, guion, opts)).ms;
+}
+
+// Lo mismo con palabras y reparto por días. `hora`: [h, m, s] locales del 1-ene-2027.
+async function registro(page: Page, guion: Paso[], opts = { unitWords: U, maxStep: 4 }, hora = [12, 0, 0]) {
+  return page.evaluate(async ({ guion, opts, hora }) => {
     const RL = await import('/js/reading-log.js');
     const real = Date.now;
-    let now = real();
+    let now = new Date(2027, 0, 1, hora[0], hora[1], hora[2]).getTime();
     Date.now = () => now;                       // el oyente de visibilidad usa Date.now
     const id = `libro-${Math.random()}`;
     const ver = (v: string) => {
@@ -27,14 +32,23 @@ async function contado(page: Page, guion: Paso[], opts = { unitWords: U, maxStep
         if (que === 'ir') RL.position(a, now, b || 0);
         else if (que === 'esperar') now += a * 1000;
         else if (que === 'salto') RL.markJump();
+        else if (que === 'otro') { await RL.startBook(`otro-${Math.random()}`, opts); }
         else { ver('hidden'); await RL.flush(); now += a * 1000; ver('visible'); }
       }
       await RL.endBook(now);
       const s = await RL.summary(3, now);
-      return s.books[id]?.ms || 0;
+      const b = s.books[id];
+      return {
+        ms: b?.ms || 0, words: b?.words || 0,
+        dias: Object.entries(b?.byDay || {}).sort().map(([, v]: any) => v.ms),
+      };
     } finally { Date.now = real; }
-  }, { guion, opts });
+  }, { guion, opts, hora });
 }
+
+// `n` páginas seguidas desde la unidad `desde`, `seg` segundos cada una (sin cerrar la última).
+const leer = (desde: number, n: number, seg = 60): Paso[] =>
+  Array.from({ length: n }, (_, i): Paso[] => [['ir', desde + i], ['esperar', seg]]).flat();
 
 const s = (n: number) => n * 1000;
 
@@ -116,6 +130,68 @@ test.describe('lo que sigue sin contar: el libro abierto sin nadie delante', () 
     for (let i = 0; i < 30; i++) barrido.push(['ir', 10 + i], ['esperar', 8]);
     expect(await contado(page, barrido)).toBe(0);
     expect(await contado(page, [['ir', 10], ['esperar', 50], ['salto'], ...barrido])).toBe(0);
+  });
+});
+
+test.describe('tras un salto', () => {
+  test.beforeEach(async ({ page }) => { await page.goto('/'); });
+
+  test('seguir leyendo: cuentan los 10 minutos de 10', async ({ page }) => {
+    const r = await registro(page, [['salto'], ...leer(100, 10)]);
+    expect(r.ms).toBe(s(600));
+    expect(r.words).toBe(10 * U);
+  });
+
+  test('dos páginas y cerrar, o cambiar de libro: 0', async ({ page }) => {
+    const dos: Paso[] = [['salto'], ...leer(100, 2), ['ir', 102]];
+    expect(await contado(page, dos)).toBe(0);
+    expect(await contado(page, [...dos, ['otro']])).toBe(0);
+  });
+
+  test('buscar a saltos, con dos páginas en cada sitio: 0', async ({ page }) => {
+    const guion: Paso[] = [];
+    for (let i = 0; i < 6; i++) guion.push(['salto'], ...leer(100 + i * 20, 2), ['ir', 102 + i * 20]);
+    expect(await contado(page, guion)).toBe(0);
+  });
+
+  test('un barrido tira lo guardado y hay que volver a encadenar', async ({ page }) => {
+    const barrido: Paso[] = [['salto'], ...leer(100, 2, 50), ...leer(102, 6, 3)];
+    expect(await contado(page, [...barrido, ...leer(108, 4, 50)])).toBe(s(200));
+    expect(await contado(page, [...barrido, ...leer(108, 2, 50)])).toBe(0);
+  });
+
+  test('una página y dos pasadas rápidas no bastan para salir', async ({ page }) => {
+    expect(await contado(page, [['salto'], ...leer(100, 1, 50), ...leer(101, 2, 8), ['ir', 103]])).toBe(0);
+  });
+
+  test('una ausencia con la pantalla encendida tira lo guardado', async ({ page }) => {
+    const guion: Paso[] = [['salto'], ...leer(100, 2), ['ir', 102], ['esperar', 3600], ...leer(103, 2), ['ir', 105]];
+    expect(await contado(page, guion)).toBe(0);
+  });
+
+  test('cambio de día: cada tramo, en el día en que acabó', async ({ page }) => {
+    const r = await registro(page, [['salto'], ...leer(100, 4)], undefined, [23, 58, 30]);
+    expect(r.dias).toEqual([s(60), s(180)]);
+  });
+
+  test('releer páginas ya contadas suma el tiempo, no las palabras', async ({ page }) => {
+    const r = await registro(page, [...leer(100, 4), ['ir', 104], ['salto'], ...leer(100, 4)]);
+    expect(r.ms).toBe(s(480));
+    expect(r.words).toBe(4 * U);
+  });
+
+  test('volver atrás no acerca la salida; su tiempo cuenta si acaba en lectura', async ({ page }) => {
+    const vaiven: Paso[] = [['salto'], ...leer(100, 2, 50), ...leer(100, 1, 50), ['ir', 101], ['esperar', 50]];
+    expect(await contado(page, [['salto'], ['ir', 100], ['esperar', 50], ['ir', 101], ['esperar', 50],
+      ['ir', 100], ['esperar', 50], ['ir', 101]])).toBe(0);
+    expect(await contado(page, [...vaiven, ['ir', 102], ['esperar', 50], ['ir', 103]])).toBeGreaterThanOrEqual(s(250));
+  });
+
+  test('salir un momento no pierde lo guardado, ni cuenta el tiempo fuera', async ({ page }) => {
+    const guion = (fuera: number): Paso[] =>
+      [['salto'], ...leer(100, 2), ['ir', 102], ['esperar', 30], ['ocultar', fuera], ['esperar', 30], ...leer(103, 2), ['ir', 105]];
+    expect(await contado(page, guion(120))).toBe(s(300));
+    expect(await contado(page, guion(3600))).toBe(s(150));   // solo la cadena de después
   });
 });
 

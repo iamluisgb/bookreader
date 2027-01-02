@@ -18,9 +18,13 @@ la página media de un PDF) que a menudo no es lo que hay en pantalla.
   después de leer puede colar hasta dos pantallas.
 - La primera página de cada sesión de PDF no contaba.
 - Recargar el libro se trataba como un salto y se perdían tres páginas.
+- Tras un salto (índice, marcador, cita, búsqueda, barra) las tres primeras páginas no contaban nunca. Ahora se guardan
+  y, si encadenas tres tramos seguidos, cuentan todas, cada una en su día. Otro salto, un barrido, más de 10 min fuera o
+  cerrar el libro antes las descartan: buscar a saltos sigue sumando cero. Salir de la app un momento no las pierde; si
+  el sistema mata la pestaña (iOS), sí.
 
-Lo ya descartado no se guardó y no se recupera. El libro abierto sin nadie delante sigue sin contar. No cambian las
-tres páginas de consulta tras un salto (índice, marcador, cita) ni el descarte del tramo tras una pausa larga.
+Lo ya descartado no se guardó y no se recupera. El libro abierto sin nadie delante sigue sin contar. No cambia el
+descarte del tramo tras una pausa larga.
 Pruebas: [`tests/reading-log-perdidas.spec.ts`](tests/reading-log-perdidas.spec.ts). Service worker v319.
 
 ## 2027-01-02 — La portada: «Pregunta sin levantar la vista» avanza sola
