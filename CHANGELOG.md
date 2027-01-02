@@ -4,6 +4,18 @@ Registro histórico de lo entregado. Lo **pendiente** vive en [`BACKLOG.md`](BAC
 (`P42`, `IA9`…) se busca en su sección «Códigos antiguos».
 Los IDs (`E*`, `F*`, `T*`, `B*`) se conservan para trazar con el histórico de git.
 
+## 2027-01-02 — «Estudiar todo» anuncia lo que de verdad sale
+
+- «Estudiar todo · 1» podía contestar «Nada que repasar»: el botón contaba todas las vencidas y la sesión no saca las
+  tarjetas nuevas del capítulo que aún estás leyendo, ni las que pasan del tope de nuevas. Ahora todos los botones de
+  repaso (Mazos, «Repasar hoy», estanterías, Studio y Análisis) cuentan con la misma regla que la cola, y Mazos dice
+  cuántas esperan (BR-60). El algoritmo y las fechas no cambian.
+- Al editar una nota de la libreta, la cita se ve como «[pág. 45]» en vez de `[[a472]]`, y al guardar sigue siendo el
+  mismo enlace.
+- `_(escribe tu respuesta)_` se ve en cursiva.
+- En el móvil, «Estudiar todo» recupera su relleno.
+- Test: `tests/repaso-recuento.spec.ts`. Service worker v318.
+
 ## 2027-01-01 — Una sincronización que se corta se recupera sola
 
 - Si la app se cerraba a mitad de la primera sincronización, un libro podía quedarse chocando (412) en cada intento: el

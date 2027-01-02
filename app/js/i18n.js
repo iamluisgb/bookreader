@@ -1067,6 +1067,7 @@ const EN = {
   'Nada que guardar': 'Nothing to save',
   '{n} a la libreta': '{n} to the notebook',
   'No se pudo guardar en la libreta': 'Couldn’t save to the notebook',
+  'cita': 'citation',
   'escribe tu respuesta': 'write your answer',
   'páginas': 'pages',
   'secciones': 'sections',

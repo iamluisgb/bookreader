@@ -375,7 +375,12 @@ export async function collect({ range: kind = 'week', offset: off = 0 } = {}, no
   const work = Stats.workload(decks, now);
   const pace = members ? null : Stats.typicalPace(Stats.reviewsByDay(attemptsRaw, legacyLog), now);
 
+  // BR-60 · El número de «Repasar» es el de la sesión que abre, no el de vencidas en bruto.
+  const Study = await import('./ai/study.js');
+  const reviewable = (await Study.dueToday(scopeForStudy(scopeInfo))).cards;
+
   return {
+    reviewable,
     period: p,
     label: periodLabel(p),
     canPrev: kind !== 'all' && !!firstTs && p.from > startOfDay(firstTs).getTime(),
@@ -559,8 +564,7 @@ async function onClick(e) {
     const sc = last?.scope;
     close();
     const Study = await import('./ai/study.js');
-    if (!sc) { Study.openToday({}); return; }
-    Study.openToday({ scope: sc.type === 'book' ? { type: 'book', bookId: sc.id } : { type: 'shelf', shelfId: sc.id }, title: sc.title });
+    Study.openToday({ scope: scopeForStudy(sc), title: sc?.title });
     return;
   }
   if (act === 'fix-cards') {
@@ -627,9 +631,10 @@ function renderHead(d) {
     </div>`;
 }
 
-// Vencidas del ámbito (las nuevas cuentan: es lo que abrirá «Repasar»).
-function studyDue(d) {
-  return d.work.dueNow + d.work.fresh;
+// El ámbito de Análisis como ámbito de repaso (sin ámbito, todo).
+function scopeForStudy(sc) {
+  if (!sc) return undefined;
+  return sc.type === 'book' ? { type: 'book', bookId: sc.id } : { type: 'shelf', shelfId: sc.id };
 }
 
 // Sin un minuto validado no se pinta un cero con gráfica al lado: se explica qué se cuenta.
@@ -966,7 +971,7 @@ function renderWork(d) {
   }
   // Auditoría de Análisis, paso 7: es lo único de la pantalla que no sigue al periodo (es hoy y los
   // próximos 7 días), así que lo dice, se ve con cualquier periodo y acaba en su acción: repasar.
-  const due = studyDue(d);
+  const due = d.reviewable;
   const sc = d.scope;
   const label = !sc ? t('Repasar ({n})', { n: due })
     : sc.type === 'book' ? t('Repasar este libro ({n})', { n: due }) : t('Repasar esta estantería ({n})', { n: due });
