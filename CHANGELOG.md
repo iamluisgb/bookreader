@@ -10,7 +10,7 @@ Los IDs (`E*`, `F*`, `T*`, `B*`) se conservan para trazar con el histórico de g
   seguían sirviendo, y dos prototipos muertos.
 - La ayuda (español e inglés) tiene capturas nuevas de la biblioteca, el repaso y las estanterías, con libros de dominio
   público. `scripts/capturas.mjs` las reproduce solo con lo que hay en el repo.
-- El perfil de pruebas de `@luis` usa la cubierta dibujada de la app. El perfil público alojado no cambia: queda pendiente.
+- El perfil de pruebas de `@luis` usa la cubierta dibujada de la app. El perfil público alojado no cambia.
 
 ## 2027-01-02 — Análisis deja de descartar lectura real (BR-61)
 
