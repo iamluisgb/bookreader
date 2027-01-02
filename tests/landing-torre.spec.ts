@@ -5,6 +5,8 @@ import { resolve } from 'path';
 // La torre de libros de la portada (BR-66): se recorre arriba y abajo sin atrapar el scroll, cada lomo es una obra
 // del catálogo y el buscador va a su sitio. Se sirve desde la raíz del repo (puerto 8899).
 const BASE = 'http://localhost:8899';
+// Sin GPU la torre se dibuja por software y cada gesto cuesta segundos: en CI hay pruebas de cerca de un minuto.
+test.describe.configure({ timeout: 150000 });
 const lee = (f: string) => readFileSync(resolve(__dirname, '../assets/muestra', f), 'utf8');
 // Las obras en el orden en que la torre las coloca: la primera tanda y después los bloques.
 function obras(pre = 'torre') {
