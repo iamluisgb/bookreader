@@ -69,12 +69,25 @@ export function stampLeft(book, order, current, now = Date.now()) {
   return { chaptersDoneAt: { ...at, [prev]: now } };
 }
 
+// BR-60 · ¿La ha hecho el propio lector (de una pregunta, nota, respuesta o subrayado suyo, o a
+// mano)? Esas no esperan: quien guarda una tarjeta de lo que acaba de leer tiene que poder
+// repasarla. Esperan las generadas en bloque (Studio, plan por capítulos, mazos del MCP).
+//   own           se pone al crearla (panel.js, decks.js, primer-minuto.js, la matriz).
+//   noteUid       tarjetas ya guardadas que salieron de una nota de la libreta.
+//   deck.source   mazos «De tus subrayados» y el de la portada (no es el nombre, que se traduce
+//                 y se cambia). Ahí `editedBy` descarta las que metió un agente por el MCP.
+export function isOwnCard(card, deck) {
+  if (card?.own === true || card?.noteUid) return true;
+  return (deck?.source === 'highlights' || deck?.source === 'portada') && !card?.editedBy;
+}
+
 // ¿Está bloqueada esta tarjeta? Solo las nuevas (las empezadas siguen su calendario) y solo si su
 // capítulo (el de la tarjeta o, si no lo tiene, el del mazo) es una entrada del índice que aún no
 // has dejado atrás.
 export function isLocked(card, deck, book) {
   if (!card || !book || book.status === 'finished' || !Array.isArray(book.chapterOrder)) return false;
   if (card.srs && card.srs.reps > 0) return false;
+  if (isOwnCard(card, deck)) return false;
   const ch = norm(card.chapter || deck?.scope);
   if (!ch) return false;
   if (!book.chapterOrder.some((l) => norm(l) === ch)) return false;

@@ -69,7 +69,7 @@ async function guardarTarjeta(clave, sampleId, bookId) {
   if (!mazos.some((d) => (d.cards || []).some((x) => x.front === c.front))) {
     await DB.addDeck({
       bookId, name: c.mazo, cardType: 'basic', scope: c.chapter, source: 'portada',
-      cards: [{ type: 'basic', front: c.front, back: c.back, chapter: c.chapter }],
+      cards: [{ type: 'basic', front: c.front, back: c.back, chapter: c.chapter, own: true }],
     });
   }
   return true;

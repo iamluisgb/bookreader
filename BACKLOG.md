@@ -1,7 +1,7 @@
 # Backlog — BookReader
 
 Prefijo: BR
-Siguiente código: BR-60
+Siguiente código: BR-61
 Quirón: bookreader, biblioteca-lista-para-agentes, cobrar-plus-y-pro, distribucion-bookreader-90-dias
 Norma: docs/backlog-y-features.md del repo quiron
 
@@ -18,6 +18,29 @@ Cada ficha conserva en `Contexto:` el texto antiguo de lo que queda por hacer. U
 ## En curso
 
 ## En revisión
+
+### BR-60 · Los botones de repaso anuncian lo que de verdad sale, y tres detalles de aspecto
+
+- Estado: En revisión
+- Hecha cuando: en producción, el número de «Estudiar todo», «Repasar hoy» y «Repasar» es el de la sesión que abre (y sin número si no toca nada); una tarjeta propia del capítulo que se está leyendo sale en «Estudiar todo»; editar una nota no enseña `[[aN]]` y guardar conserva la cita; `_así_` se ve en cursiva en el chat; y «Estudiar todo» se ve entero a 360 y 390 px.
+- Esfuerzo: S
+
+Tareas:
+- [x] BR-60.1 Una sola cuenta para los botones de repaso, la de la cola de la sesión (2027-01-02)
+- [x] BR-60.2 El editor de la libreta enseña la cita con su rótulo y la devuelve al guardar (2027-01-02)
+- [x] BR-60.3 Cursiva con guion bajo y «Estudiar todo» con su relleno (2027-01-02)
+- [x] BR-60.4 Las tarjetas que hace el lector no esperan a su capítulo (2027-01-02)
+- [ ] BR-60.5 Desplegar y comprobarlo en producción
+
+Registro:
+- 2027-01-02 · En revisión · vistos en la app publicada (v317); PR hecho, sin desplegar · claude (worker)
+
+Contexto:
+
+«Estudiar todo» contaba las vencidas en bruto, pero abre la cola diaria, que no saca las tarjetas nuevas del capítulo que
+aún estás leyendo (ni las que pasan del tope de nuevas). La tarjeta que guardas desde tu propia pregunta es justo de ese
+capítulo. Por eso las tarjetas que hace el propio lector ya no esperan (`isOwnCard` en `chapter-gate.js`); las generadas en
+bloque sí, y se dice. A mano, el mazo sale entero. El MCP (`next_cards`) nunca ha aplicado la regla de capítulos.
 
 ## Bloqueada
 
