@@ -1,7 +1,7 @@
 # Backlog — BookReader
 
 Prefijo: BR
-Siguiente código: BR-59
+Siguiente código: BR-60
 Quirón: bookreader, biblioteca-lista-para-agentes, cobrar-plus-y-pro, distribucion-bookreader-90-dias
 Norma: docs/backlog-y-features.md del repo quiron
 
@@ -1595,6 +1595,33 @@ Drive para la copia local.
 
 **Solo mejora progresiva**: el camino de descarga se queda como fallback. En iOS Safari estas APIs no
 existen y no hay negociación posible.
+
+### BR-59 · Una subida o una apertura de la app no gastan la cuota diaria de D1
+
+- Estado: Lista
+- Hecha cuando: una tanda como la del 1-ene-2027 (1.334 inserciones de blob y 1.318 lecturas del manifest) lee menos de 100.000 filas de D1, medido con la Analytics API (`d1QueriesAdaptiveGroups`), y ningún día de pruebas pasa del 25 % de las 5 M diarias.
+- Esfuerzo: M
+- Antes: sin código (relacionadas: BR-5, BR-55)
+
+Tareas:
+- [ ] BR-59.1 Contador de bytes por persona y tipo (y del total del servicio) escrito en la misma transacción que el `INSERT` del blob y descontado al borrar: fuera los dos `SUM(size) FROM blobs` de `reserve()` (`workers/sync/src/index.js`)
+- [ ] BR-59.2 El espacio usado de BR-55 y el recuento de objetos por persona salen del contador: fuera `SELECT kind, state, SUM(size) … FROM blobs WHERE user = ? GROUP BY kind, state` y `COUNT(*) FROM objects WHERE user = ?`
+- [ ] BR-59.3 El manifest no se vuelca entero en cada ciclo: `since` o ETag en `/v1/list`, con el ciclo de la app y el test del sync actualizados
+- [ ] BR-59.4 Medir la tanda antes y después con `d1QueriesAdaptiveGroups` y dejar las cifras en `CHANGELOG.md`
+
+Registro:
+- 2027-01-02 · Lista · correo de Cloudflare «D1 operations are nearing the daily cap»: el 1-ene se leyeron 4,62 M de 5 M filas y tres consultas suman el 95 % · hermes
+
+Contexto:
+
+El 1-ene-2027 la base `bookreader-sync` leyó **4.621.309 filas** de un tope gratuito de 5 M al día (escritas, 25.521 de 100 k; 37.178 consultas para 25.481 peticiones) y Cloudflare mandó el aviso. Fue un día de pruebas con la licencia de pruebas, que escribe en la biblioteca real (1.077 objetos): 1.334 inserciones de blob y 1.318 lecturas del manifest. El 29-dic ya pasó algo parecido (3,74 M).
+
+- **`reserve()`** (`workers/sync/src/index.js`): el `INSERT INTO blobs` con la guarda de cuota suma `size` de `blobs` por persona y tipo **y de la tabla entera** (todos los usuarios) en cada intento: 1.334 intentos → 2.498.226 filas (54 %). Crece con la tabla y la paga también el intento que no inserta.
+- **Espacio usado** (el aviso de BR-55): `SELECT kind, state, SUM(size) … FROM blobs WHERE user = ? GROUP BY kind, state`, 462 veces → 927.608 filas (20 %).
+- **Manifest**: `SELECT path, name, etag, size, kind, updated_at FROM objects WHERE user = ?`, 1.318 veces → 899.486 filas (19,5 %); con la biblioteca llena son unas 700 filas por sincronización.
+- **Recuento**: `COUNT(*) FROM objects WHERE user = ?`, 209 veces → 195.914 filas (4 %).
+
+Al llegar al tope, D1 deja de responder hasta las 00:00 UTC y se caen el sync y el MCP. El arreglo es la consulta, no el tráfico de pruebas, y los topes por persona y del servicio siguen igual.
 
 ## Idea
 
