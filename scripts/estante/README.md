@@ -36,11 +36,15 @@ que traduce la cámara a CSS; necesita las mismas texturas (`get.py`) y se ejecu
 
   El último paso escribe los WebP, `huecos.json` y el bloque `camara:ini … camara:fin` de `portada.css`.
   Si se mueve la cámara hay que repetirlo: sin eso el texto deja de caer en la página.
-- **Capas** (`capas.py`). `node impresos.js` pinta la hoja, la nota y la tarjeta; luego 36 fotogramas con cámara
-  fija. A la web solo va lo que cambia respecto a la mesa.
+- **Capas** (`capas.py`). `node impresos.js` pinta la hoja, la nota y la tarjeta. La web no lleva los
+  fotogramas: mueve piezas sueltas con la misma cámara y las mismas poses, escritas en
+  `assets/landing/portada/capas-escena.js` (si cambia `capas.py`, cambia ese fichero). Hacen falta la mesa
+  y cuatro fotogramas:
 
       python capas.py f_c 2200 64 base
-      python capas.py f_c 2200 44 lote:1:36
+      for n in 1 3 12 30 36; do python capas.py f_c 2200 44 lote:$n:$n; done
       node capas-a-web.js . f_c
+      node capas-piezas.js ./f_c_NN.png
 
+  `capas-piezas.js` imprime el sitio del rotulador (`ROTULADOR`), y `frase*.json` es `FRASE`.
   Para ver un instante suelto: `python capas.py x 900 12 0.1,0.58,1`.

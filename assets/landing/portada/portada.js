@@ -1,4 +1,5 @@
 import { LENGUA, T } from './textos.js?v=20270102a';
+import * as E from './capas-escena.js?v=20270102a';
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const quieto = document.documentElement.classList.contains('quieto');
 const lim = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
@@ -117,55 +118,68 @@ let torre = null;
 const estado = (el, ya, fue) => { el.classList.toggle('ya', ya); if (fue !== undefined) el.classList.toggle('fue', fue); };
 
 /* ---- Las capas: avanzan solas, sin mirar el scroll ---- */
-// Rotulador, nota, hilos y tarjeta: 36 fotogramas. Se bajan todos, pero solo se tienen decodificados los que
-// vienen ahora (fuera del hilo principal): decodificar al pintar daba tirones, y los 36 a la vez son cientos de MB.
+// Rotulador, nota, hilos y tarjeta son piezas sueltas que se mueven con transform por el mismo camino y con la
+// misma cámara que el render (capas-escena.js). Nada de fotogramas: ni tirones ni dos posiciones a la vez.
 (function capas() {
-  const N = 36, zona = $('.capas'), c = $('#toma'), g = c.getContext('2d'), boton = $('.pausa', zona), VENTANA = 5;
-  // [segundo, fotograma]: donde se repite el fotograma, la escena está quieta y se lee.
-  const GUION = [[0, 0], [0.8, 0], [3.2, 6], [4.4, 11], [6.5, 11], [8.6, 20], [12.5, 20], [14.8, 29], [17, 29], [18.4, 35], [23.5, 35]];
-  const FIN = GUION[GUION.length - 1][0], PASO2 = 6.5, PASO3 = 12.5, FUNDE = 0.5;
-  let t = 0, corre = 0, previo = 0, visto = '', v = '', aLaVista = false, pausada = false, fotos = [], listas = new Map();
-  const fotograma = (s) => { const i = GUION.findIndex((q) => q[0] > s); if (i < 0) return N - 1; const [t0, a] = GUION[i - 1], [t1, b] = GUION[i]; return a + (b - a) * suave((s - t0) / (t1 - t0)); };
-  // Entre dos fotogramas, fundido: con «lighter» los dos pesos suman uno y no queda el de debajo.
-  const pinta1 = (f) => {
-    const i = Math.floor(f), k = Math.round((f - i) * 20) / 20, clave = `${i}:${k}`; if (clave === visto) return;
-    const a = listas.get(i)?.m, b = k ? listas.get(i + 1)?.m : null; if (!a || (k && !b)) return; visto = clave;
-    if (c.width !== a.width) { c.width = a.width; c.height = a.height; }
-    g.clearRect(0, 0, c.width, c.height); g.globalCompositeOperation = 'lighter'; g.globalAlpha = 1 - k; g.drawImage(a, 0, 0, c.width, c.height);
-    if (b) { g.globalAlpha = k; g.drawImage(b, 0, 0, c.width, c.height); }
-    g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
-  };
-  // Deja decodificados el fotograma actual, los siguientes y el primero (para volver a empezar); suelta el resto.
-  const prepara = () => {
-    const i = Math.floor(fotograma(t)), quiero = new Set(quieto ? [N - 1] : [0, ...Array.from({ length: VENTANA }, (_, k) => Math.min(N - 1, i + k))]);
-    for (const [j, x] of listas) if (!quiero.has(j)) { x.m?.close(); listas.delete(j); }
-    for (const j of quiero) {
-      if (!fotos[j] || listas.has(j)) continue; const x = {}; listas.set(j, x);
-      createImageBitmap(fotos[j]).then((m) => { if (listas.get(j) !== x) return m.close(); x.m = m; pinta1(quieto ? N - 1 : fotograma(t)); }).catch(() => {});
-    }
+  const zona = $('.capas'), toma = $('#toma'), boton = $('.pausa', zona), base = new URL(T.capas, import.meta.url).href;
+  // [segundo, p]: donde se repite p, la escena está quieta y se lee.
+  const GUION = [[0, 0], [0.3, 0], [3, 6], [4.4, 11], [6.5, 11], [8.6, 20], [12.5, 20], [14.8, 29], [17, 29], [18.4, 35], [23.5, 35]].map(([s, f]) => [s, f / 35]);
+  const FIN = GUION[GUION.length - 1][0], PASO2 = 6.5, PASO3 = 12.5, SALIDA = 0.9;
+  let t = 0, corre = 0, previo = 0, visto = '', ancho = 0, listas = false, aLaVista = false, pausada = false;
+  const momento = (s) => { const i = GUION.findIndex((q) => q[0] > s); if (i < 0) return 1; const [t0, a] = GUION[i - 1], [t1, b] = GUION[i]; return a + (b - a) * suave((s - t0) / (t1 - t0)); };
+
+  const nueva = (clase, w, h, padre = capa) => { const e = document.createElement('div'); e.className = clase; e.style.width = `${w}px`; e.style.height = `${h}px`; padre.append(e); return e; };
+  const imagenes = [], foto = (nombre, padre) => { const m = document.createElement('img'); m.alt = ''; imagenes.push([m, `${base}${nombre}.webp`]); padre.append(m); return m; };
+  const capa = document.createElement('div'); capa.className = 'capa'; // lo que se mueve; al acabar el ciclo sale por la derecha
+  foto('hoja', toma).className = 'hoja';
+  const m = E.marca(LENGUA), R = E.ROTULADOR[LENGUA], mide2 = ([a, b]) => [a * E.PXCM, b * E.PXCM];
+  const marca = nueva('pieza', m.w, m.h, toma), borra = nueva('borra', m.w, m.h, marca), ventana = nueva('ventana', m.w, m.h, borra), tinta = foto('marca', ventana);
+  toma.append(capa);
+  const sNota = nueva('pieza sombra', ...mide2(E.NOTA)), sCarta = nueva('pieza sombra redonda', ...mide2(E.CARTA)), sRot = nueva('pieza sombra raya', 100, 1);
+  const hilos = [0, 1].map(() => nueva('pieza hilo', 100, 1));
+  const nota = nueva('pieza', E.NOTA[0] * E.PXCM, (E.NOTA[1] - 0.22) * E.PXCM); foto('nota', nota);
+  const rot = nueva('pieza', R.w, R.h); foto('rotulador', rot);
+  const [cara, dorso] = ['cara', 'dorso'].map((n) => { const e = nueva('pieza redonda', ...mide2(E.CARTA)); foto(n, e); nueva('luz', ...mide2(E.CARTA), e); return e; });
+
+  const pon = (e, transform, ve) => { e.style.opacity = ve; if (ve) e.style.transform = transform; };
+  const plana = (e, plano, ve) => pon(e, ve ? E.matriz(E.homografia(plano, ancho)) : '', ve);
+  // Una barra de 100×1 tendida entre dos puntos de la foto.
+  const tiende = (e, a, b, grueso, ve) => pon(e, `translate(${a[0]}px,${a[1]}px) rotate(${Math.atan2(b[1] - a[1], b[0] - a[0])}rad) scale(${Math.hypot(b[0] - a[0], b[1] - a[1]) / 100},${grueso}) translateY(-.5px)`, ve);
+  // Cuanto más alto, menos sombra: así crece al acercarse en vez de aparecer de golpe.
+  const sombreado = (alto) => 0.16 * lim((12.5 - alto) / 6);
+  const dibuja = (p) => {
+    const entra = quieto ? 0 : 1 - suave(t / 0.9); // al empezar, el rotulador viene de fuera
+    const clave = `${p}:${ancho}:${entra}`; if (clave === visto || !ancho) return; visto = clave;
+    const q = E.pose(p, LENGUA), k = ancho / E.ANCHO, pj = (P) => E.proyecta(P, ancho);
+    plana(marca, m, q.tinta ? 1 : 0); ventana.style.transform = `translateX(${(q.tinta - 1) * m.w}px)`; tinta.style.transform = `translateX(${(1 - q.tinta) * m.w}px)`;
+    plana(nota, q.nota, q.nota.ve); plana(sNota, E.sombra(q.nota), q.nota.ve * sombreado(q.nota.alto));
+    const c = q.carta; plana(cara, c.cara, c.delante ? c.ve : 0); plana(dorso, c.dorso, c.delante ? 0 : c.ve); plana(sCarta, E.sombra(c.sombraDe), c.ve * sombreado(c.alto));
+    const sombrea = String(lim((E.pose(c.delante ? 0.83 : 1, LENGUA).carta.luz - c.luz) * 0.5, 0, 0.3)); $('.luz', cara).style.opacity = $('.luz', dorso).style.opacity = sombrea;
+    q.hilos.forEach((h, i) => tiende(hilos[i], pj(h.a), pj(h.b), ancho * 0.003, h.ve));
+    const { tip, fin, ve } = q.rot, a = E.proyecta(tip, E.ANCHO), b = E.proyecta(fin, E.ANCHO), [x0, y0] = R.punta, [x1, y1] = R.fin;
+    pon(rot, `translateX(${entra * ancho * 0.12}px) scale(${k}) translate(${a[0]}px,${a[1]}px) rotate(${Math.atan2(b[1] - a[1], b[0] - a[0]) - Math.atan2(y1 - y0, x1 - x0)}rad) scale(${Math.hypot(b[0] - a[0], b[1] - a[1]) / Math.hypot(x1 - x0, y1 - y0)}) translate(${R.x - x0}px,${R.y - y0}px)`, ve);
+    tiende(sRot, pj(E.alSuelo(tip)), pj(E.alSuelo(fin)), ancho * 0.024, ve * 0.16);
   };
   const pinta = () => {
-    const f = fotograma(t), n = t < PASO2 ? 0 : t < PASO3 ? 1 : 2; pasos.forEach((e, i) => estado(e, i === n, i < n));
-    pinta1(f); c.style.opacity = String(lim((FIN - t) / FUNDE)); prepara();
+    const n = t < PASO2 ? 0 : t < PASO3 ? 1 : 2; pasos.forEach((e, i) => estado(e, i === n, i < n));
+    // Al acabar, las piezas salen por la derecha y la marca se borra: queda la hoja, que es como empieza.
+    const sale = suave((t - (FIN - SALIDA)) / SALIDA); capa.style.transform = `translateX(${sale * ancho * 0.55}px)`; borra.style.opacity = String(1 - sale); dibuja(momento(t));
   };
   const tic = (ahora) => {
     const d = lim(ahora - previo, 0, 50) / 1000; previo = ahora; // el primer fotograma puede venir fechado antes del arranque
-    // Sin el fotograma que toca (red lenta), se espera en vez de saltárselo.
-    const s = t + d >= FIN ? 0 : t + d, f = fotograma(s); if (listas.get(Math.floor(f))?.m && listas.get(Math.ceil(f))?.m) { t = s; pinta(); } else prepara();
+    if (listas) { t = t + d >= FIN ? 0 : t + d; pinta(); }
     corre = requestAnimationFrame(tic);
   };
   const revisa = () => {
     const va = aLaVista && !pausada && !document.hidden && !quieto;
     if (va && !corre) { previo = performance.now(); corre = requestAnimationFrame(tic); } else if (!va && corre) { cancelAnimationFrame(corre); corre = 0; }
   };
-  const carga = async () => {
-    const w = pantalla.matches ? 'movil' : 'ancha'; if (v === w) return; v = w; const base = new URL(T.capas, import.meta.url).href;
-    for (const x of listas.values()) x.m?.close(); listas = new Map(); fotos = []; visto = '';
-    const pide1 = async (i) => { const m = await fetch(`${base}${w}-${String(i + 1).padStart(2, '0')}.webp`).then((x) => (x.ok ? x.blob() : null)).catch(() => null); if (v !== w || !m) return; fotos[i] = m; prepara(); };
-    const resto = quieto ? [N - 1] : [...Array(N).keys()]; await Promise.all([0, 1, 2, 3].map(async () => { while (resto.length) await pide1(resto.shift()); }));
-    if (v === w && !quieto) for (let i = 1; i < N; i++) fotos[i] ||= fotos[i - 1]; // uno que no baja no para la escena
-  };
-  new IntersectionObserver(([e], o) => { if (e.isIntersecting) { o.disconnect(); carga(); pantalla.addEventListener('change', carga); } }, { rootMargin: '90% 0px' }).observe(zona);
+  const repinta = () => { visto = ''; if (!listas) return; if (quieto) dibuja(1); else pinta(); };
+  new ResizeObserver(([e]) => { ancho = e.contentRect.width; repinta(); }).observe(toma);
+  new IntersectionObserver(async ([e], o) => {
+    if (!e.isIntersecting) return; o.disconnect();
+    await Promise.all(imagenes.map(([m, src]) => { m.src = src; return m.decode().catch(() => {}); })); listas = true; toma.classList.add('listas'); repinta();
+  }, { rootMargin: '0px 0px -1px 0px' }).observe(zona); // cuando asoma: pesan poco y llegan antes de que arranque
   if (quieto) return;
   pasos.forEach((e, i) => estado(e, i === 0, false));
   boton.hidden = false;
@@ -186,7 +200,7 @@ const PINTA = {
 let pide = false, antes = 0;
 function pinta() {
   pide = false; const H = innerHeight, y = scrollY;
-  for (const k in escenas) { const b = escenas[k].getBoundingClientRect(); if (b.bottom < -H * 0.3 || b.top > H * 1.3) { if (k === 'torre') torre?.activa(false); continue; } if (k === 'torre') torre?.activa(b.bottom > 0 && b.top < H); if (!quieto) PINTA[k](lim(-b.top / Math.max(1, b.height - H))); }
+  for (const k in escenas) { const b = escenas[k].getBoundingClientRect(); if (b.bottom < -H * 0.3 || b.top > H * 1.3) { if (k === 'torre') torre?.activa(false); continue; } if (k === 'torre') torre?.activa(b.bottom > 1 && b.top < H - 1); if (!quieto) PINTA[k](lim(-b.top / Math.max(1, b.height - H))); }
   const cx = (el) => { const b = el.getBoundingClientRect(); return b.top <= 40 && b.bottom > 40; };
   barra.classList.toggle('noche', cx(escenas.torre) || cx(escenas.olvido) || cx($('.examen')) || cx($('.plus')));
   if (Math.abs(y - antes) > 6) { barra.classList.toggle('esconde', y > antes && y > 120); antes = y; }

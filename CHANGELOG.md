@@ -6,10 +6,13 @@ Los IDs (`E*`, `F*`, `T*`, `B*`) se conservan para trazar con el histórico de g
 
 ## 2027-01-02 — La portada: «Pregunta sin levantar la vista» avanza sola
 
-- La sección de las capas ya no se mueve con el scroll (iba a tirones): corre con su propio reloj, un ciclo de 23,5 s,
-  con fundido entre fotogramas. Se para fuera de pantalla y con la pestaña oculta, y tiene botón de pausa. Ya no
+- La sección de las capas ya no se mueve con el scroll (iba a tirones): corre con su propio reloj, un ciclo de 23,5 s.
+  Los 36 fotogramas se cambian por piezas sueltas que se mueven con `transform` (`capas-escena.js`): movimiento
+  continuo y de unos 2-5 MB a unos 0,3.
+  Se para fuera de pantalla y con la pestaña oculta, y tiene botón de pausa. Ya no
   retiene el scroll ni reserva altura.
-- Con movimiento reducido se ve el último fotograma y los tres textos; sin JavaScript, los textos uno debajo de otro.
+- La torre 3D ya no se despierta cuando solo toca el borde de la pantalla.
+- Con movimiento reducido se ve el estado final y los tres textos; sin JavaScript, los textos uno debajo de otro.
 - Test: `tests/landing-capas.spec.ts`.
 
 ## 2027-01-02 — «Estudiar todo» anuncia lo que de verdad sale

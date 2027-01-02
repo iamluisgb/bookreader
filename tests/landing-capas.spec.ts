@@ -3,7 +3,8 @@ import { test, expect, type Page } from '@playwright/test';
 // ni la mueve ni la retiene. Se mueve más de 5 s, así que se puede pausar (WCAG 2.2.2).
 const BASE = 'http://localhost:8899';
 const paso = (page: Page) => page.locator('.capas .paso').evaluateAll((l) => l.findIndex((e) => e.classList.contains('ya')));
-const foto = (page: Page) => page.locator('#toma').evaluate((c: HTMLCanvasElement) => c.toDataURL());
+// La postura de todas las piezas: si no cambia, la escena está quieta.
+const foto = (page: Page) => page.locator('#toma').evaluate((e) => [...e.querySelectorAll<HTMLElement>('.capa, .pieza')].map((x) => x.style.cssText).join('|'));
 const aLaSeccion = (page: Page, mas = 0) => page.locator('.capas').evaluate((e, mas) => scrollTo({ top: e.getBoundingClientRect().top + scrollY + mas, behavior: 'instant' as ScrollBehavior }), mas);
 async function abre(page: Page, ruta: string) {
   await page.clock.install();
@@ -67,11 +68,11 @@ test('con la pestaña oculta se para', async ({ page }) => {
 
 test('con movimiento reducido: estado final, los tres textos y sin botón', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  const pedidas: string[] = [];
-  page.on('request', (r) => { const m = /capas\/\w+-(\d\d)\.webp/.exec(r.url()); if (m) pedidas.push(m[1]); });
   await page.goto(BASE + '/es/?lang=es');
   await page.locator('.capas').scrollIntoViewIfNeeded();
-  await expect.poll(() => pedidas).toEqual(['36']);
+  // El estado final: la tarjeta por el dorso y la frase marcada.
+  await expect(page.locator('#toma img[src$="dorso.webp"]').locator('..')).toHaveCSS('opacity', '1');
+  await expect(page.locator('#toma img[src$="cara.webp"]').locator('..')).toHaveCSS('opacity', '0');
   await expect(page.locator('.capas .pausa')).toBeHidden();
   for (const p of await page.locator('.capas .paso').all()) await expect(p).toHaveCSS('opacity', '1');
 });
@@ -86,4 +87,23 @@ test.describe('sin JavaScript', () => {
     for (const p of await page.locator('.capas .paso').all()) { await expect(p).toBeVisible(); cajas.push((await p.boundingBox())!); }
     for (let i = 1; i < cajas.length; i++) expect(cajas[i].y).toBeGreaterThanOrEqual(cajas[i - 1].y + cajas[i - 1].height);
   });
+});
+
+// Los 36 fotogramas daban tirones (y, fundidos, dos rotuladores a la vez): son piezas que se mueven.
+test('cada cosa es una sola pieza, se mueve en cada cuadro y no baja nada hasta acercarse', async ({ page }) => {
+  const pedidas: string[] = [];
+  page.on('request', (r) => { const m = /capas\/([\w-]+)\.webp/.exec(r.url()); if (m && !m[1].endsWith('mesa')) pedidas.push(m[1]); });
+  await page.clock.install();
+  await page.goto(BASE + '/es/?lang=es');
+  await page.waitForTimeout(800);
+  expect(pedidas).toEqual([]);
+  await aLaSeccion(page);
+  await expect.poll(() => pedidas.slice().sort()).toEqual(['cara', 'dorso', 'hoja', 'marca', 'nota', 'rotulador']);
+  await expect(page.locator('#toma')).toHaveClass(/listas/);
+  const rot = page.locator('#toma img[src$="rotulador.webp"]').locator('..'), sitios = new Set<string>();
+  await asienta(page);
+  await avanza(page, 1);
+  for (let i = 0; i < 15; i++) { await page.clock.runFor(34); sitios.add(await rot.evaluate((e) => (e as HTMLElement).style.transform)); }
+  expect(sitios.size).toBeGreaterThan(12);
+  for (const n of ['nota', 'rotulador', 'cara', 'dorso']) await expect(page.locator(`#toma img[src$="${n}.webp"]`)).toHaveCount(1);
 });
