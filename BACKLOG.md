@@ -19,6 +19,26 @@ Cada ficha conserva en `Contexto:` el texto antiguo de lo que queda por hacer. U
 
 ## En revisión
 
+### BR-61 · Análisis deja de descartar lectura real
+
+- Estado: En revisión
+- Hecha cuando: en producción, leer en doble página en un PC con letra pequeña suma en Análisis; volver una página atrás, cambiar de app a media página, la primera página de un PDF y recargar no restan lo leído; y el libro abierto sin nadie delante sigue sin sumar.
+- Esfuerzo: M
+
+Tareas:
+- [x] BR-61.1 El paso máximo y el techo de silencio siguen a lo que cabe en pantalla (2027-01-02)
+- [x] BR-61.2 Un tramo rápido se juzga con los anteriores, y volver atrás cuenta su tiempo (2027-01-02)
+- [x] BR-61.3 La primera página de un PDF se ancla, y restaurar la posición al recargar no es un salto (2027-01-02)
+- [ ] BR-61.4 Desplegar y comprobarlo en un móvil, una tableta y un PC reales (iOS incluido)
+- [ ] BR-61.5 Decidir qué hacer con las tres páginas de consulta tras un salto y con las pausas largas
+
+Registro:
+- 2027-01-02 · En revisión · medido con reloj simulado y en Chromium; PR hecho, sin desplegar · claude (worker)
+
+Contexto:
+
+El registro juzgaba el ritmo con la unidad nominal (localización de EPUB, página media del PDF). En pantallas anchas una vuelta de página pasa de 4 localizaciones y se tomaba por un salto. Lo descartado no se guardó, así que no se puede recuperar. No cambia qué significa la cifra: sigue siendo tiempo real entre vueltas de página a ritmo plausible. BR-61.5 sí la cambiaría. Aparte, visto al medir: abrir un EPUB con la posición llegada de otro aparato la vuelve a sellar sin haber leído.
+
 ## Bloqueada
 
 ### BR-1 · Decidir con datos cuánto texto del libro recibe el agente
