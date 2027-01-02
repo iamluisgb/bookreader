@@ -1,7 +1,7 @@
 # Backlog — BookReader
 
 Prefijo: BR
-Siguiente código: BR-65
+Siguiente código: BR-67
 Quirón: bookreader, biblioteca-lista-para-agentes, cobrar-plus-y-pro, distribucion-bookreader-90-dias
 Norma: docs/backlog-y-features.md del repo quiron
 
@@ -18,6 +18,23 @@ Cada ficha conserva en `Contexto:` el texto antiguo de lo que queda por hacer. U
 ## En curso
 
 ## En revisión
+
+### BR-65 · La web no enseña cubiertas de editorial
+
+- Estado: En revisión
+- Hecha cuando: en producción, ni la web ni la ayuda sirven cubiertas de editorial.
+- Esfuerzo: M
+
+Tareas:
+- [x] BR-65.1 Borrar las cubiertas sin uso y dibujar las del perfil de pruebas (2027-01-02)
+- [x] BR-65.2 Rehacer las capturas de la ayuda con libros de dominio público (2027-01-02)
+
+Registro:
+- 2027-01-02 · En revisión · PR hecho · claude (worker)
+
+Contexto:
+
+El perfil público de cada lector queda fuera: enseña la portada que la app saca de sus libros, y por decisión del 2027-01-02 se queda como está.
 
 ## Bloqueada
 
