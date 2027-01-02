@@ -80,7 +80,7 @@ test('leer a ritmo humano suma tiempo y palabras; barrer no suma nada', async ({
   expect(res.barrido).toBeNull();          // pasar páginas rápido no es haber leído
 });
 
-test('tras un salto hay modo consulta: los primeros tramos no cuentan', async ({ page }) => {
+test('tras un salto hay modo consulta: lo guardado cuenta al encadenar tres tramos', async ({ page }) => {
   await page.goto('/');
   const res = await page.evaluate(async (book) => {
     const RL = await import('/js/reading-log.js');
@@ -88,7 +88,7 @@ test('tras un salto hay modo consulta: los primeros tramos no cuentan', async ({
     await RL.startBook('libro-consulta', book);
     RL.position(10, t0);
     RL.markJump();                          // salto desde el índice a la unidad 500
-    // Seis tramos de lectura legítima: los tres primeros los devora la consulta.
+    // Seis tramos de lectura legítima: la consulta los retiene hasta el tercero.
     for (let i = 0; i <= 6; i++) RL.position(500 + i, t0 + 1000 + i * 40000);
     RL.endBook(t0 + 1000 + 6 * 40000);
     await RL.flush();
@@ -96,8 +96,8 @@ test('tras un salto hay modo consulta: los primeros tramos no cuentan', async ({
     return s.books['libro-consulta'];
   }, BOOK);
 
-  expect(res.units).toBe(3);               // 6 tramos − 3 de consulta
-  expect(res.ms).toBe(3 * 40000);
+  expect(res.units).toBe(6);
+  expect(res.ms).toBe(6 * 40000);
 });
 
 test('rastrear el capítulo a saltos no suma ni un minuto', async ({ page }) => {
@@ -144,11 +144,11 @@ test('releer no multiplica lo leído, pero el tiempo sigue contando', async ({ p
     return s.books['libro-releido'];
   }, BOOK);
 
-  // Unidades 10..18 son 8 tramos; 3 se los come la consulta → 5 contados, de los cuales
-  // sólo 14..18 (4) son nuevos respecto a la primera pasada... el tiempo, en cambio, suma.
+  // Unidades 10..18 son 8 tramos, de los cuales sólo 14..17 (4) son nuevos respecto a la
+  // primera pasada... el tiempo, en cambio, suma entero.
   expect(res.units).toBe(8);                       // 4 de la primera pasada + 4 nuevas
   expect(res.words).toBe(8 * 205);                 // nunca 4+5 unidades de palabras
-  expect(res.ms).toBe(4 * 40000 + 5 * 40000);      // releer sí cuesta tiempo
+  expect(res.ms).toBe(4 * 40000 + 8 * 40000);      // releer sí cuesta tiempo
 });
 
 // El cableado: el lector tiene que ENTREGAR el índice de localización junto al %. Sin él

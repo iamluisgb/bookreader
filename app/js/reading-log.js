@@ -16,9 +16,16 @@
 // El segundo signo es más fuerte que cualquier umbral y sale gratis: el ORIGEN del
 // movimiento. Los lectores avisan con markJump() cuando la posición cambió por índice,
 // búsqueda, marcador, barra de progreso o cita del agente — no por pasar página. Tras un
-// salto el lector entra en modo CONSULTA y no suma hasta encadenar CONSULT_STEPS tramos
-// contiguos a ritmo plausible: es justo el caso de "busco algo y doy vueltas por el
-// capítulo". Quien salta a un marcador y se pone a leer recupera el conteo en tres tramos.
+// salto el lector entra en modo CONSULTA: los tramos plausibles se GUARDAN sin sumar. Si se
+// encadenan CONSULT_STEPS, era lectura y se acreditan todos; si antes hay otro salto, un
+// barrido, una ausencia o se suelta el libro, se tiran. Es justo el caso de "busco algo y doy
+// vueltas por el capítulo" (suma cero) frente a quien salta a un marcador y se pone a leer
+// (lo cuenta entero).
+//
+// Lo guardado vive solo en memoria. Salir de la app un momento no lo pierde (el tiempo fuera
+// no cuenta nunca); más de IDLE_MAX_MS fuera es una ausencia. Si el sistema mata la pestaña
+// (iOS), se pierden esos tramos: persistirlos obligaría a decidir a ciegas al reabrir si
+// aquello acabó en lectura, y como mucho son unas páginas.
 //
 // La unidad es una vara gruesa: en un móvil caben dos pantallas en una localización, en un
 // monitor una pantalla son cinco, y en PDF se usa la media del libro para páginas que no lo
@@ -58,9 +65,8 @@ const IDLE_MS = 2 * 60 * 1000;
 // Techo duro: por muchos cientos de palabras que tenga la unidad, un silencio mayor que
 // esto ya no es «leer despacio», es haber dejado el libro abierto. Acota la inflación.
 const IDLE_MAX_MS = 10 * 60 * 1000;
-// Tramos contiguos y a ritmo plausible que hay que encadenar tras un salto para volver a
-// contar. Cuesta hasta tres "páginas" de lectura legítima por salto; a cambio, rastrear un
-// capítulo entero a base de saltos no suma ni un minuto.
+// Tramos contiguos y a ritmo plausible que hay que encadenar tras un salto para que lo
+// leído desde él cuente. Rastrear un capítulo entero a base de saltos no suma ni un minuto.
 const CONSULT_STEPS = 3;
 // Unidades de lectura anterior con las que se contrasta un tramo que a solas pasa de MAX_WPM:
 // el error de contar en unidades enteras (±1) se promedia; un barrido de verdad llena la
@@ -84,6 +90,8 @@ let anchor = null;        // { unit, t } — inicio del tramo abierto
 let lastUnit = 0;
 let lastEventAt = 0;      // última señal de vida (vuelta de página, aunque no mueva la unidad)
 let consult = 0;          // tramos que faltan para salir del modo consulta
+let held = [];            // tramos leídos en consulta, { from, to, ms, at }, aún sin acreditar
+let hiddenAt = 0;         // cuándo se ocultó la app (0 = a la vista)
 let credited = null;      // Set de unidades ya contadas (libro actual, día actual)
 let creditedDay = null;
 let pending = new Map();  // día -> { [bookId]: { ms, words, units: Set } }
@@ -199,9 +207,11 @@ function judge(to, now, maxStep = maxStepNow()) {
   if (verdict === 'skim' && dt >= PACE_MIN_MS) {
     const units = recent.reduce((n, r) => n + r.step, step);
     const ms = recent.reduce((n, r) => n + r.ms, dt);
-    if ((units * book.unitWords) / (ms / 60000) <= MAX_WPM) verdict = 'read';
+    // 'rescued' cuenta como lectura, pero no acerca la salida de la consulta: si no, una
+    // página y dos pasadas deprisa bastarían para dar por leído lo que se estaba buscando.
+    if ((units * book.unitWords) / (ms / 60000) <= MAX_WPM) verdict = 'rescued';
   }
-  if (verdict === 'read' || verdict === 'skim') {
+  if (verdict === 'read' || verdict === 'rescued' || verdict === 'skim') {
     recent.push({ step, ms: dt });
     while (recent.reduce((n, r) => n + r.step, 0) - recent[0].step >= PACE_UNITS) recent.shift();
   } else if (verdict !== 'hold') {
@@ -225,6 +235,8 @@ export function startBook(id, { unitWords = FALLBACK_UNIT_WORDS, maxStep = 4 } =
   lastUnit = 0;
   lastEventAt = 0;
   consult = 0;
+  held = [];
+  hiddenAt = 0;
   screen = 0;
   recent = [];
   credited = null;
@@ -243,6 +255,7 @@ export function endBook(now = Date.now()) {
   if (book) closeOpenSpan(now);
   book = null;
   anchor = null;
+  held = [];
   credited = null;
   creditedDay = null;
   return flush();
@@ -254,6 +267,7 @@ export function markJump() {
   if (!book) return;
   anchor = null;              // el tramo en curso muere aquí: no se sabe qué se leyó
   recent = [];
+  held = [];
   consult = CONSULT_STEPS;
 }
 
@@ -275,13 +289,25 @@ export function position(unit, now = Date.now(), spanned = 0) {
   // vida (por eso lastEventAt se refresca justo antes de salir).
   if (verdict === 'hold') return;
 
-  if (verdict === 'read') {
-    // En consulta el tramo es plausible pero todavía no cuenta: solo acerca la salida (y
-    // volver atrás no la acerca).
-    if (consult > 0) { if (!back) consult--; }
-    else creditSpan(anchor.unit, to, now - anchor.t, now);
+  if (verdict === 'read' || verdict === 'rescued') {
+    const span = { from: anchor.unit, to, ms: now - anchor.t, at: now };
+    if (consult === 0) creditSpan(span);
+    else {
+      held.push(span);
+      // Volver atrás no acerca la salida. Al salir se acredita todo lo guardado, cada tramo
+      // con el día en que acabó.
+      if (verdict === 'read' && !back && --consult === 0) { held.forEach(creditSpan); held = []; }
+    }
+  } else {
+    dropHeld();
   }
   anchor = { unit, t: now };
+}
+
+// Se rompió la cadena tras un salto: lo guardado no era lectura seguida.
+function dropHeld() {
+  held = [];
+  if (consult > 0) consult = CONSULT_STEPS;
 }
 
 // El tramo abierto al cerrar (libro, pestaña): no hay unidad siguiente con la que medir,
@@ -289,14 +315,20 @@ export function position(unit, now = Date.now(), spanned = 0) {
 function closeOpenSpan(now) {
   if (!anchor) return;
   const verdict = judge(anchor.unit + 1, now);
-  if (verdict === 'read' && consult === 0) creditSpan(anchor.unit, anchor.unit + 1, now - anchor.t, now);
+  if (verdict === 'read' || verdict === 'rescued') {
+    const span = { from: anchor.unit, to: anchor.unit + 1, ms: now - anchor.t, at: now };
+    // Sin vuelta de página no se acerca la salida de la consulta.
+    if (consult === 0) creditSpan(span); else held.push(span);
+  } else if (verdict === 'idle') {
+    dropHeld();
+  }
   anchor = null;
 }
 
 // ---- Acumulación -----------------------------------------------------------
 
-function creditSpan(from, to, ms, now) {
-  const day = dayKey(now);
+function creditSpan({ from, to, ms, at }) {
+  const day = dayKey(at);
   if (creditedDay !== day) { credited = new Set(); creditedDay = day; }
   let fresh = 0;
   for (let u = from; u < to; u++) {
@@ -420,8 +452,12 @@ export async function summaryBetween(from, to) {
 if (typeof document !== 'undefined') {
   document.addEventListener('visibilitychange', () => {
     if (!book) return;
-    if (document.visibilityState === 'hidden') { closeOpenSpan(Date.now()); flush(); }
-    else if (lastUnit > 0) { anchor = { unit: lastUnit, t: Date.now() }; lastEventAt = Date.now(); }
+    if (document.visibilityState === 'hidden') { hiddenAt = Date.now(); closeOpenSpan(hiddenAt); flush(); }
+    else {
+      if (hiddenAt && Date.now() - hiddenAt > IDLE_MAX_MS) dropHeld();
+      hiddenAt = 0;
+      if (lastUnit > 0) { anchor = { unit: lastUnit, t: Date.now() }; lastEventAt = Date.now(); }
+    }
   });
   // iOS mata la pestaña sin pasar por visibilitychange (ver el comentario gemelo en
   // epub-reader.js): `pagehide` es el único corte fiable ahí.
