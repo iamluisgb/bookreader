@@ -4,6 +4,29 @@ Registro histórico de lo entregado. Lo **pendiente** vive en [`BACKLOG.md`](BAC
 (`P42`, `IA9`…) se busca en su sección «Códigos antiguos».
 Los IDs (`E*`, `F*`, `T*`, `B*`) se conservan para trazar con el histórico de git.
 
+## 2027-01-02 — Análisis deja de descartar lectura real (BR-61)
+
+Análisis contaba menos de lo leído. El registro juzgaba cada tramo con un tamaño nominal (una localización de EPUB,
+la página media de un PDF) que a menudo no es lo que hay en pantalla.
+
+- En una pantalla ancha, sobre todo en doble página o con letra pequeña, una vuelta de página avanza de 5 a 10
+  localizaciones. El tope eran 4, así que se tomaba por un salto y no contaba. Ahora el tope, y el silencio que se
+  tolera (máximo 10 min, como antes), siguen a lo que cabe en pantalla.
+- Volver una página atrás perdía el tiempo de la página que dejabas.
+- Cambiar de app o bloquear a media página perdía los trozos cortos. Un tramo que a solas parece demasiado rápido se
+  juzga ahora junto con los dos anteriores. Barrer nada más abrir o tras un salto sigue sin contar; barrer justo
+  después de leer puede colar hasta dos pantallas.
+- La primera página de cada sesión de PDF no contaba.
+- Recargar el libro se trataba como un salto y se perdían tres páginas.
+- Tras un salto (índice, marcador, cita, búsqueda, barra) las tres primeras páginas no contaban nunca. Ahora se guardan
+  y, si encadenas tres tramos seguidos, cuentan todas, cada una en su día. Otro salto, un barrido, más de 10 min fuera o
+  cerrar el libro antes las descartan: buscar a saltos sigue sumando cero. Salir de la app un momento no las pierde; si
+  el sistema mata la pestaña (iOS), sí.
+
+Lo ya descartado no se guardó y no se recupera. El libro abierto sin nadie delante sigue sin contar. No cambia el
+descarte del tramo tras una pausa larga.
+Pruebas: [`tests/reading-log-perdidas.spec.ts`](tests/reading-log-perdidas.spec.ts). Service worker v319.
+
 ## 2027-01-02 — La portada: «Pregunta sin levantar la vista» avanza sola
 
 - La sección de las capas ya no se mueve con el scroll (iba a tirones): corre con su propio reloj, un ciclo de 23,5 s.
