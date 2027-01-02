@@ -4,6 +4,14 @@ Registro histórico de lo entregado. Lo **pendiente** vive en [`BACKLOG.md`](BAC
 (`P42`, `IA9`…) se busca en su sección «Códigos antiguos».
 Los IDs (`E*`, `F*`, `T*`, `B*`) se conservan para trazar con el histórico de git.
 
+## 2027-01-02 — Fuera las cubiertas de editorial (BR-65)
+
+- Se borran las imágenes con cubiertas de editorial que nada usaba, incluidas las tres de `assets/landing/covers/` que se
+  seguían sirviendo, y dos prototipos muertos.
+- La ayuda (español e inglés) tiene capturas nuevas de la biblioteca, el repaso y las estanterías, con libros de dominio
+  público. `scripts/capturas.mjs` las reproduce solo con lo que hay en el repo.
+- El perfil de pruebas de `@luis` usa la cubierta dibujada de la app. El perfil público alojado no cambia: queda pendiente.
+
 ## 2027-01-02 — Análisis deja de descartar lectura real (BR-61)
 
 Análisis contaba menos de lo leído. El registro juzgaba cada tramo con un tamaño nominal (una localización de EPUB,
