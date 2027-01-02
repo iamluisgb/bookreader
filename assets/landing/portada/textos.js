@@ -10,7 +10,7 @@ const TEXTOS = {
       'Una comparación del campo. «Mies» es el cereal maduro: hasta una tierra pobre da mucha cosecha si se cultiva y se abona. Esa tierra es «el peor dotado».',
     ],
     queda: 'escultor de su propio cerebro', // lo último que se borra del párrafo
-    numeros: 'es-ES', idioma: (g) => ES[g] || g, torre: 'torre', catalogo: 'muestra/', capas: 'capas/', estante: 'estante/',
+    numeros: 'es-ES', idioma: (g) => ES[g] || g, torre: 'torre', catalogo: 'muestra/', capas: 'capas/', pausar: 'Pausar', reanudar: 'Reanudar', pausarAnim: 'Pausar la animación', reanudarAnim: 'Reanudar la animación', estante: 'estante/',
     leer: 'Leer', leerLibro: (t) => `Leer ${t}`, buscando: 'Buscando…', sinLista: 'No se pudo cargar la lista. Prueba otra vez en un momento.',
     nada: (v) => `Nada con «${v}».`, hay: (n, uno, v) => `${n} ${uno ? 'libro' : 'libros'} con «${v}»`, todos: 'todos',
     porQue: 'Solo hay obras libres de derechos: si el autor murió hace menos de 80 años, casi seguro que no está. Prueba con otro título o con el apellido.',
@@ -29,7 +29,7 @@ const TEXTOS = {
       'Here Holmes is wrong. Memory does not fill up like a room: what fades is mostly what you never go back to. That is what review is for.',
     ],
     queda: 'a little empty attic',
-    numeros: 'en-US', idioma: nombraEn, torre: 'torre-en', catalogo: 'samples/', capas: 'capas-en/', estante: 'estante-en/',
+    numeros: 'en-US', idioma: nombraEn, torre: 'torre-en', catalogo: 'samples/', capas: 'capas-en/', pausar: 'Pause', reanudar: 'Resume', pausarAnim: 'Pause the animation', reanudarAnim: 'Resume the animation', estante: 'estante-en/',
     leer: 'Read', leerLibro: (t) => `Read ${t}`, buscando: 'Searching…', sinLista: 'The list didn’t load. Try again in a moment.',
     nada: (v) => `Nothing for “${v}”.`, hay: (n, uno, v) => `${n} ${uno ? 'book' : 'books'} for “${v}”`, todos: 'all',
     porQue: 'Only works free of copyright are here, so most books by recent authors are missing. Try another title, or the author’s last name.',

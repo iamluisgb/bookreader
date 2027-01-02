@@ -94,7 +94,7 @@ test.describe('portada en español', () => {
     await page.locator('.frase[data-r="0"]').press('Enter');
     await expect(page.locator('#papelito')).toHaveClass(/posado/);
     expect(await pintado('#caida')).toBeGreaterThan(50);
-    await page.locator('.capas').evaluate((e) => scrollTo({ top: e.getBoundingClientRect().top + scrollY + 900, behavior: 'instant' as ScrollBehavior }));
+    await page.locator('.capas').scrollIntoViewIfNeeded();
     await expect.poll(() => pintado('#toma')).toBeGreaterThan(50);
   });
 

@@ -1,4 +1,4 @@
-import { LENGUA, T } from './textos.js?v=20261222f';
+import { LENGUA, T } from './textos.js?v=20270102a';
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const quieto = document.documentElement.classList.contains('quieto');
 const lim = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
@@ -114,31 +114,69 @@ let pos = 0; const palabras = PARRAFO.split(' ').map((w) => {
 const barra = $('#barra'), escenas = Object.fromEntries($$('[data-escena]').map((e) => [e.dataset.escena, e]));
 const pasos = $$('.paso'), t1 = $('.t1'), t2 = $('.t2'), o1 = $('.o1'), o2 = $('.o2');
 let torre = null;
-// Rotulador, nota, hilos y tarjeta: 36 fotogramas. Bajan primero uno de cada seis, así la escena responde
-// enseguida, y luego el resto; mientras falte uno se pinta el más cercano.
-const toma = (() => {
-  const N = 36, c = $('#toma'), g = c.getContext('2d'), fotos = []; let f = 0, meta = 0, ver = -1, corre = false, previo = 0, v = '';
-  const pinta1 = () => {
-    let i = Math.round(f), m = null; for (let d = 0; d < N && !m; d++) m = fotos[i - d] || fotos[i + d] || null;
-    if (!m || m === ver) return; ver = m; g.clearRect(0, 0, c.width, c.height); g.drawImage(m, 0, 0, c.width, c.height);
-  };
-  const paso = (t) => { const d = Math.min(50, t - previo) / 1000; previo = t; f += (meta - f) * (1 - Math.exp(-d * 11)); if (Math.abs(meta - f) < 0.02) f = meta; pinta1(); if (f !== meta) requestAnimationFrame(paso); else corre = false; };
-  const lleva = (p) => { meta = p * (N - 1); if (quieto) { f = meta; pinta1(); } else if (!corre && f !== meta) { corre = true; previo = performance.now(); requestAnimationFrame(paso); } };
-  const carga = async () => {
-    const w = pantalla.matches ? 'movil' : 'ancha'; if (v === w) return; v = w; fotos.length = 0; const base = new URL(T.capas, import.meta.url).href;
-    const pide1 = async (i) => { const m = new Image(); m.src = `${base}${w}-${String(i + 1).padStart(2, '0')}.webp`; await m.decode().catch(() => {}); if (v !== w || !m.naturalWidth) return; if (c.width !== m.naturalWidth) { c.width = m.naturalWidth; c.height = m.naturalHeight; } fotos[i] = m; ver = -1; pinta1(); };
-    const todos = [...Array(N).keys()]; if (quieto) return pide1(Math.round(0.58 * (N - 1)));
-    await Promise.all(todos.filter((i) => i % 6 === 0 || i === N - 1).map(pide1)); const resto = todos.filter((i) => i % 6 && i !== N - 1); await Promise.all([0, 1, 2, 3].map(async () => { while (resto.length) await pide1(resto.shift()); }));
-  };
-  new IntersectionObserver(([e], o) => { if (e.isIntersecting) { o.disconnect(); carga(); pantalla.addEventListener('change', carga); } }, { rootMargin: '90% 0px' }).observe(escenas.capas);
-  return { lleva };
-})();
 const estado = (el, ya, fue) => { el.classList.toggle('ya', ya); if (fue !== undefined) el.classList.toggle('fue', fue); };
+
+/* ---- Las capas: avanzan solas, sin mirar el scroll ---- */
+// Rotulador, nota, hilos y tarjeta: 36 fotogramas. Se bajan todos, pero solo se tienen decodificados los que
+// vienen ahora (fuera del hilo principal): decodificar al pintar daba tirones, y los 36 a la vez son cientos de MB.
+(function capas() {
+  const N = 36, zona = $('.capas'), c = $('#toma'), g = c.getContext('2d'), boton = $('.pausa', zona), VENTANA = 5;
+  // [segundo, fotograma]: donde se repite el fotograma, la escena está quieta y se lee.
+  const GUION = [[0, 0], [0.8, 0], [3.2, 6], [4.4, 11], [6.5, 11], [8.6, 20], [12.5, 20], [14.8, 29], [17, 29], [18.4, 35], [23.5, 35]];
+  const FIN = GUION[GUION.length - 1][0], PASO2 = 6.5, PASO3 = 12.5, FUNDE = 0.5;
+  let t = 0, corre = 0, previo = 0, visto = '', v = '', aLaVista = false, pausada = false, fotos = [], listas = new Map();
+  const fotograma = (s) => { const i = GUION.findIndex((q) => q[0] > s); if (i < 0) return N - 1; const [t0, a] = GUION[i - 1], [t1, b] = GUION[i]; return a + (b - a) * suave((s - t0) / (t1 - t0)); };
+  // Entre dos fotogramas, fundido: con «lighter» los dos pesos suman uno y no queda el de debajo.
+  const pinta1 = (f) => {
+    const i = Math.floor(f), k = Math.round((f - i) * 20) / 20, clave = `${i}:${k}`; if (clave === visto) return;
+    const a = listas.get(i)?.m, b = k ? listas.get(i + 1)?.m : null; if (!a || (k && !b)) return; visto = clave;
+    if (c.width !== a.width) { c.width = a.width; c.height = a.height; }
+    g.clearRect(0, 0, c.width, c.height); g.globalCompositeOperation = 'lighter'; g.globalAlpha = 1 - k; g.drawImage(a, 0, 0, c.width, c.height);
+    if (b) { g.globalAlpha = k; g.drawImage(b, 0, 0, c.width, c.height); }
+    g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+  };
+  // Deja decodificados el fotograma actual, los siguientes y el primero (para volver a empezar); suelta el resto.
+  const prepara = () => {
+    const i = Math.floor(fotograma(t)), quiero = new Set(quieto ? [N - 1] : [0, ...Array.from({ length: VENTANA }, (_, k) => Math.min(N - 1, i + k))]);
+    for (const [j, x] of listas) if (!quiero.has(j)) { x.m?.close(); listas.delete(j); }
+    for (const j of quiero) {
+      if (!fotos[j] || listas.has(j)) continue; const x = {}; listas.set(j, x);
+      createImageBitmap(fotos[j]).then((m) => { if (listas.get(j) !== x) return m.close(); x.m = m; pinta1(quieto ? N - 1 : fotograma(t)); }).catch(() => {});
+    }
+  };
+  const pinta = () => {
+    const f = fotograma(t), n = t < PASO2 ? 0 : t < PASO3 ? 1 : 2; pasos.forEach((e, i) => estado(e, i === n, i < n));
+    pinta1(f); c.style.opacity = String(lim((FIN - t) / FUNDE)); prepara();
+  };
+  const tic = (ahora) => {
+    const d = lim(ahora - previo, 0, 50) / 1000; previo = ahora; // el primer fotograma puede venir fechado antes del arranque
+    // Sin el fotograma que toca (red lenta), se espera en vez de saltárselo.
+    const s = t + d >= FIN ? 0 : t + d, f = fotograma(s); if (listas.get(Math.floor(f))?.m && listas.get(Math.ceil(f))?.m) { t = s; pinta(); } else prepara();
+    corre = requestAnimationFrame(tic);
+  };
+  const revisa = () => {
+    const va = aLaVista && !pausada && !document.hidden && !quieto;
+    if (va && !corre) { previo = performance.now(); corre = requestAnimationFrame(tic); } else if (!va && corre) { cancelAnimationFrame(corre); corre = 0; }
+  };
+  const carga = async () => {
+    const w = pantalla.matches ? 'movil' : 'ancha'; if (v === w) return; v = w; const base = new URL(T.capas, import.meta.url).href;
+    for (const x of listas.values()) x.m?.close(); listas = new Map(); fotos = []; visto = '';
+    const pide1 = async (i) => { const m = await fetch(`${base}${w}-${String(i + 1).padStart(2, '0')}.webp`).then((x) => (x.ok ? x.blob() : null)).catch(() => null); if (v !== w || !m) return; fotos[i] = m; prepara(); };
+    const resto = quieto ? [N - 1] : [...Array(N).keys()]; await Promise.all([0, 1, 2, 3].map(async () => { while (resto.length) await pide1(resto.shift()); }));
+    if (v === w && !quieto) for (let i = 1; i < N; i++) fotos[i] ||= fotos[i - 1]; // uno que no baja no para la escena
+  };
+  new IntersectionObserver(([e], o) => { if (e.isIntersecting) { o.disconnect(); carga(); pantalla.addEventListener('change', carga); } }, { rootMargin: '90% 0px' }).observe(zona);
+  if (quieto) return;
+  pasos.forEach((e, i) => estado(e, i === 0, false));
+  boton.hidden = false;
+  boton.addEventListener('click', () => {
+    pausada = !pausada; boton.textContent = pausada ? T.reanudar : T.pausar; boton.setAttribute('aria-label', pausada ? T.reanudarAnim : T.pausarAnim); revisa();
+  });
+  // Arranca con la sección ya asomada de verdad y se para cuando no queda nada a la vista (tocar el borde es proporción 0).
+  new IntersectionObserver((es) => { const e = es[es.length - 1]; if (!e.intersectionRatio) aLaVista = false; else if (e.intersectionRatio >= 0.35) aLaVista = true; revisa(); }, { threshold: [0, 0.35] }).observe(zona);
+  document.addEventListener('visibilitychange', revisa);
+})();
 const PINTA = {
-  capas(p) {
-    toma.lleva(lim((p - 0.03) / 0.9));
-    const n = p < 0.34 ? 0 : p < 0.64 ? 1 : 2; pasos.forEach((e, i) => estado(e, i === n, i < n));
-  },
   torre(p) { torre?.progreso(p); if (!panel.hidden) { if (performance.now() - hallo.t < 1200) hallo.p = p; else if (Math.abs(p - hallo.p) > 0.1) cierraBusca(); } estado(t1, p > 0.01 && p < 0.25); estado(t2, p > 0.6); },
   olvido(p) {
     estado(o1, p > 0.06 && p < 0.96); estado(o2, p > (innerWidth <= 1080 ? 0.7 : 0.4) && p < 0.96);
