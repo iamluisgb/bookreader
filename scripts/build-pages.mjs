@@ -54,19 +54,12 @@ const PUBLIC = [
 // Rutas que NO se despliegan aunque cuelguen de PUBLIC. Siguen en el repo; lo que se
 // corta es publicarlas.
 //
-// `app/_proto` son 1,6 MB de capturas que se subían en cada despliegue sin que nada de
-// la app las pidiese. Sus únicos consumidores son páginas sueltas de prototipo
-// —`shelf-proto.html` (que en producción ya redirige), `share-demo.html` e
-// `infographic-proto.html`—, a las que no enlaza ni la app, ni la web, ni los tests: se
-// quedan fuera con ellas, porque publicar la página sin sus imágenes sería peor que no
-// publicarla.
+// `infographic-proto.html` es un prototipo suelto al que no enlaza la app ni la web; solo lo usan
+// los tests (tests/infographic-render.spec.ts).
 // `app/js/package.json` solo existe para que Node (el MCP) cargue los módulos puros de la app como
 // módulo sin avisos: la app no lo usa.
 const EXCLUIDOS = [
-  'app/_proto',
   'app/patterns.html',
-  'app/shelf-proto.html',
-  'app/share-demo.html',
   'app/infographic-proto.html',
   'app/js/package.json',
   // Portadas del antiguo /@luis/ estático: solo las usan los tests (ver '@luis' arriba).

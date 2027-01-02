@@ -203,11 +203,26 @@ test('página pública con el perfil.json de una estantería (formato 1): sin pe
   await expect(page.locator('#pf-shelf-title')).toBeVisible();
 });
 
-test('lomo automático: detecta O\u2019Reilly por la portada y no confunde un paper ni Packt', async ({ page }) => {
+test('lomo automático: detecta O\u2019Reilly por la portada y no confunde un paper ni una portada oscura', async ({ page }) => {
   await page.goto('/');
-  const names = ['definitive', 'illustrated', 'albada', 'skills', 'graph', 'harness', 'senior'];
-  // Portadas reales del perfil, pasadas como data URL (desde otro puerto el canvas quedaría bloqueado).
-  const covers = Object.fromEntries(names.map(n => [n, 'data:image/webp;base64,' + fs.readFileSync(`assets/perfil/luis/${n}.webp`).toString('base64')]));
+  // Portadas sintéticas con las proporciones de cada tipo (ninguna es de una editorial): fondo,
+  // color del borde y la marca roja arriba a la izquierda (O'Reilly) o más abajo (un paper).
+  const covers = await page.evaluate(() => {
+    const draw = (bg: string, red: [number, number, number, number] | null) => {
+      const c = document.createElement('canvas'); c.width = 640; c.height = 840;
+      const x = c.getContext('2d')!;
+      x.fillStyle = bg; x.fillRect(0, 0, 640, 840);
+      x.fillStyle = '#1d1d1f'; x.fillRect(48, 300, 500, 60);
+      if (red) { x.fillStyle = '#d3002d'; x.fillRect(...red); }
+      return c.toDataURL('image/png');
+    };
+    return {
+      blancaConMarca: draw('#ffffff', [48, 30, 110, 18]),
+      paper: draw('#f6f3ec', [48, 120, 110, 18]),
+      oscura: draw('#15162a', [470, 30, 110, 18]),
+      oscuraConMarca: draw('#1e2b24', [48, 30, 110, 18]),
+    };
+  });
   const r = await page.evaluate(async (covers) => {
     const P: any = await import('/js/library/publish.js');
     const out: Record<string, boolean> = {};
@@ -225,7 +240,7 @@ test('lomo automático: detecta O\u2019Reilly por la portada y no confunde un pa
     }
     return out;
   }, covers);
-  expect(Object.fromEntries(Object.entries(r).filter(([k]) => !k.endsWith('@640')))).toEqual({ definitive: true, illustrated: true, albada: true, skills: true, graph: false, harness: false, senior: false });
+  expect(Object.fromEntries(Object.entries(r).filter(([k]) => !k.endsWith('@640')))).toEqual({ blancaConMarca: true, paper: false, oscura: false, oscuraConMarca: false });
   expect(Object.entries(r).filter(([k, v]) => k.endsWith('@640') && !v)).toEqual([]);
 });
 

@@ -215,11 +215,9 @@
         <b>Qué se está validando aquí.</b> El póster se dibuja a 1080 px de ancho y alto calculado
         (9:16 largo). El mismo SVG, encogido por CSS a 380, simula cómo se ve en un feed o una story
         — el criterio con el que P23 descartó la estantería 3D.<br /><br />
-        <b>Portada:</b> las de <i>El pez en el agua</i> y <i>Diseño de sistemas</i> son REALES,
-        extraídas de sus EPUB; las otras dos son sintéticas (SVG generado) porque no tenemos esos
-        libros. El marco del póster toma la proporción de la tapa (2:3, 7:9…) en vez de recortarla.
-        En la app sale de la biblioteca (<code>cover</code> en IndexedDB) o de la primera página en
-        PDF, y viaja embebida como data URL para que el SVG exportado sea autónomo.
+        <b>Portada:</b> las sintéticas (SVG generado) hacen de tapa; las muestras sin tapa enseñan el
+        póster sin ella. En la app sale de la biblioteca (<code>cover</code> en IndexedDB) o de la
+        primera página en PDF, y viaja embebida como data URL para que el SVG exportado sea autónomo.
       </p>
     </div>
 
@@ -245,22 +243,9 @@
         return 'data:image/svg+xml,' + encodeURIComponent(svg);
       }
 
-      // La portada real viaja como ASSET (`coverSrc`) y se convierte a data URL al cargar: un
-      // `<img>` que rasteriza el SVG es un documento aislado y no resuelve rutas relativas, así
-      // que el póster exportado solo es autónomo si la imagen va embebida.
-      async function toDataUrl(url) {
-        const blob = await (await fetch(url)).blob();
-        return await new Promise((res) => {
-          const r = new FileReader();
-          r.onload = () => res(r.result);
-          r.readAsDataURL(blob);
-        });
-      }
-
       async function resolveCovers() {
         await Promise.all(
           Object.values(SAMPLES).map(async (s) => {
-            if (s.coverSrc && !s.cover) s.cover = await toDataUrl(s.coverSrc);
             // La proporción viaja con la portada: el renderizador dimensiona el marco con ella
             // en vez de recortar la tapa.
             if (s.cover && !s.coverAspect) s.coverAspect = await imageAspect(s.cover);
@@ -584,8 +569,6 @@
           title: 'El pez en el agua',
           author: 'Mario Vargas Llosa',
           accent: '#1d4ed8',
-          // Portada REAL, extraída del EPUB del libro (se convierte a data URL al cargar).
-          coverSrc: '_proto/pez-cover.jpg',
           thesis:
             'Vargas Llosa cuenta dos vidas a la vez: la del niño que crece entre Bolivia, Piura y Lima bajo un padre al que teme, y la del escritor consagrado que en 1987 se deja arrastrar a la política y acaba disputando la presidencia del Perú. El relato va y viene entre las dos para mostrar cómo se alimentan.',
           ideasTitle: 'Ideas clave',
@@ -734,8 +717,6 @@
           title: 'Diseño de sistemas',
           author: 'Alex Xu',
           accent: '#4338ca',
-          // Portada REAL, extraída del EPUB del libro (proporción 7:9, no 2:3).
-          coverSrc: '_proto/ds-cover.jpg',
           thesis:
             'Una guía para preparar entrevistas de diseño de sistemas que empieza por lo básico —cómo pasar de un servidor a millones de usuarios— y termina resolviendo casos concretos: un limitador de frecuencia, un acortador de URL, un chat, YouTube o Google Drive.',
           ideasTitle: 'Ideas clave',
