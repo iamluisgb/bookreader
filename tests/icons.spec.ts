@@ -20,7 +20,7 @@ const APP = join(ROOT, 'app');
 function files(dir: string, out: string[] = []): string[] {
   for (const f of readdirSync(dir)) {
     const p = join(dir, f);
-    if (f === 'vendor' || f === '_proto' || f.startsWith('.')) continue;
+    if (f === 'vendor' || f.startsWith('.')) continue;
     if (statSync(p).isDirectory()) files(p, out);
     else if (/\.(js|html|css)$/.test(f)) out.push(p);
   }

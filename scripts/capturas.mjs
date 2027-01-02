@@ -2,14 +2,14 @@
 // capturas.mjs — Las capturas de la ayuda, desde la app real.
 //
 // Receta de las capturas de docs-help/*/assets/capturas: servidor de test en
-// local, fixtures de evals (gitignored: nada personal), tema claro, 2× y el
+// local, libros de muestra de assets/muestra (dominio público), tema claro, 2× y el
 // idioma de la ayuda para la que se captura. Sin esto guardado, la siguiente
 // ronda de capturas cuesta una tarde de arqueología.
 //
 //   node scripts/capturas.mjs <lang> <shot> <salida.png>
 //
 //   lang:  es | en
-//   shot:  agente | sync | biblioteca | studio
+//   shot:  agente | sync | biblioteca | estanterias | repaso | studio
 //
 // Con salida .webp, la convierte el propio Chromium (calidad 0,82, como `cwebp -q 82`): no hace
 // falta cwebp en la máquina.
@@ -18,17 +18,16 @@
 import { spawn } from 'node:child_process';
 import { chromium } from '@playwright/test';
 import { resolve } from 'node:path';
-import { existsSync, writeFileSync } from 'node:fs';
+import { writeFileSync } from 'node:fs';
 
 const root = resolve(new URL('..', import.meta.url).pathname);
 const PORT = 8977;
-const FIXTURES = resolve(root, 'evals/fixtures');
 
 const lang = process.argv[2] === 'en' ? 'en' : 'es';
 const shot = process.argv[3];
 const out = process.argv[4] || `/tmp/captura-${shot}-${lang}.png`;
 if (!shot) {
-  console.error('Uso: node scripts/capturas.mjs <es|en> <agente|sync|biblioteca|studio> <salida.png>');
+  console.error('Uso: node scripts/capturas.mjs <es|en> <agente|sync|biblioteca|estanterias|repaso|studio> <salida.png>');
   process.exit(1);
 }
 
@@ -74,64 +73,133 @@ if (shot === 'agente' || shot === 'sync') {
   await page.locator(`.appset-nav-item[data-section="${section}"]`).click();
   await page.waitForTimeout(600);
   await page.locator('#app-settings .appset-card').screenshot({ path: out });
-} else if (shot === 'biblioteca') {
-  // Libros de evals para que la biblioteca tenga portadas y la tira viva. Los que no estén en
-  // esta máquina (las fixtures van fuera de git) se saltan.
-  const libros = ['p1-relativity.epub', 'p5-onliberty.epub', 'p6-sre2.epub', 'p3-constitucion.pdf']
-    .filter((libro) => existsSync(resolve(FIXTURES, libro)));
+} else if (shot === 'biblioteca' || shot === 'estanterias' || shot === 'repaso') {
+  // Solo libros de dominio público que ya van en el repo (assets/muestra): la captura no enseña
+  // cubiertas de editorial.
+  const es = lang === 'es';
+  const libros = es
+    ? ['niebla', 'frankenstein', 'bodas-de-sangre']
+    : ['frankenstein', 'niebla', 'bodas-de-sangre'];
+  if (shot === 'estanterias') libros.push('wikisource/soliloquios');
+  await page.setViewportSize(
+    shot === 'estanterias'
+      ? { width: 1280, height: 900 }
+      : shot === 'repaso'
+        ? { width: 820, height: 820 }
+        : { width: 1280, height: 1000 },
+  );
   for (const libro of libros) {
-    await page.setInputFiles('#file-input', resolve(FIXTURES, libro));
-    // state: 'attached' — el iframe puede estar oculto (p. ej. portada única) y
-    // lo que importa es que el libro cargó y persistió en biblioteca.
-    await page.waitForSelector('#epub-container iframe, #pdf-viewer canvas', {
-      timeout: 60000,
-      state: 'attached',
-    });
+    await page.setInputFiles('#file-input', resolve(root, `assets/muestra/${libro}.epub`));
+    await page.waitForSelector('#epub-container iframe', { timeout: 60000, state: 'attached' });
     await page.waitForTimeout(1500);
-    await page.locator('#library-btn').click();
-    await page.waitForTimeout(500);
+    await page.goto(`http://localhost:${PORT}/`);
+    await page.waitForSelector('.lib-grid');
   }
-  // Estanterías con su marca (P58): icono y tono, un anillo (un libro terminado) y un punto de
-  // repaso (tarjetas vencidas). Nombres en el idioma de la captura, nada personal.
-  await page.evaluate(async (lang) => {
-    const S = await import('/js/library/store.js');
-    const DB = await import('/js/ai/db.js');
-    const Srs = await import('/js/ai/srs.js');
-    const es = lang === 'es';
-    const books = await S.getAllBooks();
-    const byFile = (f) => books.find((b) => (b.fileName || '').startsWith(f));
-    const shelf = async (name, icon, hue, file) => {
-      const sh = await S.addShelf(name);
-      await S.updateShelf(sh.id, { icon, hue });
-      const b = file && byFile(file);
-      if (b) await S.toggleBookShelf(b.id, sh.id, true);
-      return sh;
-    };
-    await shelf(es ? 'Ahora' : 'Now', 'star', 45, 'p5-onliberty');
-    await shelf(es ? 'Técnico' : 'Technical', 'chip', 225);
-    await shelf(es ? 'Técnico/Operación y fiabilidad' : 'Technical/Operations and reliability', 'shield', 0, 'p6-sre2');
-    await shelf(es ? 'Humanidades' : 'Humanities', 'landmark', 25);
-    await shelf(es ? 'Humanidades/Ciencia' : 'Humanities/Science', 'flask', 200, 'p1-relativity');
-    await shelf(es ? 'Humanidades/Filosofía' : 'Humanities/Philosophy', 'quill', 285, 'p5-onliberty');
-    await shelf(es ? 'Derecho' : 'Law', 'briefcase', 200, 'p3-constitucion');
-    await shelf(es ? 'Salud y hábitos' : 'Health and habits', 'heart', 0);
-    await S.addShelf(es ? 'Terminados' : 'Finished', { rule: { status: 'finished' } });
-    const rel = byFile('p1-relativity');
-    if (rel) await S.updateBook(rel.id, { status: 'finished', progress: 100 });
-    const lib = byFile('p5-onliberty');
-    if (lib) {
-      const now = Date.now(), today = Srs.dayOf(now);
-      await DB.addDeck({ bookId: lib.id, name: 'On Liberty', cards: Array.from({ length: 6 }, (_, k) => ({
-        front: 'q' + k, back: 'a' + k,
-        srs: { due: today - 1, interval: 3, stability: 3, lastReview: now - 5 * 86400000, reps: 2 } })) });
-    }
-  }, lang);
+  // Progreso y tarjetas escritas aquí: no se llama a ningún modelo. En «estanterias», además,
+  // estanterías con su marca (P58): icono y tono, un anillo (libro terminado) y un punto de repaso.
+  await page.evaluate(
+    async ({ es, shot, libros }) => {
+      const S = await import('/js/library/store.js');
+      const DB = await import('/js/ai/db.js');
+      const Srs = await import('/js/ai/srs.js');
+      const books = await S.getAllBooks();
+      const word = {
+        niebla: /niebla/i,
+        frankenstein: /frankenstein/i,
+        'bodas-de-sangre': /bodas/i,
+        'wikisource/soliloquios': /soliloquios/i,
+      };
+      const byFile = (f) => books.find((b) => word[f].test(b.title));
+      const first = byFile(libros[0]);
+      const now = Date.now(),
+        today = Srs.dayOf(now);
+      // El primero es el que se está leyendo (tira «Continuar leyendo»).
+      for (const [i, f] of libros.entries())
+        await S.updateBook(byFile(f).id, {
+          lastOpenedAt: now - i * 86400000,
+          progress: i === 0 ? 15 : i === 1 ? 3 : 0,
+          status: i < 2 ? 'reading' : 'unread',
+        });
+      const cards = (
+        first.title.match(/niebla/i)
+          ? [
+              ['¿Quién le toma el pulso a Augusto?', 'Eugenia.'],
+              ['¿De qué color es la niebla que le tapa los ojos?', 'Roja.'],
+              ['¿Con quién discute Augusto su propio destino?', 'Con el autor, Unamuno.'],
+            ]
+          : es
+            ? [
+                ['¿Qué hace Víctor cuando la criatura abre los ojos?', 'Huye de la habitación.'],
+                ['¿Quién cuida a Víctor hasta que se recupera?', 'Clerval.'],
+                ['¿Quién cuenta la historia en sus cartas?', 'Walton.'],
+              ]
+            : [
+                ['What does Victor do when the creature opens its eyes?', 'He runs out of the room.'],
+                ['Who nurses Victor back to health?', 'Clerval.'],
+                ['Who tells the story in letters?', 'Walton.'],
+              ]
+      ).map(([front, back]) => ({ type: 'basic', front, back }));
+      const deck = (book, list) =>
+        DB.addDeck({ bookId: book.id, name: book.title, cardType: 'basic', cards: list });
+      if (shot !== 'estanterias') {
+        // Con un objetivo puesto no salen los «Primeros pasos», que aquí taparían los libros.
+        await DB.createConvo(first.id, 'hqa', es ? 'Entender el libro' : 'Understand the book', first.title);
+        return deck(first, cards);
+      }
+      const shelf = async (name, icon, hue, file) => {
+        const sh = await S.addShelf(name);
+        await S.updateShelf(sh.id, { icon, hue });
+        const b = file && byFile(file);
+        if (b) await S.toggleBookShelf(b.id, sh.id, true);
+      };
+      await shelf(es ? 'Ahora' : 'Now', 'star', 45, libros[0]);
+      await shelf(es ? 'Novela' : 'Fiction', 'book', 225);
+      await shelf(es ? 'Novela/Terror' : 'Fiction/Horror', 'flask', 0, 'frankenstein');
+      await shelf(es ? 'Humanidades' : 'Humanities', 'landmark', 25);
+      await shelf(es ? 'Humanidades/Teatro' : 'Humanities/Theatre', 'quill', 200, 'bodas-de-sangre');
+      await shelf(
+        es ? 'Humanidades/Filosofía' : 'Humanities/Philosophy',
+        'lightbulb',
+        285,
+        'wikisource/soliloquios',
+      );
+      await shelf(es ? 'Clásicos' : 'Classics', 'briefcase', 200, 'niebla');
+      await shelf(es ? 'Salud y hábitos' : 'Health and habits', 'heart', 0);
+      await S.addShelf(es ? 'Terminados' : 'Finished', { rule: { status: 'finished' } });
+      await S.updateBook(byFile('bodas-de-sangre').id, { status: 'finished', progress: 100 });
+      await deck(
+        byFile(libros[1]),
+        Array.from({ length: 6 }, (_, k) => ({
+          front: 'q' + k,
+          back: 'a' + k,
+          srs: { due: today - 1, interval: 3, stability: 3, lastReview: now - 5 * 86400000, reps: 2 },
+        })),
+      );
+    },
+    { es, shot, libros },
+  );
   await page.reload();
   await page.waitForSelector('.lib-grid .lib-cover-img, .lib-grid .lib-cover-fallback', {
     timeout: 30000,
   });
-  await page.waitForTimeout(1200);
-  await guardar(await page.locator('#library').screenshot());
+  await page.waitForTimeout(1500);
+  if (shot === 'repaso') {
+    await page.getByRole('button', { name: es ? /Repasar hoy/ : /Review today/ }).click();
+    await page.waitForTimeout(800);
+    await page.keyboard.press('Space');
+    await page.waitForTimeout(1200);
+    await guardar(await page.screenshot());
+  } else if (shot === 'biblioteca') {
+    // Solo la columna de libros (sin la barra lateral): 1010×780 px de CSS desde la tira de arriba.
+    const hero = await page.locator('.lib-hero').first().boundingBox();
+    await guardar(
+      await page.screenshot({
+        clip: { x: hero.x - 18, y: hero.y - 12, width: 1010, height: 780 },
+      }),
+    );
+  } else {
+    await guardar(await page.locator('#library').screenshot());
+  }
 } else if (shot === 'studio') {
   // Un libro de la muestra con un apunte de cada tipo, escritos aquí: no se llama a ningún modelo.
   const es = lang === 'es';
@@ -186,7 +254,7 @@ if (shot === 'agente' || shot === 'sync') {
   await page.waitForTimeout(1500);
   await guardar(await page.locator('#ai-panel').screenshot());
 } else {
-  console.error(`Shot desconocido: ${shot} (agente | sync | biblioteca | studio)`);
+  console.error(`Shot desconocido: ${shot} (agente | sync | biblioteca | estanterias | repaso | studio)`);
   await browser.close();
   process.exit(1);
 }
