@@ -1,5 +1,5 @@
-import { LENGUA, T } from './textos.js?v=20270102a';
-import * as E from './capas-escena.js?v=20270102a';
+import { LENGUA, T } from './textos.js?v=20270102b';
+import * as E from './capas-escena.js?v=20270102b';
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const quieto = document.documentElement.classList.contains('quieto');
 const lim = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
@@ -123,8 +123,10 @@ const estado = (el, ya, fue) => { el.classList.toggle('ya', ya); if (fue !== und
 (function capas() {
   const zona = $('.capas'), toma = $('#toma'), boton = $('.pausa', zona), base = new URL(T.capas, import.meta.url).href;
   // [segundo, p]: donde se repite p, la escena está quieta y se lee.
-  const GUION = [[0, 0], [0.3, 0], [3, 6], [4.4, 11], [6.5, 11], [8.6, 20], [12.5, 20], [14.8, 29], [17, 29], [18.4, 35], [23.5, 35]].map(([s, f]) => [s, f / 35]);
-  const FIN = GUION[GUION.length - 1][0], PASO2 = 6.5, PASO3 = 12.5, SALIDA = 0.9;
+  const GUION = [[0, 0], [0.2, 0], [2.3, 6], [3.4, 11], [5, 11], [6.7, 20], [10, 20], [11.8, 29], [12.8, 29], [13.9, 35], [16, 35]].map(([s, f]) => [s, f / 35]);
+  const FIN = GUION[GUION.length - 1][0], PASO2 = 5, PASO3 = 10, SALIDA = 0.75;
+  const INICIOS = [0, PASO2, PASO3], DURA = [PASO2, PASO3 - PASO2, FIN - PASO3]; // los tramos de la barra
+  let tramos = [];
   let t = 0, corre = 0, previo = 0, visto = '', ancho = 0, listas = false, aLaVista = false, pausada = false;
   const momento = (s) => { const i = GUION.findIndex((q) => q[0] > s); if (i < 0) return 1; const [t0, a] = GUION[i - 1], [t1, b] = GUION[i]; return a + (b - a) * suave((s - t0) / (t1 - t0)); };
 
@@ -148,7 +150,7 @@ const estado = (el, ya, fue) => { el.classList.toggle('ya', ya); if (fue !== und
   // Cuanto más alto, menos sombra: así crece al acercarse en vez de aparecer de golpe.
   const sombreado = (alto) => 0.16 * lim((12.5 - alto) / 6);
   const dibuja = (p) => {
-    const entra = quieto ? 0 : 1 - suave(t / 0.9); // al empezar, el rotulador viene de fuera
+    const entra = quieto ? 0 : 1 - suave(t / 0.7); // al empezar, el rotulador viene de fuera
     const clave = `${p}:${ancho}:${entra}`; if (clave === visto || !ancho) return; visto = clave;
     const q = E.pose(p, LENGUA), k = ancho / E.ANCHO, pj = (P) => E.proyecta(P, ancho);
     plana(marca, m, q.tinta ? 1 : 0); ventana.style.transform = `translateX(${(q.tinta - 1) * m.w}px)`; tinta.style.transform = `translateX(${(1 - q.tinta) * m.w}px)`;
@@ -162,6 +164,10 @@ const estado = (el, ya, fue) => { el.classList.toggle('ya', ya); if (fue !== und
   };
   const pinta = () => {
     const n = t < PASO2 ? 0 : t < PASO3 ? 1 : 2; pasos.forEach((e, i) => estado(e, i === n, i < n));
+    tramos.forEach(([b, lleno], i) => {
+      lleno.style.transform = `scaleX(${lim((t - INICIOS[i]) / DURA[i])})`;
+      if (i === n) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current');
+    });
     // Al acabar, las piezas salen por la derecha y la marca se borra: queda la hoja, que es como empieza.
     const sale = suave((t - (FIN - SALIDA)) / SALIDA); capa.style.transform = `translateX(${sale * ancho * 0.55}px)`; borra.style.opacity = String(1 - sale); dibuja(momento(t));
   };
@@ -183,6 +189,16 @@ const estado = (el, ya, fue) => { el.classList.toggle('ya', ya); if (fue !== und
   if (quieto) return;
   pasos.forEach((e, i) => estado(e, i === 0, false));
   boton.hidden = false;
+  // La barra de avance: un tramo por paso, tan ancho como lo que dura. Tocarlo lleva a su principio.
+  const avance = document.createElement('div'); avance.className = 'avance';
+  tramos = pasos.map((paso, i) => {
+    const b = document.createElement('button'), lleno = document.createElement('i'), riel = document.createElement('span');
+    b.type = 'button'; b.style.flexGrow = String(DURA[i]); b.setAttribute('aria-label', [...paso.children].map((e) => e.textContent).join(' '));
+    riel.append(lleno); b.append(riel); avance.append(b);
+    b.addEventListener('click', () => { t = INICIOS[i]; if (listas) pinta(); else pasos.forEach((e, n) => estado(e, n === i, n < i)); });
+    return [b, lleno];
+  });
+  boton.after(avance);
   boton.addEventListener('click', () => {
     pausada = !pausada; boton.textContent = pausada ? T.reanudar : T.pausar; boton.setAttribute('aria-label', pausada ? T.reanudarAnim : T.pausarAnim); revisa();
   });
