@@ -14,8 +14,9 @@ async function abre(page: Page, ruta: string) {
 }
 // El reloj va falso; la descarga de los fotogramas, no: se avanza a saltos hasta que ocurra.
 const avanza = async (page: Page, s: number) => { for (let i = 0; i < s * 10; i++) await page.clock.runFor(100); };
-// El observador de la pantalla avisa al pintar, con el reloj de verdad.
-const asienta = (page: Page) => page.waitForTimeout(400);
+// El observador de la pantalla avisa al pintar, cuando quiera la máquina. Los avisos se entregan en el orden en
+// que se crearon los observadores: cuando llega el de uno nuevo, la sección ya tiene el suyo.
+const asienta = (page: Page) => page.evaluate(() => new Promise<void>((r) => { const o = new IntersectionObserver(() => { o.disconnect(); r(); }); o.observe(document.body); }));
 const hastaPaso = (page: Page, n: number) => expect.poll(async () => { await avanza(page, 1); return paso(page); }, { timeout: 40000 }).toBe(n);
 
 for (const [ruta, locale, pausar, reanudar] of [['/es/?lang=es', 'es-ES', 'Pausar', 'Reanudar'], ['/?lang=en', 'en-US', 'Pause', 'Resume']]) {
@@ -102,6 +103,8 @@ test('ritmo: tres pasos de 5, 5 y 6 s y tramos proporcionales', async ({ page })
   await abre(page, '/es/?lang=es');
   const tramos = page.locator('.capas .avance button');
   await hastaPaso(page, 1);
+  // Reloj parado: solo cuenta lo que se avanza aquí, no lo que tarde la máquina.
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
   await tramos.first().click();
   const cambios: number[] = [];
   let ms = 0;
