@@ -40,7 +40,7 @@
 <link rel="icon" href="app/icons/favicon.ico" sizes="32x32">
 <link rel="icon" href="app/icons/icon.svg" type="image/svg+xml">
 <link rel="preload" href="app/fonts/source-serif-4-600.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="assets/landing/portada/portada.css?v=20261222f">
+<link rel="stylesheet" href="assets/landing/portada/portada.css?v=20270102a">
 <script>document.documentElement.className = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'quieto' : 'mueve';</script>
 <!-- Umami Analytics: solo carga en producción (servimos el tracker en /u/s.js); en localhost/tests, nada -->
 <script>
@@ -87,14 +87,15 @@ if (location.hostname === 'bookreader.raiatech.com') {
   </div>
 </section>
 
-<section class="capas" id="como" data-escena="capas">
+<section class="capas" id="como">
   <div class="fijo">
     <div class="pasos">
       <div class="paso"><h2>Ask without looking up.</h2><p>Highlight what you don’t understand and ask in your own words, in your own language. The agent has the whole book in front of it.</p></div>
       <div class="paso"><h2>Check where it comes from.</h2><p>Every answer carries its citation. Tap it and you’re at that sentence in the book, so you decide whether to trust it.</p></div>
       <div class="paso"><h2>Still know it in a month.</h2><p>What matters becomes a flashcard. It comes back just before you’d forget it, a little later each time. It exports to Anki too.</p></div>
     </div>
-    <div class="toma" aria-hidden="true"><picture><source media="(max-width: 1080px)" srcset="assets/landing/portada/capas-en/movil-mesa.webp"><img src="assets/landing/portada/capas-en/ancha-mesa.webp" alt="" loading="lazy" decoding="async"></picture><canvas id="toma"></canvas></div>
+    <div class="toma" aria-hidden="true"><picture><source media="(max-width: 1080px)" srcset="assets/landing/portada/capas-en/movil-mesa.webp"><img src="assets/landing/portada/capas-en/ancha-mesa.webp" alt="" loading="lazy" decoding="async"></picture><div id="toma"></div></div>
+    <button type="button" class="boton boton-tinta pausa" aria-label="Pause the animation" hidden>Pause</button>
   </div>
 </section>
 
@@ -216,6 +217,6 @@ if (location.hostname === 'bookreader.raiatech.com') {
   <p><img src="assets/landing/luis.webp" alt="" width="36" height="36" loading="lazy"><span>Made by <a href="https://luisgonzalezbernal.com/">Luis González</a>, in Spain. <a href="https://github.com/iamluisgb/bookreader">The code is public</a>.</span></p>
   <nav aria-label="Footer"><a href="why/">Why</a><a href="samples/">Free books</a><a href="blog/">Blog</a><a href="help/">Help</a><a href="privacy/">Privacy</a><span class="lang-pick" role="group" aria-label="Language"><span aria-current="true">English</span><a href="es/?lang=es" hreflang="es" lang="es" data-umami-event="Language" data-umami-event-to="es" data-umami-event-where="footer">Español</a></span></nav>
 </footer>
-<script type="module" src="assets/landing/portada/portada.js?v=20261222f"></script>
+<script type="module" src="assets/landing/portada/portada.js?v=20270102a"></script>
 </body>
 </html>

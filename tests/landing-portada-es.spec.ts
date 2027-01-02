@@ -94,8 +94,8 @@ test.describe('portada en español', () => {
     await page.locator('.frase[data-r="0"]').press('Enter');
     await expect(page.locator('#papelito')).toHaveClass(/posado/);
     expect(await pintado('#caida')).toBeGreaterThan(50);
-    await page.locator('.capas').evaluate((e) => scrollTo({ top: e.getBoundingClientRect().top + scrollY + 900, behavior: 'instant' as ScrollBehavior }));
-    await expect.poll(() => pintado('#toma')).toBeGreaterThan(50);
+    await page.locator('.capas').scrollIntoViewIfNeeded();
+    await expect.poll(() => page.locator('#toma img').evaluateAll((l) => l.length && l.every((i) => (i as HTMLImageElement).naturalWidth > 0))).toBe(true);
   });
 
   test('buscar enseña todos los libros del autor, con castellano primero, erratas y filtro de idioma', async ({ page }) => {
