@@ -111,7 +111,8 @@ export async function onClick(btn, { bookId, open, anchors, onCite, rerender }) 
     await DB.addDeck({
       bookId, name: rec.from ? `${name} · ${rec.from}` : name,
       cardType: d.cardType, scope: d.scope ? (rec.from ? `${d.scope} · ${rec.from}` : d.scope) : null,
-      cards: d.cards.map(c => ({ ...c })),
+      // Las hizo otra persona: aquí esperan a su capítulo como cualquier mazo recibido.
+      cards: d.cards.map(({ own: _o, noteUid: _n, ...c }) => c),
     });
     toast({ message: t('Mazo añadido: ya puedes estudiarlo.') });
     rerender();

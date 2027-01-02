@@ -146,7 +146,7 @@ test.describe('Gestor de mazos (WU2)', () => {
     // Trim en frente y dorso; chapter/src vacíos; sello exacto.
     expect(res.card).toEqual({
       type: 'cloze', front: 'el {{c1::río}}', back: '',
-      chapter: '', src: '', uid: expect.any(String), updatedAt: 1700000000000,
+      chapter: '', src: '', own: true, uid: expect.any(String), updatedAt: 1700000000000,   // own: a mano no espera (BR-60)
     } as any);
     expect(res.card.uid.length).toBeGreaterThan(0);
     // Dos tarjetas del mismo lote nunca comparten uid.

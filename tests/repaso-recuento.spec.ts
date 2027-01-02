@@ -6,8 +6,8 @@ import path from 'path';
 
 const EPUB_PATH = path.join(__dirname, 'test.epub');
 
-type C = { front: string; chapter?: string; srs?: 'vencida' | 'aprendiendo' | 'hoy' | 'manana' };
-type Deck = { book: string; name: string; cards: C[] };
+type C = { front: string; chapter?: string; own?: boolean; noteUid?: string; editedBy?: string; srs?: 'vencida' | 'aprendiendo' | 'hoy' | 'manana' };
+type Deck = { book: string; name: string; source?: string; scope?: string; cards: C[] };
 type Seed = { books: { id: string; title: string; chapterOrder?: string[]; chaptersDone?: string[] }[]; decks: Deck[] };
 
 async function seed(page: Page, data: Seed, prefs: Record<string, unknown> = {}) {
@@ -30,9 +30,9 @@ async function seed(page: Page, data: Seed, prefs: Record<string, unknown> = {})
     };
     for (const b of data.books) await Store.putBook({ format: 'pdf', shelfIds: [], addedAt: 1, status: 'reading', ...b });
     for (const d of data.decks) {
-      await DB.addDeck({ bookId: d.book, name: d.name, cardType: 'basic', scope: '', cards: d.cards.map((c) => ({
-        uid: crypto.randomUUID(), type: 'basic', front: c.front, back: 'r', chapter: c.chapter || '',
-        ...(c.srs ? { srs: srs(c.srs) } : {}) })) });
+      await DB.addDeck({ bookId: d.book, name: d.name, cardType: 'basic', scope: d.scope || '', ...(d.source ? { source: d.source } : {}),
+        cards: d.cards.map(({ srs: k, ...c }) => ({ uid: crypto.randomUUID(), type: 'basic', back: 'r', chapter: '', ...c,
+          ...(k ? { srs: srs(k) } : {}) })) });
     }
   }, { data, prefs });
   await page.goto('/index.html');
@@ -54,8 +54,8 @@ async function studyAllMatches(page: Page, book: string, n: number) {
 
 const GATED = { id: 'bA', title: 'Anatomía', chapterOrder: ['Uno', 'Dos'], chaptersDone: ['Uno'] };
 
-test('la única tarjeta es del capítulo que estás leyendo: no se anuncia y se dice por qué', async ({ page }) => {
-  await seed(page, { books: [GATED], decks: [{ book: 'bA', name: 'De tus subrayados', cards: [{ front: 'q', chapter: 'Dos' }] }] });
+test('una generada del capítulo que estás leyendo espera: no se anuncia y se dice por qué', async ({ page }) => {
+  await seed(page, { books: [GATED], decks: [{ book: 'bA', name: 'Plan', cards: [{ front: 'q', chapter: 'Dos' }] }] });
   await openDecks(page);
   const book = page.locator('#decks .dk-book', { hasText: 'Anatomía' });
   await expect(book.locator('.dk-why')).toHaveText('1 tarjeta nueva espera a que leas su capítulo.');
@@ -64,6 +64,42 @@ test('la única tarjeta es del capítulo que estás leyendo: no se anuncia y se 
   // A mano, el mazo sale entero.
   await book.locator('[data-act="dk-study"]').click();
   await expect(page.locator('#ai-study .study-left')).toHaveText('1 pendiente');
+});
+
+// BR-60 · Lo que hace el propio lector no espera, también si ya estaba guardado.
+for (const [how, deck, card] of [
+  ['la marca own', {}, { own: true }],
+  ['una nota de la libreta (noteUid)', {}, { noteUid: 'n1' }],
+  ['el mazo de subrayados (source)', { source: 'highlights' }, {}],
+  ['la portada (source)', { source: 'portada' }, {}],
+] as [string, object, object][]) {
+  test(`propia del capítulo actual por ${how}: sale`, async ({ page }) => {
+    await seed(page, { books: [GATED], decks: [{ book: 'bA', name: 'Cualquiera', ...deck, cards: [{ front: 'q', chapter: 'Dos', ...card }] }] });
+    await expect(page.locator('.lib-study-chip')).toContainText('Repasar hoy · 1');
+    await openDecks(page);
+    await studyAllMatches(page, 'Anatomía', 1);
+  });
+}
+
+test('propia y generada del mismo capítulo, juntas: sale una y la otra espera', async ({ page }) => {
+  await seed(page, { books: [GATED], decks: [
+    { book: 'bA', name: 'Subrayados', source: 'highlights', cards: [{ front: 'mía', chapter: 'Dos' }, { front: 'del agente', chapter: 'Dos', editedBy: 'agent:MCP' }] },
+    { book: 'bA', name: 'Plan', cards: [{ front: 'generada', chapter: 'Dos' }] },
+  ] });
+  await openDecks(page);
+  await expect(page.locator('#decks .dk-why')).toHaveText('2 tarjetas nuevas esperan a que leas su capítulo.');
+  await studyAllMatches(page, 'Anatomía', 1);
+});
+
+test('escrita a mano en un mazo de un capítulo sin leer: sale', async ({ page }) => {
+  await seed(page, { books: [GATED], decks: [{ book: 'bA', name: 'Dos', scope: 'Dos', cards: [{ front: 'generada' }] }] });
+  await openDecks(page);
+  await page.locator('#decks [data-act="dk-open"]').click();
+  await page.locator('#decks .dk-add-front').fill('a mano');
+  await page.locator('#decks .dk-add-btn').click();
+  await expect(page.locator('#decks .fc-item')).toHaveCount(2);
+  await page.locator('#decks [data-act="dk-back"]').click();
+  await studyAllMatches(page, 'Anatomía', 1);
 });
 
 test('nueva, vencida, aprendiéndose, de hoy más tarde, de mañana y varios mazos', async ({ page }) => {
@@ -208,6 +244,64 @@ test('los rótulos de cita se deshacen tal cual, aunque se repitan o ya estén e
   expect(r.back).toBe(r.src);
 });
 
+test('una respuesta con $& o $1 se guarda tal cual', async ({ page }) => {
+  await openNotebook(page, 'hqa', 'hqa', HQA);
+  const nb = page.locator('#ai-view-notebook');
+  await nb.locator('.ai-nb-more').click();
+  await nb.locator('[role="menuitem"].ai-nb-edit').click();
+  const answer = "cuesta $1, se escribe $& y $$ o $'";
+  await nb.locator('.ai-nb-input').fill(answer);
+  await nb.locator('.ai-nb-save').click();
+  await expect(nb.locator('.ai-nb-editor')).toHaveCount(0);
+  expect((await stored(page))[0].c).toBe(HQA.replace(/\*\*R:\*\*[\s\S]*$/, () => `**R:** ${answer}`));
+});
+
+// ---- El recorrido entero: preguntar, responder y repasar ------------------------------------
+
+test('de la pregunta del chat a «Estudiar todo»: la tarjeta de tu respuesta sale aunque sea del capítulo actual', async ({ page }) => {
+  const entry = '> La frescura desaparece.\n\n**P:** ¿Por qué desaparece la frescura?\n**R:** _(escribe tu respuesta)_';
+  await page.route('**/chat/completions', (route) => {
+    const body = route.request().postDataJSON();
+    if (body.stream) {
+      return route.fulfill({ status: 200, contentType: 'text/event-stream',
+        body: `data: ${JSON.stringify({ choices: [{ delta: { content: entry } }] })}\n\ndata: [DONE]\n\n` });
+    }
+    const call = { function: { name: 'upsert_note', arguments: JSON.stringify({ fieldKey: 'hqa', content: entry }) } };
+    return route.fulfill({ json: { choices: [{ message: { tool_calls: body.tools ? [call] : [] } }] } });
+  });
+  await openNotebook(page, 'hqa', 'hqa', HQA.replace(/\*\*R:\*\*[\s\S]*$/, '**R:** _(escribe tu respuesta)_'));
+  // Leyendo: el índice lleva a un capítulo y el lector apunta en la ficha lo que queda atrás.
+  await page.evaluate(async () => { (await import('/js/ai/panel.js') as any).setOpen(false); });
+  await page.getByRole('button', { name: 'Índice y notas', exact: true }).click();
+  await page.locator('#toc-list a').nth(2).click();
+  const ficha = () => page.evaluate(async () => (await (await import('/js/library/store.js') as any).getAllBooks())[0]);
+  await expect.poll(async () => (await ficha()).chaptersDone?.length || 0, { timeout: 15000 }).toBeGreaterThan(0);
+  await page.evaluate(async () => { (await import('/js/ai/panel.js') as any).setOpen(true); });
+  await page.locator('.ai-tab[data-view="chat"]').click();
+  await page.fill('#ai-input', '¿Por qué desaparece la frescura? Apúntalo en la libreta.');
+  await page.click('#ai-send');
+  await page.locator('.ai-tab[data-view="notebook"]').click();
+  const nb = page.locator('#ai-view-notebook');
+  await expect(nb.locator('.ai-nb-answer-ph')).toHaveCount(2);
+  // La pregunta nueva está en el grupo de su capítulo, que puede venir plegado.
+  const group = nb.locator('details.ai-nb-chapter').filter({ has: page.locator('summary', { hasNotText: 'Sin capítulo' }) }).first();
+  if (!(await group.evaluate((d: HTMLDetailsElement) => d.open))) await group.locator('summary').click();
+  await group.locator('.ai-nb-answer-ph').click();
+  await nb.locator('.ai-nb-input').fill('Porque el tipo se amplía');
+  await nb.locator('.ai-nb-save').click();
+  await expect(nb.locator('.ai-nb-editor')).toHaveCount(0);
+  // La tarjeta es del capítulo que se está leyendo: en el índice y sin dejar atrás.
+  const book = await ficha();
+  const chapter = await page.evaluate(async () => (await (await import('/js/ai/db.js') as any).getAllDecks())[0].cards[0].chapter);
+  expect(book.chapterOrder).toContain(chapter);
+  expect(book.chaptersDone).not.toContain(chapter);
+  await page.evaluate(async () => { (await import('/js/decks.js') as any).open(); });
+  const btn = page.locator('#decks .dk-study-all');
+  await expect(btn).toContainText('Estudiar todo · 1');
+  await btn.click();
+  await expect(page.locator('#ai-study .study-q')).toContainText('frescura');
+});
+
 // ---- `_cursiva_` -------------------------------------------------------------------------
 
 test('_así_ se ve en cursiva; identificadores, código, enlaces y HTML ajeno no cambian', async ({ page }) => {
@@ -221,6 +315,7 @@ test('_así_ se ve en cursiva; identificadores, código, enlaces y HTML ajeno no
       link: mdToHtml('[_ver_](https://a.test/_ruta_)'),
       bold: mdToHtml('**https://a.test**'),
       html: mdToHtml('_<img src=x onerror=alert(1)>_'),
+      two: mdToHtml('_a_ _b_, (_c_)'),
     };
   });
   expect(r.blank).toBe('<p><strong>R:</strong> <em>(escribe tu respuesta)</em></p>');
@@ -229,6 +324,7 @@ test('_así_ se ve en cursiva; identificadores, código, enlaces y HTML ajeno no
   expect(r.link).toContain('href="https://a.test/_ruta_"');
   expect(r.link).toContain('><em>ver</em></a>');
   expect(r.bold).toBe('<p><strong>https://a.test</strong></p>');
+  expect(r.two).toBe('<p><em>a</em> <em>b</em>, (<em>c</em>)</p>');
   expect(r.html).toBe('<p><em>&lt;img src=x onerror=alert(1)&gt;</em></p>');
 });
 

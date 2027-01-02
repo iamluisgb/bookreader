@@ -122,6 +122,7 @@ export function makeCard(input, now = Date.now()) {
     back: String(src.back ?? '').trim(),
     chapter: '',
     src: '',
+    own: true,       // escrita a mano: no espera a su capítulo (chapter-gate.js)
     uid: crypto.randomUUID(),
     updatedAt: now,
   };
