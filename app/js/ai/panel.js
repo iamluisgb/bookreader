@@ -24,6 +24,7 @@ import { helpUrl, helpAttrs } from '../ui/help-link.js';
 import { confirmBox, promptBox } from '../ui/dialog.js';
 import * as AppSettings from '../ui/app-settings.js';
 import { renderWithCitations, setCitePageResolver, citeLabel, citePage } from './render.js';
+import { hideCites, restoreCites, stripCites } from './cite-tokens.js';
 
 // UI1 · Los chips de cita muestran la página; en EPUB se calcula desde el CFI con las
 // localizaciones del lector (null si aún no están: el chip cae al capítulo).
@@ -2548,6 +2549,16 @@ async function refreshFinished() {
   } catch { /* sin biblioteca no hay preguntas del final */ }
 }
 
+// BR-60 · En el editor no se ve el marcador interno `[[aN]]`, sino el rótulo de su chip; al
+// guardar vuelve a ser el marcador. La correspondencia vive lo que dure la edición.
+const nbCiteTokens = new Map();   // id de nota → Map(rótulo → marcador)
+
+function editableText(noteId, text) {
+  if (!nbCiteTokens.has(noteId)) nbCiteTokens.set(noteId, new Map());
+  return hideCites(text, (id) => (anchors.has(id) ? citeLabel(id, anchors.get(id)) : t('cita')),
+    nbCiteTokens.get(noteId));
+}
+
 function editorHtml(attr, value, placeholder = '', lead = '') {
   return `
     <div class="ai-nb-editor" ${attr}>
@@ -2564,12 +2575,14 @@ function noteHtml(n, { showChapter = true } = {}) {
   const f = fieldOf(n.fieldKey);
   const qa = f?.aiScaffold ? NB.parseQA(n.content) : null;
   if (n.id === editingId) {
-    // HQ&A: se edita SOLO tu respuesta; el fragmento y la pregunta quedan a la vista.
+    // HQ&A: se edita SOLO tu respuesta; el fragmento y la pregunta quedan a la vista, con
+    // sus citas como chips, igual que fuera del editor.
     if (qa?.q) {
-      const lead = `<div class="ai-nb-editor-q">${qa.quote ? `<blockquote>${escapeHtml(qa.quote)}</blockquote>` : ''}<p><b>${t('P:')}</b> ${escapeHtml(qa.q)}</p></div>`;
-      return editorHtml(`data-id="${n.id}" data-qa="1"`, qa.a, t('Tu respuesta, con tus palabras'), lead);
+      const head = String(n.content || '').replace(/\n?\*\*(?:R|A):\*\*[\s\S]*$/, '');
+      const lead = `<div class="ai-nb-editor-q">${renderWithCitations(head, anchors, { pending: !anchors.size })}</div>`;
+      return editorHtml(`data-id="${n.id}" data-qa="1"`, editableText(n.id, qa.a), t('Tu respuesta, con tus palabras'), lead);
     }
-    return editorHtml(`data-id="${n.id}"`, n.content, f?.hint);
+    return editorHtml(`data-id="${n.id}"`, editableText(n.id, n.content), f?.hint);
   }
   const epubCfi = (n.sourceCfis || []).find(c => typeof c === 'string' && c.startsWith('epubcfi'));
   // En PDF el localizador es «page:N»; onCite (goToLocator) entiende el número de página.
@@ -2770,6 +2783,8 @@ function restoreNbDrafts(focus) {
 }
 
 function forgetNbDraft(el) {
+  const ed = el?.closest('.ai-nb-editor');
+  if (ed?.dataset.id) nbCiteTokens.delete(Number(ed.dataset.id));
   const ta = el?.closest('.ai-nb-toca, .ai-nb-editor')?.querySelector('textarea');
   const key = ta && nbDraftKey(ta);
   if (key) nbDrafts.delete(key);
@@ -3034,8 +3049,8 @@ async function onNotebookClick(e) {
   const save = e.target.closest('.ai-nb-save');
   if (save) {
     const editor = save.closest('.ai-nb-editor');
-    const val = editor.querySelector('.ai-nb-input').value.trim();
     const id = editor.dataset.id ? Number(editor.dataset.id) : null;
+    const val = restoreCites(editor.querySelector('.ai-nb-input').value.trim(), nbCiteTokens.get(id));
     const field = editor.dataset.field || null;
     let saved = null;
     if (id != null) {
@@ -3045,7 +3060,10 @@ async function onNotebookClick(e) {
         ? note.content.replace(/(\*\*(?:R|A):\*\*)[\s\S]*$/, `$1 ${val || answerBlank()}`)
         : val;
       if (content && note) {
-        const cites = extractCites(content, note.sourceCfis);
+        // Sin las anclas del libro a mano (aún preparándose) no se puede filtrar: se
+        // conservan las que la nota ya tenía.
+        const cites = anchors.size ? extractCites(content, note.sourceCfis)
+          : [...new Set([...(note.sourceCfis || []), ...extractCites(content, note.sourceCfis)])];
         if (convo) await DB.updateNote(id, { content, sourceCfis: cites });
         note.content = content; note.sourceCfis = cites;
         saved = note;
@@ -3178,7 +3196,7 @@ async function syncNoteCard(note) {
   if (!bookId) return;
   const { q, a, quote } = NB.parseQA(note.content);
   if (!q || !a) return;
-  const isNew = await pushCard({ type: 'basic', front: q, back: a, chapter: note.chapter || '', quote, noteUid: note.uid || String(note.id) });
+  const isNew = await pushCard({ type: 'basic', front: stripCites(q), back: stripCites(a), chapter: note.chapter || '', quote: stripCites(quote), noteUid: note.uid || String(note.id) });
   if (isNew) toastMsg(t('Tu respuesta ya es una tarjeta: entra en tu próximo repaso.'));
 }
 
@@ -3187,7 +3205,7 @@ async function cardFromNote(id) {
   nbMenu = null; renderNotebook();
   if (!n || !bookId) return;
   const qa = NB.parseQA(n.content);
-  let card = qa.q && qa.a ? { type: 'basic', front: qa.q, back: qa.a, quote: qa.quote } : null;
+  let card = qa.q && qa.a ? { type: 'basic', front: stripCites(qa.q), back: stripCites(qa.a), quote: stripCites(qa.quote) } : null;
   if (!card) {
     const plain = NB.plainText(n.content).slice(0, 600);
     if (LLM.hasKey()) {
