@@ -26,7 +26,7 @@ test.describe('portada en inglés', () => {
   });
 
   test('buscar pone delante los libros en inglés y encuentra al autor en cualquier idioma', async ({ page }) => {
-    await page.route('**/torre.js*', (r) => r.abort());
+    await page.route(/\/torre\.js(\?|$)/, (r) => r.abort());
     await page.goto(BASE + '/');
     await page.locator('#q').fill('Aristóteles');
     await expect(page.locator('#hTit')).toContainText('books for “Aristóteles”');

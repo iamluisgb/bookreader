@@ -19,7 +19,9 @@ const limpio = (s) => { s = String(s).replace(/[\t\r\n]+/g, ' ').trim(); return 
 // Dos juegos, uno por portada: `torre*` (/es/) y `torre-en*` (/). Cambia qué se ve de cerca y cómo se
 // escribe cada autor. En español van primero lo que está en castellano y lo técnico: son los estantes que la
 // cámara recorre de cerca. En inglés, los libros en inglés que alguien ha puesto en alguna lista, y lo técnico.
-// Por eso el fichero va en dos trozos: el primero basta para leer los lomos; el segundo, para buscar.
+// Por eso va por partes: la primera basta para los estantes de cerca; el resto, en bloques de BLOQUE obras que
+// se piden según dónde está la cámara (todos, al buscar). El número del titular sale de la misma lista.
+const BLOQUE = 4000;
 const conocido = new Set(completo.pg.filter((b) => b[3] === 'en' && b[7] > 0).map((b) => `pg:${b[0]}`));
 const CERCA = {
   es: (b) => b.idioma === 'es' || b.id.startsWith('tec:'),
@@ -38,16 +40,15 @@ const nombreEn = new Map();
   }
   for (const [k, v] of votos) nombreEn.set(k, [...v].sort((x, y) => y[1] - x[1])[0][0]);
 }
-// Cada fichero: nº de autores nuevos, una línea por autor (nombre, otras formas) y una por obra
-// (id, título, nº de autor, idioma si no es el habitual del trozo). Los autores se numeran seguidos.
+// Cada fichero: nº de autores, una línea por autor (nombre, otras formas) y una por obra (id, título,
+// nº de autor, idioma si no es el habitual del trozo). Los autores se numeran dentro de cada fichero.
 for (const lengua of ['es', 'en']) {
   const A = [...vistos.values()].filter(CERCA[lengua]).sort(orden), B = [...vistos.values()].filter((b) => !CERCA[lengua](b)).sort(orden);
-  const ids = new Map();
   const texto = (l, idioma) => {
-    const nuevos = [];
+    const ids = new Map(), autores = [];
     const obras = l.map((b) => {
       const a = autor(b.a), n = nombreEs(b, a);
-      if (!ids.has(n)) { ids.set(n, ids.size); nuevos.push({ n, otras: a.otras }); } else { const v = nuevos.find((x) => x.n === n); if (v && a.otras) v.otras = [...new Set(`${v.otras} ${a.otras}`.trim().split(' '))].join(' '); }
+      if (!ids.has(n)) { ids.set(n, autores.length); autores.push({ n, otras: a.otras }); } else if (a.otras) { const v = autores[ids.get(n)]; v.otras = [...new Set(`${v.otras} ${a.otras}`.trim().split(' '))].join(' '); }
       return [b.id, limpio(b.t), ids.get(n), b.idioma === idioma ? '' : b.idioma].join('\t').trimEnd();
     });
     const linea = (a) => {
@@ -55,13 +56,16 @@ for (const lengua of ['es', 'en']) {
       const n = nombreEn.get(a.n) || a.n, otras = [...new Set(`${a.otras} ${n === a.n ? '' : plano(a.n)}`.trim().split(' ').filter(Boolean))].join(' ');
       return otras ? `${n}\t${otras}` : n;
     };
-    return [nuevos.length, ...nuevos.map(linea), ...obras].join('\n');
+    return [autores.length, ...autores.map(linea), ...obras].join('\n');
   };
-  const pre = lengua === 'es' ? 'torre' : 'torre-en';
+  const pre = lengua === 'es' ? 'torre' : 'torre-en', total = A.length + B.length, bloques = Math.ceil(B.length / BLOQUE);
   writeFileSync(new URL(`${pre}-cerca.txt`, M), texto(A, lengua));
-  writeFileSync(new URL(`${pre}-resto.txt`, M), texto(B, 'en'));
-  writeFileSync(new URL(`${pre}.json`, M), JSON.stringify({ total: A.length + B.length, cerca: A.length, gen: [...cuenta(A), ...cuenta(B)] }));
-  console.log(lengua, A.length, '+', B.length, 'de', cat.total);
+  for (let k = 0; k < bloques; k++) writeFileSync(new URL(`${pre}-resto-${k}.txt`, M), texto(B.slice(k * BLOQUE, (k + 1) * BLOQUE), 'en'));
+  writeFileSync(new URL(`${pre}.json`, M), JSON.stringify({ total, cerca: A.length, bloque: BLOQUE, gen: [...cuenta(A), ...cuenta(B)] }));
+  const portada = new URL(lengua === 'es' ? '../es/index.html' : '../index.html', import.meta.url);
+  const cifra = new Intl.NumberFormat(lengua === 'es' ? 'es-ES' : 'en-US', { useGrouping: 'always' }).format(total);
+  writeFileSync(portada, readFileSync(portada, 'utf8').replace(/(<span class="cifra">)[^<]*(<\/span>)/, `$1${cifra}$2`));
+  console.log(lengua, A.length, '+', B.length, 'en', bloques, 'bloques, de', cat.total);
 }
 // Para el catálogo de /muestra/: solo los autores cuya ficha viene sucia o que tienen otras formas.
 // clave (sin tildes ni signos) → [nombre en español, nombre limpio, otras formas]

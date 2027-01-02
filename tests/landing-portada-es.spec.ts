@@ -99,7 +99,7 @@ test.describe('portada en español', () => {
   });
 
   test('buscar enseña todos los libros del autor, con castellano primero, erratas y filtro de idioma', async ({ page }) => {
-    await page.route('**/torre.js*', (r) => r.abort()); // la búsqueda no depende del 3D
+    await page.route(/\/torre\.js(\?|$)/, (r) => r.abort()); // la búsqueda no depende del 3D
     await page.goto(BASE + '/es/');
     await page.locator('#q').fill('Aristóteles');
     await expect(page.locator('#hTit')).toContainText('libros con «Aristóteles»');
@@ -120,7 +120,7 @@ test.describe('portada en español', () => {
   });
 
   test('el recuadro del foco rodea la caja de búsqueda entera, con su botón', async ({ page }) => {
-    await page.route('**/torre.js*', (r) => r.abort());
+    await page.route(/\/torre\.js(\?|$)/, (r) => r.abort());
     await page.goto(BASE + '/es/');
     await page.locator('#q').focus();
     const borde = (s: string) => page.locator(s).evaluate((e) => getComputedStyle(e).outlineStyle);

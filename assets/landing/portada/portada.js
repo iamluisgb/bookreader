@@ -1,5 +1,5 @@
-import { LENGUA, T } from './textos.js?v=20270102b';
-import * as E from './capas-escena.js?v=20270102b';
+import { LENGUA, T } from './textos.js?v=20270104a';
+import * as E from './capas-escena.js?v=20270104a';
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const quieto = document.documentElement.classList.contains('quieto');
 const lim = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
@@ -114,7 +114,7 @@ let pos = 0; const palabras = PARRAFO.split(' ').map((w) => {
 /* ---- Escenas ligadas al scroll ---- */
 const barra = $('#barra'), escenas = Object.fromEntries($$('[data-escena]').map((e) => [e.dataset.escena, e]));
 const pasos = $$('.paso'), t1 = $('.t1'), t2 = $('.t2'), o1 = $('.o1'), o2 = $('.o2');
-let torre = null;
+let torre = null, libre = false; // libre: el modo de explorar de la torre
 const estado = (el, ya, fue) => { el.classList.toggle('ya', ya); if (fue !== undefined) el.classList.toggle('fue', fue); };
 
 /* ---- Las capas: avanzan solas, sin mirar el scroll ---- */
@@ -207,7 +207,7 @@ const estado = (el, ya, fue) => { el.classList.toggle('ya', ya); if (fue !== und
   document.addEventListener('visibilitychange', revisa);
 })();
 const PINTA = {
-  torre(p) { torre?.progreso(p); if (!panel.hidden) { if (performance.now() - hallo.t < 1200) hallo.p = p; else if (Math.abs(p - hallo.p) > 0.1) cierraBusca(); } estado(t1, p > 0.01 && p < 0.25); estado(t2, p > 0.6); },
+  torre(p) { torre?.progreso(p); if (libre && (p <= 0 || p >= 1)) explora(false); if (!panel.hidden) { if (performance.now() - hallo.t < 1200) hallo.p = p; else if (Math.abs(p - hallo.p) > 0.1) cierraBusca(); } estado(t1, p > 0.01 && p < 0.25); estado(t2, p > 0.6); },
   olvido(p) {
     estado(o1, p > 0.06 && p < 0.96); estado(o2, p > (innerWidth <= 1080 ? 0.7 : 0.4) && p < 0.96);
     for (const q of palabras) { const t = lim((p - q.u) / 0.2), e = t * t; q.s.style.opacity = 1 - t; q.s.style.transform = t ? `translate3d(${q.x * e}px,${q.y * e}px,${q.z * e}px) rotate(${q.g * e}deg) rotateY(${q.h * e}deg)` : ''; }
@@ -216,7 +216,7 @@ const PINTA = {
 let pide = false, antes = 0;
 function pinta() {
   pide = false; const H = innerHeight, y = scrollY;
-  for (const k in escenas) { const b = escenas[k].getBoundingClientRect(); if (b.bottom < -H * 0.3 || b.top > H * 1.3) { if (k === 'torre') torre?.activa(false); continue; } if (k === 'torre') torre?.activa(b.bottom > 1 && b.top < H - 1); if (!quieto) PINTA[k](lim(-b.top / Math.max(1, b.height - H))); }
+  for (const k in escenas) { const b = escenas[k].getBoundingClientRect(); if (b.bottom < -H * 0.3 || b.top > H * 1.3) { if (k === 'torre') { torre?.activa(false); explora(false); } continue; } if (k === 'torre') torre?.activa(b.bottom > 1 && b.top < H - 1); if (!quieto) PINTA[k](lim(-b.top / Math.max(1, b.height - H))); }
   const cx = (el) => { const b = el.getBoundingClientRect(); return b.top <= 40 && b.bottom > 40; };
   barra.classList.toggle('noche', cx(escenas.torre) || cx(escenas.olvido) || cx($('.examen')) || cx($('.plus')));
   if (Math.abs(y - antes) > 6) { barra.classList.toggle('esconde', y > antes && y > 120); antes = y; }
@@ -227,34 +227,93 @@ addEventListener('scroll', pideP, { passive: true }); addEventListener('resize',
 /* ---- La torre se prepara cuando falta poco para llegar ---- */
 const APP = $('.boton-verde').getAttribute('href').split('?')[0], ficha = $('#ficha'), abre = (l) => `${APP}?sample=${encodeURIComponent(l.id)}&t=${encodeURIComponent(l.t)}`;
 const biblio = (() => {
-  const base = new URL('../../muestra/', import.meta.url).href, b = { libros: [] }; let cerca = null, resto = null;
+  const base = new URL('../../muestra/', import.meta.url).href, b = { libros: [] }, bloques = []; let cerca = null, indice = null;
   const baja = (f) => fetch(base + f).then((x) => { if (!x.ok) throw new Error(x.status); return x.text(); });
-  // Primero los títulos que se leen en los lomos; el resto (2,5 MB), al ir a buscar.
-  b.cerca = () => (cerca ||= Promise.all([import('./buscador.js?v=20261222f'), baja(`${T.torre}-cerca.txt`)]).then(([m, t]) => { const x = m.crearBuscador(b.libros, LENGUA); x.carga(t, LENGUA); b.buscar = x.buscar; b.carga = x.carga; torre?.refresca(); }).catch((e) => { cerca = null; throw e; }));
-  b.todo = () => (resto ||= Promise.all([b.cerca(), baja(`${T.torre}-resto.txt`)]).then(([, t]) => b.carga(t, 'en')).catch((e) => { resto = null; throw e; }));
+  // Primero los títulos de los estantes de cerca; el resto va en bloques, según dónde se mire, y entero al buscar.
+  b.cerca = () => (cerca ||= Promise.all([import('./buscador.js?v=20270104a'), baja(`${T.torre}-cerca.txt`)]).then(([m, t]) => { const x = m.crearBuscador(b.libros, LENGUA); x.carga(t, LENGUA); b.buscar = x.buscar; b.carga = x.carga; torre?.refresca(); }).catch((e) => { cerca = null; throw e; }));
+  const datos = () => (indice ||= baja(`${T.torre}.json`).then(JSON.parse).catch((e) => { indice = null; throw e; }));
+  const bloque = (d, k) => (bloques[k] ||= Promise.all([b.cerca(), baja(`${T.torre}-resto-${k}.txt`)]).then(([, t]) => { b.carga(t, 'en', d.cerca + k * d.bloque); torre?.refresca(); }).catch((e) => { bloques[k] = null; throw e; }));
+  // Los bloques que cubren los sitios [i, j) de la torre; un sitio más allá del total es una copia.
+  b.tramo = (i, j, total) => datos().then((d) => {
+    const piden = new Set();
+    for (let k = i; k < j; k += 200) piden.add(k % total);
+    piden.add((j - 1) % total);
+    return Promise.all([b.cerca(), ...[...piden].filter((o) => o >= d.cerca).map((o) => bloque(d, Math.floor((o - d.cerca) / d.bloque)))]);
+  }).catch(() => {});
+  b.todo = () => datos().then((d) => Promise.all([b.cerca(), ...Array.from({ length: Math.ceil((d.total - d.cerca) / d.bloque) }, (_, k) => bloque(d, k))]));
   return b;
 })();
 const panel = $('#hallados'), lista = $('#lista'), hTit = $('#hTit'), num = new Intl.NumberFormat(T.numeros, { useGrouping: 'always' });
 const muestraFicha = (l, dedo, id) => {
-  ficha.hidden = !l || (id >= 0 && !panel.hidden); if (l) { $('.ficha-t').textContent = l.t; $('.ficha-a').textContent = l.a; $('a', ficha).href = abre(l); }
-  $$('.elegida', lista).forEach((x) => x.classList.remove('elegida')); const fila = id >= 0 && $(`[data-i="${id}"]`, lista); if (!fila) return;
+  $$('.elegida', lista).forEach((x) => x.classList.remove('elegida')); const fila = l && !panel.hidden && $(`[data-i="${id}"]`, lista);
+  ficha.hidden = !l || !!fila; if (l) { $('.ficha-t').textContent = l.t; $('.ficha-a').textContent = l.a; $('a', ficha).href = abre(l); }
+  if (!fila) return;
   fila.classList.add('elegida'); if (!panel.matches(':hover')) lista.scrollTo({ top: fila.offsetTop - lista.clientHeight / 3, behavior: quieto ? 'auto' : 'smooth' });
 };
+
+/* ---- Recorrer la torre: la pista, el título bajo el puntero y el modo de explorar del móvil ---- */
+const lienzo = $('#torre'), pie = $('.torre-pie'), dedo = matchMedia('(any-pointer: coarse)').matches;
+const rotulo = document.createElement('p'), pista = document.createElement('p'), salir = document.createElement('button'); let relojP;
+rotulo.className = 'rotulo'; rotulo.hidden = true; rotulo.setAttribute('aria-hidden', 'true'); pista.className = 'torre-pista'; pista.hidden = true;
+salir.type = 'button'; salir.className = 'boton boton-claro explorar'; salir.hidden = true;
+/* La barra de altura: dónde se está en la torre y cómo ir a cualquier balda. Con el dedo, solo al explorar. */
+const movil = matchMedia('(pointer: coarse)').matches, barraT = document.createElement('div'), valor = document.createElement('span');
+barraT.className = 'altura'; barraT.tabIndex = 0; barraT.hidden = true; valor.className = 'altura-valor'; valor.setAttribute('aria-hidden', 'true');
+let balda = 0, baldas = 1, asiendo = false;
+const pintaAltura = (r) => {
+  balda = r; const texto = T.balda(num.format(r + 1), num.format(baldas));
+  barraT.style.setProperty('--v', baldas > 1 ? r / (baldas - 1) : 0); valor.textContent = texto;
+  barraT.setAttribute('aria-valuenow', String(r + 1)); barraT.setAttribute('aria-valuetext', texto);
+};
+const sube = (r) => { r = Math.round(lim(r, 0, baldas - 1)); sinPista(); pintaAltura(r); torre.altura(r); };
+const alturaEn = (y) => { const b = barraT.getBoundingClientRect(); sube((1 - (y - b.top) / b.height) * (baldas - 1)); };
+barraT.addEventListener('pointerdown', (e) => { if (e.button > 0) return; e.preventDefault(); asiendo = true; barraT.setPointerCapture?.(e.pointerId); barraT.focus({ preventScroll: true }); alturaEn(e.clientY); });
+barraT.addEventListener('pointermove', (e) => { if (!asiendo) return; alturaEn(e.clientY); if (e.pointerType !== 'touch') alArrastre(); });
+for (const t of ['pointerup', 'pointercancel']) barraT.addEventListener(t, () => { asiendo = false; });
+barraT.addEventListener('keydown', (e) => {
+  const r = { ArrowUp: balda + 1, ArrowRight: balda + 1, ArrowDown: balda - 1, ArrowLeft: balda - 1, PageUp: balda + 10, PageDown: balda - 10, Home: 0, End: baldas - 1 }[e.key];
+  if (r === undefined || e.altKey || e.ctrlKey || e.metaKey) return; e.preventDefault(); sube(r);
+});
+// Mientras se arrastra con el ratón, el titular y el degradado se apartan; vuelven al parar.
+let relojA; const alArrastre = () => { escenas.torre.classList.add('arrastrando'); clearTimeout(relojA); relojA = setTimeout(() => escenas.torre.classList.remove('arrastrando'), 900); };
+const alSobre = (l, x, y) => {
+  rotulo.hidden = !l; if (!l) return; rotulo.textContent = l.t;
+  const b = lienzo.getBoundingClientRect(); rotulo.style.left = `${lim(x - b.left, 130, b.width - 130)}px`; rotulo.style.top = `${y - b.top}px`;
+};
+const sinPista = () => { pista.hidden = true; clearTimeout(relojP); };
+function explora(v) {
+  if (v === libre || !torre) return; libre = v; sinPista(); torre.explora(v); escenas.torre.classList.toggle('explorando', v);
+  salir.textContent = v ? T.salir : T.explorar; salir.setAttribute('aria-pressed', String(v)); barraT.hidden = movil && !v;
+}
+function prepara() {
+  baldas = torre.anillos; barraT.setAttribute('role', 'slider'); barraT.setAttribute('aria-orientation', 'vertical'); barraT.setAttribute('aria-label', T.altura);
+  barraT.setAttribute('aria-valuemin', '1'); barraT.setAttribute('aria-valuemax', String(baldas)); barraT.append(valor); lienzo.after(barraT); barraT.hidden = movil; pintaAltura(torre.vista().balda);
+  ficha.setAttribute('aria-live', 'polite');
+  lienzo.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !ficha.hidden) { e.preventDefault(); $('a', ficha).click(); } });
+  lienzo.tabIndex = 0; lienzo.setAttribute('role', 'application'); lienzo.setAttribute('aria-label', T.torreAria);
+  $('.torre .fijo').append(rotulo); salir.textContent = T.explorar; salir.setAttribute('aria-pressed', 'false'); salir.hidden = !dedo;
+  pista.textContent = dedo ? T.pistaDedo : T.pistaRaton; pie.prepend(pista, salir);
+  salir.addEventListener('click', () => { if (!libre) { const a = avance(); if (a < 0 || a > 1) escenas.torre.scrollIntoView({ block: a < 0 ? 'start' : 'end', behavior: 'instant' }); pinta(); } explora(!libre); });
+  addEventListener('keydown', (e) => { if (e.key === 'Escape' && libre) explora(false); });
+  new IntersectionObserver(([e], o) => { if (e.intersectionRatio < 0.9) return; o.disconnect(); pista.hidden = false; relojP = setTimeout(sinPista, 7000); }, { threshold: 0.9 }).observe($('.torre .fijo'));
+}
 new IntersectionObserver(async ([e], o) => {
   if (!e.isIntersecting) return; o.disconnect(); biblio.cerca().catch(() => {});
   try {
-    const { crearTorre } = await import('./torre.js?v=20261222f'); await document.fonts?.load('600 30px "Source Serif 4"').catch(() => {});
-    torre = await crearTorre($('#torre'), { datos: new URL(`../../muestra/${T.torre}.json`, import.meta.url).href, biblio, alElegir: muestraFicha, quieto });
-    if (!torre) throw new Error('sin WebGL2'); window.__torre = torre; if (quieto) torre.progreso(0.7); pinta(); biblio.cerca().then(() => torre.refresca()).catch(() => {}); if (hallo.r.length) enEstante(0);
+    const { crearTorre } = await import('./torre.js?v=20270104a'); await document.fonts?.load('600 30px "Source Serif 4"').catch(() => {});
+    torre = await crearTorre($('#torre'), { datos: new URL(`../../muestra/${T.torre}.json`, import.meta.url).href, biblio, alElegir: muestraFicha, alSobre, alMoverse: sinPista, alArrastre, alAltura: pintaAltura, quieto });
+    if (!torre) throw new Error('sin WebGL2'); window.__torre = torre; prepara(); if (quieto) torre.progreso(0.7); pinta(); biblio.cerca().then(() => torre.refresca()).catch(() => {}); if (hallo.r.length) { torre.marca(hallo.r.slice(0, 3000)); llevaA(hallo.r[0]); }
   } catch (err) { console.warn('torre:', err); document.documentElement.classList.add('sin-gl'); }
 }, { rootMargin: '150% 0px' }).observe(escenas.torre);
 
 /* ---- Buscar: la lista enseña todos los resultados y el estante, los que se están mirando ---- */
-const q = $('#q'), msg = $('#buscaMsg'), hallo = { r: [], filtro: '', dePartida: [], n: 0, caben: 0, desde: 0, p: 0 }; let turno = 0;
+const q = $('#q'), msg = $('#buscaMsg'), hallo = { r: [], filtro: '', dePartida: [], n: 0, p: 0 }; let turno = 0;
 const crea = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; };
-function enEstante(desde) {
-  if (!torre || !hallo.r.length) return; hallo.desde = desde; const W = innerWidth, chico = W <= 1080, b = panel.getBoundingClientRect(), a = escenas.torre.firstElementChild.getBoundingClientRect();
-  hallo.caben = torre.estante(hallo.r.slice(desde, desde + 110), chico ? { abajo: (a.bottom - b.top) / a.height, arriba: 70 / a.height } : { izq: (b.right + 20) / W, arriba: 60 / a.height, abajo: 0.04 });
+// La cámara va al sitio de verdad de la obra, en el hueco que deja la lista.
+function llevaA(i) {
+  if (!torre || i === undefined) return; const W = innerWidth, chico = W <= 1080, b = panel.getBoundingClientRect(), a = escenas.torre.firstElementChild.getBoundingClientRect();
+  if (!quieto) torre.progreso(lim(avance())); // la página acaba de moverse: que no tome eso por un scroll del lector
+  torre.ve(i, chico ? { abajo: (a.bottom - b.top) / a.height, arriba: 70 / a.height } : { izq: (b.right + 20) / W, arriba: 60 / a.height, abajo: 0.04 });
 }
 function masFilas() {
   const f = document.createDocumentFragment();
@@ -267,7 +326,7 @@ function masFilas() {
 function pintaHallo() {
   hallo.r = hallo.filtro ? hallo.dePartida.filter((i) => biblio.libros[i].g === hallo.filtro) : hallo.dePartida;
   $$('#hIdiomas button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.g === hallo.filtro)));
-  lista.textContent = ''; hallo.n = 0; masFilas(); lista.scrollTop = 0; torre?.marca(hallo.r.slice(0, 3000)); enEstante(0);
+  lista.textContent = ''; hallo.n = 0; masFilas(); lista.scrollTop = 0; torre?.marca(hallo.r.slice(0, 3000)); llevaA(hallo.r[0]);
 }
 function cierraBusca(limpia = true) { if (limpia) q.value = ''; turno++; hallo.r = hallo.dePartida = []; panel.hidden = true; msg.textContent = ''; escenas.torre.classList.remove('buscando'); torre?.cierra(); }
 async function busca() {
@@ -277,7 +336,7 @@ async function busca() {
   if (yo !== turno) return; const x = biblio.buscar(v); msg.textContent = '';
   // La escena tiene que llenar la pantalla: si se busca con ella a medias, se encaja.
   const a0 = avance(); if (a0 < 0 || a0 > 1) escenas.torre.scrollIntoView({ block: a0 < 0 ? 'start' : 'end', behavior: 'instant' });
-  escenas.torre.classList.add('buscando'); panel.hidden = false; panel.classList.toggle('vacio', !x.r.length); hallo.dePartida = x.r; hallo.filtro = ''; hallo.p = avance(); hallo.t = performance.now(); // la página puede venir aún desplazándose
+  explora(false); sinPista(); ficha.hidden = true; escenas.torre.classList.add('buscando'); panel.hidden = false; panel.classList.toggle('vacio', !x.r.length); hallo.dePartida = x.r; hallo.filtro = ''; hallo.p = avance(); hallo.t = performance.now(); // la página puede venir aún desplazándose
   hTit.textContent = !x.r.length ? T.nada(v) : T.hay(num.format(x.r.length), x.r.length === 1, x.corregido || v);
   $('#hNota').textContent = !x.r.length ? T.porQue : x.corregido ? T.parecido(v) : '';
   const au = $('#hAutores'), idi = $('#hIdiomas'); au.textContent = idi.textContent = '';
@@ -291,17 +350,10 @@ q.addEventListener('input', () => { clearTimeout(reloj); reloj = setTimeout(busc
 $('#busca').addEventListener('submit', (e) => { e.preventDefault(); clearTimeout(reloj); busca(); q.blur(); mide('Tower search'); });
 $('#hCerrar').addEventListener('click', () => { cierraBusca(); q.focus({ preventScroll: true }); });
 panel.addEventListener('keydown', (e) => { if (e.key === 'Escape') { cierraBusca(); q.focus({ preventScroll: true }); } }); q.addEventListener('keydown', (e) => { if (e.key === 'Escape') cierraBusca(); });
-const fila = (e) => { const li = e.target.closest('li'); if (li) torre?.elige(Number(li.dataset.i)); };
+const fila = (e) => { const li = e.target.closest('li'); if (li) llevaA(Number(li.dataset.i)); };
 lista.addEventListener('pointerover', (e) => { if (e.pointerType === 'mouse') fila(e); }); lista.addEventListener('focusin', fila); lista.addEventListener('click', fila);
-lista.addEventListener('scroll', () => {
-  if (lista.scrollTop + lista.clientHeight > lista.scrollHeight - 300 && hallo.n < hallo.r.length) masFilas();
-  // Al pasar de lo que cabe en el estante, el estante se cambia por los siguientes.
-  clearTimeout(relojL); relojL = setTimeout(() => {
-    const alto = lista.scrollHeight / Math.max(1, lista.children.length), medio = Math.floor((lista.scrollTop + lista.clientHeight / 2) / alto);
-    if (hallo.r.length && (medio >= hallo.desde + hallo.caben || medio < hallo.desde)) enEstante(medio < hallo.caben ? 0 : Math.max(0, medio - 3));
-  }, 160);
-}, { passive: true });
-addEventListener('resize', () => { torre?.refresca(); if (hallo.r.length) { clearTimeout(relojL); relojL = setTimeout(() => enEstante(hallo.desde), 200); } });
+lista.addEventListener('scroll', () => { if (lista.scrollTop + lista.clientHeight > lista.scrollHeight - 300 && hallo.n < hallo.r.length) masFilas(); }, { passive: true });
+addEventListener('resize', () => { torre?.refresca(); if (hallo.r.length) { clearTimeout(relojL); relojL = setTimeout(() => llevaA(hallo.r[0]), 200); } });
 
 /* ---- La pregunta ---- */
 let miro = false; $('#mirar').addEventListener('click', () => { miro = true; });

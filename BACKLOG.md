@@ -36,6 +36,26 @@ Contexto:
 
 El perfil público de cada lector queda fuera: enseña la portada que la app saca de sus libros, y por decisión del 2027-01-02 se queda como está.
 
+### BR-66 · La torre de la portada se recorre arriba y abajo, y cada lomo es un libro
+
+- Estado: En revisión
+- Hecha cuando: en producción, la torre se gira y se sube con ratón, dedo («Explorar») y teclado sin atrapar el scroll de la página; cualquier lomo que se toca abre la obra que dice; el buscador lleva a su sitio; y en un equipo y un móvil reales va a 60 y a 30 fps o más.
+- Esfuerzo: M
+
+Tareas:
+- [x] BR-66.1 Arrastre en cualquier dirección con inercia y topes, teclado y «Explorar» en el móvil (2027-01-02)
+- [x] BR-66.2 Cada sitio lleva una obra, los títulos llegan por bloques y el buscador va a su sitio (2027-01-02)
+- [x] BR-66.3 Barra de altura, y el titular se aparta al arrastrar (2027-01-02)
+- [ ] BR-66.4 Desplegar y medir los fotogramas en un equipo y un móvil reales
+- [ ] BR-66.5 Menos detalle en aparatos flojos: hoy solo baja la resolución; quitar sombras y baldas lejanas cuando ya no baste
+
+Registro:
+- 2027-01-02 · En revisión · Luis ve la torre y pide publicarla; rematada y en PR, sin fusionar · claude (worker)
+
+Contexto:
+Cómo era: 47.710 lomos, pero solo los 2.789 de la primera tanda (4.272 en inglés) respondían hasta que alguien buscaba, y
+arrastrar solo giraba. Aquí no hay GPU, así que los fotogramas por segundo están sin comprobar.
+
 ## Bloqueada
 
 ### BR-1 · Decidir con datos cuánto texto del libro recibe el agente

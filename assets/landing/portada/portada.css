@@ -114,7 +114,20 @@ html:not(.mueve) .pasos { gap: 40px; padding: 60px 0; } .paso p { margin-top: 20
 
 /* ---------- 3. La torre ---------- */
 .torre, .olvido, .examen { background: var(--noche); color: var(--noche-txt); } .torre { --largo: 460svh; }
-#torre { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: pan-y; cursor: grab; }
+#torre { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: pan-y; cursor: grab; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+#torre:focus-visible { outline: none; } .torre .fijo:has(#torre:focus-visible)::after { content: ''; position: absolute; inset: 3px; z-index: 4; border: 3px solid var(--rotu); border-radius: 8px; pointer-events: none; }
+.rotulo { position: absolute; z-index: 3; transform: translate(-50%, calc(-100% - 14px)); width: max-content; max-width: 250px; background: var(--hoja); color: var(--tinta); border-radius: 8px; padding: 7px 11px; font: 600 15px/1.2 var(--titulo); pointer-events: none; box-shadow: 0 10px 24px -10px #000; } .rotulo[hidden], .torre-pista[hidden], .explorar[hidden] { display: none; }
+.torre-pista { flex: 1 1 100%; width: max-content; font-weight: 600; font-size: 14px; pointer-events: none !important; } .torre-pista::before { content: '↔ '; } @media (pointer: fine) { .torre-pista::before { content: '✥ '; } }
+.torre-pie .explorar { min-height: 48px; background: #0b100feb; color: var(--noche-txt); } .buscando :is(.torre-pista, .explorar) { display: none; }
+.altura { --v: 0; position: absolute; z-index: 3; right: max(6px, env(safe-area-inset-right)); top: 96px; bottom: 170px; width: 44px; touch-action: none; cursor: ns-resize; } .altura[hidden] { display: none; }
+.altura::before { content: ''; position: absolute; left: 20px; width: 4px; top: 0; bottom: 0; border-radius: 2px; background: #ffffff80; box-shadow: 0 0 0 2px #0b100fb0; }
+.altura::after { content: ''; position: absolute; left: 11px; width: 22px; height: 22px; top: calc((1 - var(--v)) * 100% - 11px); border-radius: 50%; background: var(--noche-txt); box-shadow: 0 0 0 3px #0b100f, 0 4px 10px #000; }
+.altura-valor { position: absolute; right: 42px; top: calc((1 - var(--v)) * 100%); transform: translateY(-50%); white-space: nowrap; background: #0b100feb; color: var(--noche-txt); font: 600 13px var(--ui); font-variant-numeric: tabular-nums; border-radius: 8px; padding: 5px 9px; pointer-events: none; }
+.altura:focus-visible { outline: 3px solid var(--rotu); outline-offset: 2px; border-radius: 10px; }
+@media (max-width: 1080px) { .altura { top: 40svh; bottom: 220px; } .buscando .altura { display: none; } .explorando .altura { top: 96px; } }
+.torre .torre-txt, .torre .fijo::before { will-change: opacity; } /* en capa propia: el fundido no repinta la escena */
+.torre.arrastrando .torre-txt, .torre.arrastrando .fijo::before { opacity: 0 !important; }
+.explorando #torre { cursor: move; } .explorando .torre-txt, .explorando .torre .fijo::before, .explorando .fijo::before { opacity: 0 !important; } .explorando .busca { display: none; }
 .sin-gl #torre { display: none; } .sin-gl .torre { background: var(--noche) center/cover no-repeat url(torre.webp); }
 .torre-txt { position: absolute; z-index: 2; left: var(--borde); top: 13svh; max-width: min(700px, 84vw); pointer-events: none; transition: opacity .5s, transform .8s var(--sale); }
 .torre-txt p { margin-top: 16px; font-size: clamp(18px, 1.4vw, 21px); max-width: 26em; }

@@ -11,6 +11,7 @@ const TEXTOS = {
     ],
     queda: 'escultor de su propio cerebro', // lo último que se borra del párrafo
     numeros: 'es-ES', idioma: (g) => ES[g] || g, torre: 'torre', catalogo: 'muestra/', capas: 'capas/', pausar: 'Pausar', reanudar: 'Reanudar', pausarAnim: 'Pausar la animación', reanudarAnim: 'Reanudar la animación', estante: 'estante/',
+    explorar: 'Explorar', salir: 'Salir de explorar', pistaRaton: 'Arrastra para recorrerla', pistaDedo: 'Desliza a los lados para girar', altura: 'Altura en la torre', balda: (n, t) => `Balda ${n} de ${t}`, torreAria: 'Torre de libros: un lomo por cada obra del catálogo. Flechas para moverte, Intro para leer.',
     leer: 'Leer', leerLibro: (t) => `Leer ${t}`, buscando: 'Buscando…', sinLista: 'No se pudo cargar la lista. Prueba otra vez en un momento.',
     nada: (v) => `Nada con «${v}».`, hay: (n, uno, v) => `${n} ${uno ? 'libro' : 'libros'} con «${v}»`, todos: 'todos',
     porQue: 'Solo hay obras libres de derechos: si el autor murió hace menos de 80 años, casi seguro que no está. Prueba con otro título o con el apellido.',
@@ -30,6 +31,7 @@ const TEXTOS = {
     ],
     queda: 'a little empty attic',
     numeros: 'en-US', idioma: nombraEn, torre: 'torre-en', catalogo: 'samples/', capas: 'capas-en/', pausar: 'Pause', reanudar: 'Resume', pausarAnim: 'Pause the animation', reanudarAnim: 'Resume the animation', estante: 'estante-en/',
+    explorar: 'Explore', salir: 'Stop exploring', pistaRaton: 'Drag to look around', pistaDedo: 'Swipe sideways to turn', altura: 'Height in the tower', balda: (n, t) => `Shelf ${n} of ${t}`, torreAria: 'Tower of books: one spine for every work in the catalogue. Arrow keys to move, Enter to read.',
     leer: 'Read', leerLibro: (t) => `Read ${t}`, buscando: 'Searching…', sinLista: 'The list didn’t load. Try again in a moment.',
     nada: (v) => `Nothing for “${v}”.`, hay: (n, uno, v) => `${n} ${uno ? 'book' : 'books'} for “${v}”`, todos: 'all',
     porQue: 'Only works free of copyright are here, so most books by recent authors are missing. Try another title, or the author’s last name.',

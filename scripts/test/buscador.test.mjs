@@ -8,7 +8,8 @@ const leer = (f) => readFileSync(new URL(`../../${f}`, import.meta.url), 'utf8')
 const { crearBuscador, dista } = await import(`data:text/javascript;base64,${Buffer.from(leer('assets/landing/portada/buscador.js')).toString('base64')}`);
 const b = crearBuscador();
 b.carga(leer('assets/muestra/torre-cerca.txt'), 'es');
-b.carga(leer('assets/muestra/torre-resto.txt'), 'en');
+const bloques = (pre, d) => Array.from({ length: Math.ceil((d.total - d.cerca) / d.bloque) }, (_, k) => leer(`assets/muestra/${pre}-resto-${k}.txt`));
+for (const t of bloques('torre', JSON.parse(leer('assets/muestra/torre.json')))) b.carga(t, 'en');
 const de = (q) => b.buscar(q).r.map((i) => b.libros[i]);
 
 test('los datos cuadran con torre.json', () => {
