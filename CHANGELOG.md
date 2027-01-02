@@ -10,6 +10,11 @@ Los IDs (`E*`, `F*`, `T*`, `B*`) se conservan para trazar con el histórico de g
   tarjetas nuevas del capítulo que aún estás leyendo, ni las que pasan del tope de nuevas. Ahora todos los botones de
   repaso (Mazos, «Repasar hoy», estanterías, Studio y Análisis) cuentan con la misma regla que la cola, y Mazos dice
   cuántas esperan (BR-60). El algoritmo y las fechas no cambian.
+- Las tarjetas que haces tú (de una pregunta, nota, respuesta o subrayado, o a mano) ya no esperan a que termines su
+  capítulo; las generadas en bloque (Studio, plan por capítulos, MCP) sí. Entre las ya guardadas se reconocen las de
+  nota y las de los mazos de subrayados y de la portada; las escritas a mano en otros mazos y las de fallos de una
+  matriz anteriores a este cambio siguen esperando.
+- Guardar una respuesta de la libreta con `$&` o `$1` ya no cambia el texto.
 - Al editar una nota de la libreta, la cita se ve como «[pág. 45]» en vez de `[[a472]]`, y al guardar sigue siendo el
   mismo enlace.
 - `_(escribe tu respuesta)_` se ve en cursiva.

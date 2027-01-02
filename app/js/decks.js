@@ -17,6 +17,8 @@ import * as AiDB from './ai/db.js';
 import * as Store from './library/store.js';
 import * as DM from './ai/deck-manager.js';
 import * as Study from './ai/study.js';
+import { lockerFor } from './ai/chapter-gate.js';
+import { canonicalOf } from './sync/aliases.js';
 import { icon } from './ui/icons.js';
 import { escapeHtml } from './ui/escape.js';
 import { t } from './i18n.js';
@@ -103,9 +105,8 @@ async function paint() {
   }
   // BR-60 · El número de «Estudiar todo» es el de la sesión que abre: la misma función.
   const { groups } = DM.groupDecks(decks || [], books || []);
-  const session = new Map(await Promise.all(groups.map(async (g) =>
-    [g.bookId, await Study.dueToday({ type: 'book', bookId: g.bookId })])));
-  if (!isOpen() || mode !== 'list') return;
+  const locked = lockerFor(books || [], canonicalOf);
+  const session = new Map(groups.map((g) => [g.bookId, Study.sessionCount(g.decks, locked)]));
   b.innerHTML = renderList(decks || [], books || [], session);
 }
 

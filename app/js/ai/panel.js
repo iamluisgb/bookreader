@@ -3057,7 +3057,7 @@ async function onNotebookClick(e) {
       const note = notes.find(n => n.id === id);
       // HQ&A: el editor solo tiene la respuesta; se recompone la nota con su P/R.
       const content = editor.dataset.qa && note
-        ? note.content.replace(/(\*\*(?:R|A):\*\*)[\s\S]*$/, `$1 ${val || answerBlank()}`)
+        ? note.content.replace(/(\*\*(?:R|A):\*\*)[\s\S]*$/, (m, label) => `${label} ${val || answerBlank()}`)
         : val;
       if (content && note) {
         // Sin las anclas del libro a mano (aún preparándose) no se puede filtrar: se
@@ -3177,7 +3177,8 @@ function afterNoteSaved(note) {
 
 // Añade (o actualiza, si ya existe la de esa nota) una tarjeta en el mazo «De tus
 // subrayados» del libro. Devuelve true si la tarjeta es nueva.
-async function pushCard(card) {
+async function pushCard(data) {
+  const card = { ...data, own: true };   // BR-60: la hace el lector, no espera a su capítulo
   const decks = await DB.getDecks(bookId).catch(() => []);
   const mine = (decks || []).find(d => d.source === 'highlights' && !d.deleted);
   if (!mine) {
@@ -3186,7 +3187,7 @@ async function pushCard(card) {
   }
   const cards = [...(mine.cards || [])];
   const i = card.noteUid ? cards.findIndex(c => c.noteUid === card.noteUid && !c.deleted) : -1;
-  if (i >= 0) cards[i] = { ...cards[i], front: card.front, back: card.back, type: card.type };
+  if (i >= 0) cards[i] = { ...cards[i], front: card.front, back: card.back, type: card.type, own: true };
   else cards.push(card);
   await DB.updateDeck(mine.id, { cards });
   return i < 0;
