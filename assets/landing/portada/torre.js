@@ -1,10 +1,12 @@
 // La torre: un lomo por cada obra del catálogo libre, en WebGL2 y sin librerías.
 // Los lomos son instancias de una misma caja, colocadas por anillos en la cara interior de un
 // cilindro. Los títulos cercanos a la cámara se dibujan en un atlas de texto que se recicla.
+// Cada sitio es una obra: el sitio i lleva la obra i % total. El catálogo entero antes de repetirse, y las
+// anilladas se completan (y una lista corta se repite entera), así que dos copias quedan a `total` sitios.
 const R = 6, PASO = 1.24, TRAMOS = 10, FONDO = 0.62;
 const TAU = Math.PI * 2;
-// Donde aparecen los resultados de una búsqueda: un tramo de tres baldas, vacío hasta entonces.
-const EXTRA = 110, BALDA = 5, BALDAS = 3, TRAMO = 3;
+// Baldas mínimas, y altura de la mirada sobre el suelo de una balda.
+const MIN_ANILLOS = 12, OJO = 0.59;
 // Telas de encuadernación por género. El verde no aparece: aquí el verde significa «encontrado».
 const TELA = {
   art: '#8c5a7a', ave: '#b0762c', bio: '#5b3b52', cf: '#3f6f86', cie: '#2f5673', cue: '#a34e33', ens: '#6b6358',
@@ -16,17 +18,15 @@ const TELA = {
 const VS = `#version 300 es
 layout(location=0) in vec3 p; layout(location=1) in vec3 n;
 layout(location=2) in vec4 a; layout(location=3) in vec4 b; layout(location=4) in vec2 c;
-uniform mat4 uVP; uniform float uSel, uLift, uBase, uCurva, uTot, uEntra;
+uniform mat4 uVP; uniform float uSel, uLift, uBase, uCurva;
 out vec3 vP; out vec3 vN; out vec2 vU; out float vZ; flat out vec3 vC; flat out vec3 vS; flat out vec2 vW; flat out float vF;
 void main(){
   float id = float(gl_InstanceID) + uBase;
   float sel = abs(id-uSel)<.5 ? 1. : 0.;
   vec3 d = vec3(cos(a.x),0.,sin(a.x)), t = vec3(-d.z,0.,d.x);
   float fuera = max(sel*uLift*.30, (c.y>.5&&c.y<1.5) ? .2 : 0.);
-  // Los libros que trae la búsqueda entran en fila, uno detrás de otro.
-  if (id>=uTot) { float e = clamp(uEntra*2.2-(id-uTot)*.03, 0., 1.); fuera += (1.-e)*(1.-e)*1.5; }
   float hondo = p.z*b.w; if (p.z<.5) hondo += uCurva*a.z*.88*p.x*p.x;
-  float r = ${R.toFixed(1)} + (1.-b.w)*.11 + hondo - fuera, vivo = c.y>1.5 ? 0. : 1.;
+  float r = ${R.toFixed(1)} + (1.-b.w)*.11 + hondo - fuera, vivo = 1.;
   vec3 w = d*r + t*p.x*a.z*.965*vivo + vec3(0., a.y + p.y*a.w*vivo, 0.);
   vP = w; vN = normalize(d*n.z + t*n.x + vec3(0.,n.y,0.));
   vU = vec2(p.x+.5, p.y); vZ = p.z*b.w; vF = n.z<-.5 ? 0. : (n.y>.5||n.y<-.5 ? 1. : 2.);
@@ -166,25 +166,26 @@ const hash = (i) => { let x = Math.imul(i ^ 0x9e3779b9, 0x85ebca6b); x ^= x >>> 
 const mul = (a, b) => { const o = new Float32Array(16); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) { let s = 0; for (let k = 0; k < 4; k++) s += a[k * 4 + r] * b[c * 4 + k]; o[c * 4 + r] = s; } return o; };
 const suave = (x) => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
 
-function colocar({ total, gen }) {
-  const n = total + EXTRA, a = new Float32Array(n * 4), b = new Float32Array(n * 4), c = new Float32Array(n * 2).fill(-1), hueco = [];
-  const ini = [0], arco = TAU / TRAMOS, borde = 0.17 / R;
-  let g = 0, queda = gen[0][1], anillo = 0, tramo = 0, ang = borde;
-  for (let i = 0; i < total; i++) {
-    while (queda === 0) queda = gen[++g][1];
-    queda--;
+export function colocar({ total, gen }) {
+  const a = [], b = [], ini = [0], arco = TAU / TRAMOS, borde = 0.17 / R, genero = [];
+  for (const [g, n] of gen) for (let k = 0; k < n; k++) genero.push(g);
+  const sueltos = ['#26262d', '#d3c7a8', '#5b3b52', '#83622f', '#2f5673', '#7a2e2b', '#54606b'];
+  let anillo = 0, tramo = 0, ang = borde;
+  for (let i = 0; ; i++) {
     const h1 = hash(i * 3), h2 = hash(i * 3 + 1), h3 = hash(i * 3 + 2);
     const w = 0.085 + 0.15 * h1 * h1 + 0.03 * h2, alto = 0.66 + 0.34 * h2;
-    if (ang + w / R > arco - borde) { tramo++; ang = borde; if (tramo === TRAMOS) { tramo = 0; anillo++; ini.push(i); } }
+    if (ang + w / R > arco - borde) {
+      tramo++; ang = borde;
+      if (tramo === TRAMOS) { tramo = 0; anillo++; ini.push(i); if (i >= total && anillo >= MIN_ANILLOS) break; }
+    }
     const th = tramo * arco + ang + w / R / 2; ang += w / R + 0.0004;
-    a.set([th, anillo * PASO + 0.03, w, alto], i * 4);
-    const sueltos = ['#26262d', '#d3c7a8', '#5b3b52', '#83622f', '#2f5673', '#7a2e2b', '#54606b'], h4 = hash(i * 7 + 5);
-    b.set([parseInt((h4 < 0.34 ? sueltos[Math.floor(h4 / 0.34 * 7)] : TELA[gen[g][0]] || TELA.otr).slice(1), 16), h3, 0, 0.42 + 0.14 * h1], i * 4);
-    c[i * 2 + 1] = 0; if (tramo === TRAMO && anillo >= BALDA && anillo < BALDA + BALDAS) hueco.push(i);
+    a.push(th, anillo * PASO + 0.03, w, alto);
+    const h4 = hash(i * 7 + 5);
+    b.push(parseInt((h4 < 0.34 ? sueltos[Math.floor(h4 / 0.34 * 7)] : TELA[genero[i % total]] || TELA.otr).slice(1), 16), h3, 0, 0.42 + 0.14 * h1);
   }
-  for (let i = total; i < n; i++) c[i * 2 + 1] = 2;
-  ini.push(total);
-  return { a, b, c, ini, hueco, anillos: anillo + 1 };
+  const n = a.length / 4, c = new Float32Array(n * 2);
+  for (let i = 0; i < n; i++) c[i * 2] = -1;
+  return { a: new Float32Array(a), b: new Float32Array(b), c, ini, n, anillos: anillo };
 }
 // Con gajos, la cara del lomo y el canto de arriba siguen la curva; sin ellos, una caja.
 function caja(gajos = 1) {
@@ -213,7 +214,7 @@ function mueble() {
   return new Float32Array(o);
 }
 
-export async function crearTorre(canvas, { datos: url, biblio, alElegir, quieto = false }) {
+export async function crearTorre(canvas, { datos: url, biblio, alElegir, alSobre, alMoverse, alArrastre, alAltura, quieto = false }) {
   const gl = canvas.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'high-performance' });
   if (!gl) return null;
   const movil = matchMedia('(pointer: coarse)').matches || innerWidth < 800;
@@ -262,8 +263,8 @@ export async function crearTorre(canvas, { datos: url, biblio, alElegir, quieto 
   if (an) gl.texParameterf(gl.TEXTURE_2D, an.TEXTURE_MAX_ANISOTROPY_EXT, 4);
   const pl = document.createElement('canvas'); pl.width = 512; pl.height = CH; const px = pl.getContext('2d', { willReadFrequently: true });
   const dueno = new Int32Array(NS).fill(-1); const hueco = new Map();
-  const libros = biblio.libros, extra = []; // extra[j] = qué obra ocupa el sitio j del estante de resultados
-  const libro = (i) => libros[i < total ? i : extra[i - total]];
+  const libros = biblio.libros, libro = (i) => libros[i % total], anilloDe = (i) => Math.floor(L.a[i * 4 + 1] / PASO);
+  const ALT0 = OJO, ALT1 = (L.anillos - 1) * PASO + OJO, lim = (x, a, b) => Math.min(b, Math.max(a, x));
   function rotula(s, i) {
     const t0 = libro(i).t, t = t0.replace(/\s*[:;(].*$/, '').trim() || t0;
     px.fillStyle = '#000'; px.fillRect(0, 0, 512, CH); px.fillStyle = '#fff'; px.textBaseline = 'middle'; px.textAlign = 'center';
@@ -277,10 +278,13 @@ export async function crearTorre(canvas, { datos: url, biblio, alElegir, quieto 
   }
   const fija = (i, k, v) => { L.c[i * 2 + k] = v; gl.bindBuffer(gl.ARRAY_BUFFER, bC); gl.bufferSubData(gl.ARRAY_BUFFER, i * 8, L.c.subarray(i * 2, i * 2 + 2)); };
   function titulos(tope) {
-    if (!libros.length) return 0;
-    const an0 = Math.floor(cam.y / PASO), c = []; let nuevos = 0; if (Math.abs(cam.y - (BALDA + 1.5) * PASO) < 5) for (let j = 0; j < extra.length; j++) c.push([-1000 + j, total + j]);
-    for (let r = Math.max(0, an0 - 3); r <= Math.min(L.anillos - 1, an0 + 4); r++) for (let i = L.ini[r]; i < L.ini[r + 1]; i++) {
-      if (i >= libros.length) break; if (L.c[i * 2 + 1] === 2) continue;
+    const an0 = Math.floor(cam.y / PASO), c = []; let nuevos = 0;
+    const desde = lim(an0 - 3, 0, L.anillos - 1), hasta = lim(an0 + 4, 0, L.anillos - 1);
+    // Los títulos de esta zona se piden según se llega a ella.
+    // En pleno vuelo o a toda velocidad no: se bajarían bloques de baldas por las que solo se pasa.
+    if (dentro && Math.abs(vy) < 1500 && !(destino && Math.abs(destino.y - cam.alt) > 3)) biblio.tramo?.(L.ini[desde], L.ini[hasta + 1], total);
+    for (let r = desde; r <= hasta; r++) for (let i = L.ini[r]; i < L.ini[r + 1]; i++) {
+      if (!libro(i)) continue;
       const th = L.a[i * 4], x = Math.cos(th) * R - cam.x, z = Math.sin(th) * R - cam.z, y = r * PASO + 0.5 - cam.y;
       const d = x * x + y * y + z * z, fr = (x * cam.f[0] + y * cam.f[1] + z * cam.f[2]) / Math.sqrt(d);
       if (fr > 0.45) c.push([d * (1.6 - fr), i]);
@@ -295,34 +299,58 @@ export async function crearTorre(canvas, { datos: url, biblio, alElegir, quieto 
     }
     if (nuevos) gl.generateMipmap(gl.TEXTURE_2D); return nuevos;
   }
-  // ---- Cámara: el scroll la lleva del estante a la torre entera; buscar un libro la llama a él.
+  // ---- Cámara: el scroll la lleva del estante a la torre entera; quien arrastra le suma su desvío (gira, sube);
+  // buscar un libro o moverse con el teclado la acerca a ese libro (destino).
   const cam = { x: 0, y: 0, z: 0, f: [1, 0, 0], ang: 0.5, r: 0, alt: 0, pit: 0, fov: 0.8, ox: 0, oy: 0 };
-  let p = 0, arrastre = 0, destino = null, sel = -1, lift = 0, marcados = [], dentro = false, ultimo = 0, vp = null, raf = 0, entra = 1, nitidez = 1, lento = 0;
+  let p = 0, gira = 0, sube = 0, destino = null, pDestino = 0, sel = -1, sobre = -1, visto = -1, lift = 0, marcados = [], dentro = false, ultimo = 0, vp = null, raf = 0, nitidez = 1, lento = 0;
+  let vx = 0, vy = 0, ini = null, giro = 1, conRaton = false, balda = -1;
+  const guion = () => {
+    const v = innerWidth / innerHeight < 0.9, a = suave(p / 0.3), b = suave((p - 0.24) / 0.46), c = suave((p - 0.66) / 0.34);
+    return { ang: 0.32 + a * 0.38 + b * 0.75 + c * 0.55, r: (R - (v ? 2.7 : 2.55)) * (1 - b) - 3.4 * b, alt: 5.55 + b * 0.8 + c * 7, pit: b * (v ? 0.86 : 0.74) + c * 0.36, fov: (v ? 0.95 : 0.74) + b * (v ? 0.4 : 0.46), ox: 0, oy: 0 };
+  };
+  // Mirando hacia arriba (torre entera) hace falta torre por encima: el tope baja, o se vería solo el cielo.
+  const techo = (pit) => Math.max(ALT0, ALT1 - 40 * suave(pit / 0.7));
   const meta = () => {
-    const v = innerWidth / innerHeight < 0.9;
     if (destino) {
-      const fov = v ? 0.95 : 0.74, h = Math.tan(fov / 2), { izq, abajo, arriba } = destino, as = canvas.clientWidth / Math.max(1, canvas.clientHeight);
+      const v = innerWidth / innerHeight < 0.9, fov = v ? 0.95 : 0.74, h = Math.tan(fov / 2), { izq, abajo, arriba } = destino, as = canvas.clientWidth / Math.max(1, canvas.clientHeight);
       const D = Math.min(10.5, Math.max(1.9, destino.ancho / (2 * h * as * (1 - izq)), destino.alto / (2 * h * (1 - abajo - arriba))) + 0.12);
       return { ang: destino.ang, r: R - D, alt: destino.y, pit: 0, fov, ox: izq, oy: abajo - arriba };
     }
-    const a = suave(p / 0.3), b = suave((p - 0.24) / 0.46), c = suave((p - 0.66) / 0.34);
-    return { ang: 0.32 + a * 0.38 + b * 0.75 + c * 0.55 + arrastre, r: (R - (v ? 2.7 : 2.55)) * (1 - b) - 3.4 * b, alt: 5.55 + b * 0.8 + c * 7, pit: b * (v ? 0.86 : 0.74) + c * 0.36, fov: (v ? 0.95 : 0.74) + b * (v ? 0.4 : 0.46), ox: 0, oy: 0 };
+    const m = guion(); m.ang += gira; m.alt = lim(m.alt + sube, ALT0, techo(m.pit)); return m;
   };
+  // Mueve la torre lo que se ha movido el dedo, en píxeles: lo que hay bajo él lo sigue. Los topes frenan antes de llegar.
+  // El giro va por delante del puntero (`giro`); arriba y abajo, pegado a él.
+  function mueve(dx, dy) {
+    const wpp = (2 * lim(R - cam.r, 2, 6) * Math.tan(cam.fov / 2)) / Math.max(1, canvas.clientHeight), dang = (-dx * wpp * giro) / R;
+    const g = guion(), tope = destino ? ALT1 : techo(g.pit), antes = destino ? destino.y : lim(g.alt + sube, ALT0, tope);
+    let dalt = dy * wpp; dalt *= lim(((dalt > 0 ? tope - antes : antes - ALT0) + 0.15) / 2, 0, 1);
+    const alt = lim(antes + dalt, ALT0, tope);
+    if (destino) { destino.ang += dang; destino.y = alt; } else { gira += dang; sube = alt - g.alt; }
+    cam.ang += dang; cam.alt += alt - antes; despierta();
+    return alt !== antes;
+  }
+  // Deja de mirar un libro concreto y vuelve al guion del scroll sin cambiar de sitio.
+  function suelta() { if (!destino) return; const m = guion(); gira = destino.ang - m.ang; sube = destino.y - m.alt; destino = null; despierta(); }
   let prim = true;
   // Se dibuja solo mientras algo se mueve; parada, la torre no gasta batería.
   const despierta = () => { if (!raf) { ultimo = performance.now(); raf = requestAnimationFrame(marco); } };
   function marco(t) {
-    raf = 0; const dt = Math.min(0.05, Math.max(0.002, (t - ultimo) / 1000)); ultimo = t;
-    const m = meta(), k = prim || quieto ? 1 : 1 - Math.exp(-dt * (destino ? 2.6 : 5.5)); prim = false;
+    raf = 0; const dt = lim((t - ultimo) / 1000, 0.002, 0.05); ultimo = t;
     let mov = 0;
-    for (const q of ['ang', 'r', 'alt', 'pit', 'fov', 'ox', 'oy']) { let d = m[q] - cam[q]; if (q === 'ang') d = ((d + Math.PI) % TAU + TAU) % TAU - Math.PI; cam[q] += d * k; mov += Math.abs(d); }
-    const alza = sel >= 0 ? 1 : 0; lift = quieto ? alza : lift + (alza - lift) * (1 - Math.exp(-dt * 11)); if (Math.abs(alza - lift) > 0.002) mov += 1;
-    entra = quieto ? 1 : Math.min(1, entra + dt / 1.5);
+    if (!ini && (vx || vy)) { // inercia
+      if (!mueve(vx * dt, vy * dt)) vy = 0;
+      if (conRaton) alArrastre?.();
+      const k = Math.exp(-dt / 0.42); vx *= k; vy *= k; if (Math.hypot(vx, vy) < 12) vx = vy = 0; else mov += 1;
+    }
+    const m = meta(), k = prim || quieto ? 1 : 1 - Math.exp(-dt * (destino ? (destino.rapido ? 12 : 2.6) : 5.5)); prim = false;
+    for (const q of ['ang', 'r', 'alt', 'pit', 'fov', 'ox', 'oy']) { let d = m[q] - cam[q]; if (q === 'ang') d = ((d + Math.PI) % TAU + TAU) % TAU - Math.PI; cam[q] += d * k; mov += Math.abs(d * (1 - k)); }
+    const vis = sobre >= 0 ? sobre : sel; if (vis >= 0 && vis !== visto) { visto = vis; lift = 0; }
+    const alza = vis >= 0 ? 1 : 0; lift = quieto ? alza : lift + (alza - lift) * (1 - Math.exp(-dt * 11)); if (Math.abs(alza - lift) > 0.002) mov += 1;
     // Si el equipo no llega, se baja la resolución antes que la fluidez.
     if (!quieto && dentro) { lento += ((dt > 0.03 ? 1 : 0) - lento) * 0.03; if (lento > 0.6 && nitidez > 0.55) { nitidez -= 0.15; lento = 0; } }
-    if (entra < 1) mov += 1;
+    const b = lim(Math.round((cam.alt - OJO) / PASO), 0, L.anillos - 1); if (b !== balda) { balda = b; alAltura?.(b); }
     dibuja(); if (titulos(quieto ? 999 : (movil ? 7 : 16))) mov += 1;
-    if (dentro && mov > 0.0004) raf = requestAnimationFrame(marco);
+    if (dentro && mov > 0.0004 && !raf) raf = requestAnimationFrame(marco); // mover ya puede haberlo pedido: dos cadenas se doblarían en cada fotograma
   }
   function dibuja() {
     const dpr = Math.min(devicePixelRatio || 1, movil ? 1.7 : 1.75) * nitidez, W = Math.round(canvas.clientWidth * dpr), H = Math.round(canvas.clientHeight * dpr);
@@ -341,19 +369,19 @@ export async function crearTorre(canvas, { datos: url, biblio, alElegir, quieto 
     const VS_ = luz(sol, [0, 1, 2].map((i) => e[i] + f[i] * D), Math.min(5.5, D * 1.05 + 0.4));
     const instancias = (P, i, n, vert) => { gl.uniform1f(P.u.uBase, i); desde(i); gl.drawArraysInstanced(gl.TRIANGLES, 0, vert, n); };
     const tramo = (P, a, b, vert) => { a = Math.max(0, a); b = Math.min(L.anillos, b); if (b > a) instancias(P, L.ini[a], L.ini[b] - L.ini[a], vert); };
-    const libros1 = (P) => { gl.uniform1f(P.u.uSel, sel >= 0 ? sel : selAnt); gl.uniform1f(P.u.uLift, lift); gl.uniform1f(P.u.uTot, total); gl.uniform1f(P.u.uEntra, entra); };
+    const libros1 = (P) => { gl.uniform1f(P.u.uSel, visto); gl.uniform1f(P.u.uLift, lift); };
     gl.enable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE);
     if (uL < 0.95) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.viewport(0, 0, NSOM, NSOM); gl.clear(gl.DEPTH_BUFFER_BIT); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 2);
       gl.useProgram(S2.p); gl.uniformMatrix4fv(S2.u.uVP, false, VS_); gl.uniform1f(S2.u.uY0, Math.max(0, an0 - 4)); gl.bindVertexArray(v2); gl.drawArraysInstanced(gl.TRIANGLES, 0, dMueble.length / 6, 9);
-      gl.useProgram(S1.p); gl.uniformMatrix4fv(S1.u.uVP, false, VS_); libros1(S1); gl.uniform1f(S1.u.uCurva, 1); gl.bindVertexArray(v3); tramo(S1, an0 - 3, an0 + 4, dCurvo.length / 6); if (extra.length) instancias(S1, total, extra.length, dCurvo.length / 6);
+      gl.useProgram(S1.p); gl.uniformMatrix4fv(S1.u.uVP, false, VS_); libros1(S1); gl.uniform1f(S1.u.uCurva, 1); gl.bindVertexArray(v3); tramo(S1, an0 - 3, an0 + 4, dCurvo.length / 6);
       gl.disable(gl.POLYGON_OFFSET_FILL); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     }
     gl.viewport(0, 0, W, H); const z = suave(cam.pit / 0.5); gl.clearColor(0.03 + 0.858 * z, 0.045 + 0.852 * z, 0.04 + 0.849 * z, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     const pon = (P) => { gl.useProgram(P.p); gl.uniformMatrix4fv(P.u.uVP, false, M); gl.uniform3f(P.u.uCam, ...e); gl.uniform3f(P.u.uSol, ...sol); gl.uniformMatrix4fv(P.u.uVS, false, VS_); gl.uniform1i(P.u.uMat, 1); gl.uniform1i(P.u.uSom, 2); gl.uniform1f(P.u.uTap, movil ? 6 : 12); gl.uniform1f(P.u.uLuz, uL); };
     pon(P2); gl.uniform1f(P2.u.uY0, r0); gl.bindVertexArray(v2); gl.drawArraysInstanced(gl.TRIANGLES, 0, dMueble.length / 6, L.anillos + 1 - r0);
     pon(P1); libros1(P1); gl.uniform2f(P1.u.uCel, 512, CH); gl.uniform1i(P1.u.uAt, 0); gl.bindTexture(gl.TEXTURE_2D, tex);
-    gl.uniform1f(P1.u.uCurva, 1); gl.bindVertexArray(v3); const c0 = Math.max(r0, an0 - cerca), c1 = an0 + cerca + 1; tramo(P1, c0, c1, dCurvo.length / 6); if (extra.length) instancias(P1, total, extra.length, dCurvo.length / 6);
+    gl.uniform1f(P1.u.uCurva, 1); gl.bindVertexArray(v3); const c0 = Math.max(r0, an0 - cerca), c1 = an0 + cerca + 1; tramo(P1, c0, c1, dCurvo.length / 6);
     gl.uniform1f(P1.u.uCurva, 0); gl.bindVertexArray(v1); const medio = an0 + (movil ? 14 : 26); tramo(P1, r0, c0, 24); tramo(P1, c1, medio, 24); tramo(P1, medio, L.anillos, 6);
   }
   // Cámara ortográfica de la lámpara: mira a `a` desde `o` y abarca ±m.
@@ -362,56 +390,97 @@ export async function crearTorre(canvas, { datos: url, biblio, alElegir, quieto 
     const f = nor(a.map((x, i) => x - o[i])), s = nor(cr(f, [0, 1, 0])), u = cr(s, f), lejos = Math.hypot(...a.map((x, i) => x - o[i])) + 5;
     return new Float32Array([s[0] / m, u[0] / m, (2 * f[0]) / lejos, 0, s[1] / m, u[1] / m, (2 * f[1]) / lejos, 0, s[2] / m, u[2] / m, (2 * f[2]) / lejos, 0, -dt(s, o) / m, -dt(u, o) / m, (-2 * dt(f, o)) / lejos - 1, 1]);
   }
-  let selAnt = -1;
   function bajo(x, y) {
     if (!vp) return -1; const b = canvas.getBoundingClientRect(), nx = ((x - b.left) / b.width) * 2 - 1 - cam.ox, ny = 1 - ((y - b.top) / b.height) * 2 - cam.oy;
     const d = [0, 1, 2].map((i) => vp.f[i] + (vp.s[i] * nx * vp.as + vp.u[i] * ny) / vp.q);
     const A = d[0] * d[0] + d[2] * d[2], B = cam.x * d[0] + cam.z * d[2], C = cam.x * cam.x + cam.z * cam.z - R * R, D = B * B - A * C; if (D < 0) return -1;
     const t = (-B + Math.sqrt(D)) / A, yy = cam.y + d[1] * t, r = Math.floor(yy / PASO); if (r < 0 || r >= L.anillos || t > 60) return -1;
     let th = Math.atan2(cam.z + d[2] * t, cam.x + d[0] * t); if (th < 0) th += TAU;
-    for (let i = total; i < total + extra.length; i++) if (Math.abs(L.a[i * 4 + 1] - 0.03 - r * PASO) < 0.1 && Math.abs(L.a[i * 4] - th) < L.a[i * 4 + 2] / R / 2 && yy - r * PASO < L.a[i * 4 + 3] + 0.05) return i;
-    for (let i = L.ini[r]; i < L.ini[r + 1]; i++) if (L.c[i * 2 + 1] !== 2 && Math.abs(L.a[i * 4] - th) < L.a[i * 4 + 2] / R / 2 && yy - r * PASO < L.a[i * 4 + 3] + 0.05) return i;
+    for (let i = L.ini[r]; i < L.ini[r + 1]; i++) if (Math.abs(L.a[i * 4] - th) < L.a[i * 4 + 2] / R / 2 && yy - r * PASO < L.a[i * 4 + 3] + 0.05) return i;
     return -1;
   }
-  function elige(i, dedo) {
-    if (i === sel) return; if (sel >= 0) selAnt = sel; if (i >= 0) { selAnt = i; lift = 0; } sel = i;
-    alElegir?.(i >= 0 ? libro(i) || null : null, dedo, i >= total ? extra[i - total] : -1); despierta();
+  // Avisa de la obra de un sitio; si sus títulos aún no han llegado, en cuanto lleguen.
+  function conLibro(i, vale, f) {
+    if (libro(i)) return f(libro(i));
+    biblio.tramo?.(i, i + 1, total)?.then(() => { if (vale() && libro(i)) f(libro(i)); despierta(); });
   }
-  let ini = null;
-  canvas.addEventListener('pointermove', (e) => { if (ini) { const dx = e.clientX - ini.x; if (Math.abs(dx) > 4) ini.mov = true; if (ini.mov) { arrastre = ini.a - (dx / innerWidth) * 1.5; despierta(); } return; } if (e.pointerType === 'mouse') { const i = bajo(e.clientX, e.clientY); if (i >= 0) elige(i); canvas.style.cursor = i >= 0 ? 'pointer' : 'grab'; } });
-  canvas.addEventListener('pointerdown', (e) => { ini = { x: e.clientX, a: arrastre }; });
-  addEventListener('pointerup', (e) => { if (ini && !ini.mov && e.target === canvas) { const i = bajo(e.clientX, e.clientY); if (i >= 0) elige(i, true); } ini = null; });
-  addEventListener('pointercancel', () => { ini = null; });
-  const marca = (l) => { for (const i of marcados) if (L.c[i * 2 + 1] === 1) fija(i, 1, 0); marcados = []; for (const i of l) if (L.c[i * 2 + 1] === 0) { fija(i, 1, 1); marcados.push(i); } despierta(); };
-  const sube = (b, i, d) => { gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferSubData(gl.ARRAY_BUFFER, i * 4 * d.BYTES_PER_ELEMENT, d.subarray(i * 4)); };
+  function elige(i, dedo) {
+    sel = i; despierta();
+    if (i < 0) return alElegir?.(null, dedo, -1);
+    conLibro(i, () => sel === i, (l) => alElegir?.(l, dedo, i % total));
+  }
+  // Acerca la cámara a un sitio. Los márgenes son lo que tapa la interfaz, en partes de la pantalla.
+  let margen = { izq: 0, abajo: 0, arriba: 0 };
+  function ve(i, dedo) {
+    sobre = -1; alSobre?.(null); vx = vy = 0; pDestino = p; const th = L.a[i * 4], de = destino ? destino.ang : cam.ang;
+    destino = { ang: de + (((th - de + Math.PI) % TAU) + TAU) % TAU - Math.PI, y: anilloDe(i) * PASO + OJO, ancho: 1.6, alto: 1.5, ...margen };
+    // De muy lejos, salta hasta unas baldas antes: el vuelo dura lo mismo desde cualquier sitio.
+    if (Math.abs(cam.alt - destino.y) > 12) cam.alt = destino.y + Math.sign(cam.alt - destino.y) * 12;
+    elige(i, dedo);
+  }
+  // El sitio de otra balda que queda a la misma altura del giro.
+  function vecino(i, filas) {
+    const r = lim(anilloDe(i) + filas, 0, L.anillos - 1); let mejor = L.ini[r], d = 9;
+    for (let j = L.ini[r]; j < L.ini[r + 1]; j++) { const x = Math.abs(L.a[j * 4] - L.a[i * 4]); if (x < d) { d = x; mejor = j; } }
+    return mejor;
+  }
+  function paso(i, n) { const r = anilloDe(i), a = L.ini[r], m = L.ini[r + 1] - a; return a + (((i - a + n) % m) + m) % m; }
+  canvas.addEventListener('keydown', (e) => {
+    const k = e.key; if (k === 'Escape') { if (sel >= 0) { e.preventDefault(); elige(-1); } return; }
+    const salto = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1], PageUp: [0, 5], PageDown: [0, -5], Home: [0, -L.anillos], End: [0, L.anillos] }[k];
+    if (!salto || e.altKey || e.ctrlKey || e.metaKey) return; e.preventDefault(); alMoverse?.(); margen = { izq: 0, abajo: 0, arriba: 0 };
+    let i = sel;
+    if (i < 0 || !destino) { const b = canvas.getBoundingClientRect(); i = bajo(b.left + b.width / 2, b.top + b.height / 2); if (i < 0) i = L.ini[lim(Math.floor(cam.alt / PASO), 0, L.anillos - 1)]; }
+    ve(salto[0] ? paso(i, salto[0]) : vecino(i, salto[1]));
+  });
+
+  // ---- Arrastre. Con ratón, en cualquier dirección. Con el dedo, a los lados (arriba y abajo pasa la página),
+  // salvo en el modo de explorar.
+  let libre = false, muestras = [];
+  const sobreEn = (i, e) => { if (i === sobre) { if (i >= 0 && libro(i)) alSobre?.(libro(i), e.clientX, e.clientY); return; } sobre = i; despierta(); if (i < 0) return alSobre?.(null); alSobre?.(null); conLibro(i, () => sobre === i, (l) => alSobre?.(l, e.clientX, e.clientY)); };
+  canvas.addEventListener('pointerdown', (e) => { if (e.button > 0) return; vx = vy = 0; giro = e.pointerType === 'touch' ? 1.4 : 2; conRaton = e.pointerType !== 'touch'; ini = { x: e.clientX, y: e.clientY, ax: e.clientX, ay: e.clientY, mov: false, id: e.pointerId, dedo: e.pointerType === 'touch' }; muestras = []; });
+  canvas.addEventListener('pointermove', (e) => {
+    if (ini && e.pointerId === ini.id) {
+      if (!ini.mov && Math.hypot(e.clientX - ini.x, e.clientY - ini.y) < 6) return;
+      if (!ini.mov) { ini.mov = true; ini.ax = e.clientX; ini.ay = e.clientY; canvas.setPointerCapture?.(e.pointerId); canvas.style.cursor = 'grabbing'; sobreEn(-1, e); alMoverse?.(); }
+      const dx = e.clientX - ini.ax, dy = ini.dedo && !libre ? 0 : e.clientY - ini.ay; ini.ax = e.clientX; ini.ay = e.clientY; mueve(dx, dy); if (conRaton) alArrastre?.();
+      muestras.push([performance.now(), dx, dy]);
+    } else if (e.pointerType === 'mouse') { const i = bajo(e.clientX, e.clientY); sobreEn(i, e); canvas.style.cursor = i >= 0 ? 'pointer' : 'grab'; }
+  });
+  canvas.addEventListener('pointerleave', (e) => { if (!ini) sobreEn(-1, e); });
+  canvas.addEventListener('pointerup', (e) => {
+    if (!ini || e.pointerId !== ini.id) return; const d = ini; ini = null;
+    if (!d.mov) { const i = bajo(e.clientX, e.clientY); if (i >= 0) elige(i, true); return; }
+    canvas.style.cursor = 'grab'; if (quieto) return;
+    const t = performance.now(), ult = muestras.filter((m) => t - m[0] < 100); if (ult.length < 2) return;
+    const s = Math.max(0.03, (t - ult[0][0]) / 1000); vx = ult.reduce((r, m) => r + m[1], 0) / s; vy = ult.reduce((r, m) => r + m[2], 0) / s;
+    const g = lim(Math.hypot(vx, vy) / 1400, 1, 2.5); vx = lim(vx, -4000, 4000); vy = lim(vy * g, -9000, 9000); despierta(); // un golpe fuerte sube o baja más; el giro ya va deprisa
+  });
+  canvas.addEventListener('pointercancel', () => { ini = null; });
+
+  const marca = (l) => { for (const i of marcados) fija(i, 1, 0); marcados = []; for (const b of l) for (let i = b; i < L.n; i += total) { fija(i, 1, 1); marcados.push(i); } despierta(); };
   return {
-    total,
-    progreso(v) { if (v !== p) { p = v; if (dentro || quieto) despierta(); } },
-    activa(v) { if (v === dentro) return; dentro = v; if (v) despierta(); },
+    total, anillos: L.anillos, sitios: L.n,
+    progreso(v) { if (v === p) return; p = v; if (sobre >= 0) { sobre = -1; alSobre?.(null); } if (destino && Math.abs(p - pDestino) > 0.04) suelta(); if (dentro || quieto) despierta(); },
+    activa(v) { if (v === dentro) return; dentro = v; if (v) despierta(); else { vx = vy = 0; ini = null; } },
     marca,
-    // Vacía el tramo reservado, lo llena con estas obras y lleva la cámara hasta él. Devuelve cuántas caben.
-    estante(ids, { izq = 0, abajo = 0, arriba = 0 } = {}) {
-      if (L.c[L.hueco[0] * 2 + 1] !== 2) { for (const i of L.hueco) L.c[i * 2 + 1] = 2; gl.bindBuffer(gl.ARRAY_BUFFER, bC); gl.bufferData(gl.ARRAY_BUFFER, L.c, gl.DYNAMIC_DRAW); }
-      for (let i = total; i < total + EXTRA; i++) if (hueco.has(i)) { dueno[hueco.get(i)] = -1; hueco.delete(i); }
-      if (sel >= total) { sel = -1; } if (selAnt >= total) selAnt = -1;
-      const estrecho = canvas.clientWidth * (1 - izq) < 760, max = estrecho ? 1.8 : 3.2, filas = [[]]; let x = 0;
-      // Filas parejas: 24 libros son dos de doce, no una de veintidós y otra de dos.
-      const todo = ids.reduce((r, id) => r + L.a[id * 4 + 2] + 0.004, 0), nf = Math.min(estrecho ? 1 : BALDAS, Math.ceil(todo / max)), tope = Math.min(max, todo / nf + 0.12);
-      for (const id of ids) { const w = L.a[id * 4 + 2]; if (x + w > tope) { if (filas.length === nf) break; filas.push([]); x = 0; } filas.at(-1).push(id); x += w + 0.004; }
-      extra.length = 0; const centro = ((TRAMO + 0.5) / TRAMOS) * TAU; let ancho = 0;
-      filas.forEach((fila, k) => {
-        const largo = fila.reduce((r, id) => r + L.a[id * 4 + 2] + 0.004, 0); ancho = Math.max(ancho, largo); let th = centro - (filas.length > 1 ? tope : largo) / 2 / R;
-        for (const id of fila) {
-          const i = total + extra.length, w = L.a[id * 4 + 2]; L.a.set([th + w / 2 / R, (BALDA + filas.length - 1 - k) * PASO + 0.03, w, L.a[id * 4 + 3]], i * 4); L.b.set(L.b.subarray(id * 4, id * 4 + 4), i * 4); L.c[i * 2] = -1; L.c[i * 2 + 1] = 0; th += (w + 0.004) / R; extra.push(id);
-        }
-      });
-      sube(bA, total, L.a); sube(bB, total, L.b); gl.bindBuffer(gl.ARRAY_BUFFER, bC); gl.bufferSubData(gl.ARRAY_BUFFER, total * 8, L.c.subarray(total * 2));
-      destino = { ang: centro, y: (BALDA + filas.length / 2) * PASO, ancho: Math.max(1.5, filas.length > 1 ? tope : ancho) + 0.3, alto: filas.length * PASO + 0.12, izq, abajo, arriba }; entra = 0;
-      despierta(); return extra.length;
+    // Lleva la cámara a la balda `r` (la barra de altura), de cerca y sin cambiar el giro.
+    altura(r) {
+      vx = vy = 0; pDestino = p; const y = lim(r, 0, L.anillos - 1) * PASO + OJO;
+      if (sobre >= 0) { sobre = -1; alSobre?.(null); }
+      destino = { ang: cam.ang, izq: 0, abajo: 0, arriba: 0, ...destino, y, ancho: 1.6, alto: 1.5, rapido: true };
+      if (Math.abs(cam.alt - y) > 4) cam.alt = y + Math.sign(cam.alt - y) * 4;
+      despierta();
     },
-    elige(id) { const j = extra.indexOf(id); elige(j < 0 ? -1 : total + j); },
-    cierra() { destino = null; marca([]); elige(-1); despierta(); },
+    explora(v) { libre = v; vx = vy = 0; canvas.style.touchAction = v ? 'none' : ''; },
+    // Lleva la cámara a la obra `id`, en su sitio de verdad.
+    ve(id, margenes = margen) { margen = { izq: 0, abajo: 0, arriba: 0, ...margenes }; pDestino = p; ve(id); },
+    cierra() { suelta(); margen = { izq: 0, abajo: 0, arriba: 0 }; marca([]); elige(-1); },
     refresca: () => despierta(),
     buscando: () => !!destino,
+    // Para las pruebas: dónde está la cámara, qué obra hay en un punto y dónde está el sitio i.
+    vista: () => ({ ang: cam.ang, alt: cam.alt, balda: lim(Math.round((cam.alt - OJO) / PASO), 0, L.anillos - 1), anillo: Math.floor(cam.alt / PASO), sel, quieta: !raf }),
+    enPunto(x, y) { const i = bajo(x, y); return i < 0 ? null : { sitio: i, obra: i % total, id: libro(i)?.id ?? null }; },
+    sitio: (i) => ({ obra: i % total, anillo: anilloDe(i), angulo: L.a[i * 4] }),
   };
 }

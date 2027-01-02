@@ -4,6 +4,19 @@ Registro histórico de lo entregado. Lo **pendiente** vive en [`BACKLOG.md`](BAC
 (`P42`, `IA9`…) se busca en su sección «Códigos antiguos».
 Los IDs (`E*`, `F*`, `T*`, `B*`) se conservan para trazar con el histórico de git.
 
+## 2027-01-02 — La torre de libros de la portada se recorre entera (BR-66)
+
+- Se arrastra en cualquier dirección: gira y sube o baja, con inercia y topes. La rueda sigue moviendo la página. En el
+  móvil, a los lados gira y en vertical pasa de sección; «Explorar» libera el movimiento.
+- Una barra de altura dice en qué balda se está y lleva a cualquiera, con ratón, dedo o teclado.
+- Cada lomo es una obra del catálogo, siempre la misma en el mismo sitio: antes la mayoría no respondía hasta buscar.
+  Los títulos llegan en bloques de 4.000 según dónde se mira.
+- El buscador lleva la cámara al sitio real del libro, en vez de juntar los resultados en un estante aparte.
+- Con teclado: flechas, RePág, AvPág, Inicio, Fin e Intro para leer. El número del titular lo escribe
+  `scripts/torre-libros.mjs`.
+
+Pruebas: [`tests/landing-torre.spec.ts`](tests/landing-torre.spec.ts). Sin desplegar todavía.
+
 ## 2027-01-02 — Fuera las cubiertas de editorial (BR-65)
 
 - Se borran las imágenes con cubiertas de editorial que nada usaba, incluidas las tres de `assets/landing/covers/` que se
@@ -5075,8 +5088,6 @@ arreglos distintos y confundirlos hacía indistinguible un fallo de cupo de un l
 pasaje. Se añade el test de "Expandir" que faltaba —comprueba que un subconcepto con ancla
 inventada se descarta y que la expansión persiste al reabrir—, aunque cubre el filtrado y la
 persistencia, no el presupuesto de tokens: con el LLM stubbeado la respuesta llega entera.
-
-
 
 `CACHE_NAME` del service worker sube a v112. Se había quedado sin subir, y sin eso `activate`
 no purga el cache anterior: quien ya tuviera la app instalada nunca habría precacheado los dos

@@ -58,6 +58,11 @@ offline con un agente de IA (BYOK) que lee el libro completo según un objetivo.
 - `sw.js` — service worker en dos niveles: `ASSETS` (shell, al instalar) y `LIBRERIAS` (vendor/, por
   grupos, al primer uso; las pide `js/vendor-cache.js`). Un módulo nuevo va a `ASSETS`; una librería,
   a su grupo y con la versión en el nombre. `manifest.json` — PWA.
+- `assets/landing/portada/` — la portada (`/` y `/es/`). La torre de libros es `torre.js` (WebGL2 sin
+  librerías: un lomo por obra, el sitio i lleva la obra i % total) y sus textos, `textos.js`. Los títulos salen
+  de `node scripts/torre-libros.mjs`: `assets/muestra/torre*-cerca.txt` y bloques `torre*-resto-N.txt` que
+  se piden según dónde se mira; el script escribe también la cifra del titular. Pruebas:
+  `tests/landing-torre.spec.ts`. Al tocar un módulo, sube su `?v=`.
 - `docs-help/` — fuente de la ayuda pública. `help/` y `es/ayuda/` son el HTML **generado** y
   commiteado (el deploy sale de HEAD y no instala Python); no se edita a mano. `docs/` es
   documentación interna y NO se publica.

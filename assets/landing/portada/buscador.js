@@ -23,11 +23,17 @@ export function dista(a, b, tope) {
 }
 
 export function crearBuscador(libros = [], lengua = 'es') { // `lengua`: la que sale primero
-  const titulos = [], autores = [], claves = []; let vocab = null;
-  function carga(texto, idioma) {
-    const l = texto.split('\n'), n = Number(l[0]);
-    for (let i = 1; i <= n; i++) { const [nombre, otras] = l[i].split('\t'); autores.push({ nombre, n: 0 }); claves.push(` ${plano(nombre)} ${otras || ''} `); }
-    for (let i = n + 1; i < l.length; i++) { const [id, t, a, g] = l[i].split('\t'); const k = Number(a); libros.push({ id, t, a: autores[k].nombre, k, g: g || idioma }); autores[k].n++; titulos.push(` ${plano(t)} `); }
+  const titulos = [], autores = [], claves = [], porNombre = new Map(); let vocab = null;
+  // Los ficheros pueden llegar en cualquier orden: `desde` es el sitio de su primera obra.
+  function carga(texto, idioma, desde = libros.length) {
+    const l = texto.split('\n'), n = Number(l[0]), aqui = [];
+    for (let i = 1; i <= n; i++) {
+      const [nombre, otras] = l[i].split('\t'); let k = porNombre.get(nombre);
+      if (k === undefined) { k = autores.length; porNombre.set(nombre, k); autores.push({ nombre, n: 0 }); claves.push(` ${plano(nombre)} ${otras || ''} `); }
+      else if (otras && !claves[k].includes(` ${otras} `)) claves[k] += `${otras} `;
+      aqui.push(k);
+    }
+    for (let i = n + 1; i < l.length; i++) { const [id, t, a, g] = l[i].split('\t'); const k = aqui[Number(a)], j = desde + i - n - 1; libros[j] = { id, t, a: autores[k].nombre, k, g: g || idioma }; autores[k].n++; titulos[j] = ` ${plano(t)} `; }
     vocab = null;
   }
   const palabras = () => {
@@ -45,7 +51,7 @@ export function crearBuscador(libros = [], lengua = 'es') { // `lengua`: la que 
     const deAutor = claves.map((c) => formas.map((f) => (f.some((w) => c.includes(` ${w} `)) ? 2 : f.some((w) => c.includes(` ${w}`)) ? 1 : 0)));
     const r = [];
     for (let i = 0; i < libros.length; i++) {
-      const b = libros[i], t = titulos[i], da = deAutor[b.k]; let s = 0, todoA = true, vale = true;
+      const b = libros[i]; if (!b) continue; const t = titulos[i], da = deAutor[b.k]; let s = 0, todoA = true, vale = true;
       for (let j = 0; j < formas.length; j++) {
         const a = da[j], f = formas[j], e = f.some((w) => t.includes(` ${w} `)) ? 2 : f.some((w) => t.includes(` ${w}`)) ? 1 : 0;
         if (!a && !e) { vale = false; break; } if (!a) todoA = false; s += Math.max(a, e) * 6;
@@ -61,7 +67,7 @@ export function crearBuscador(libros = [], lengua = 'es') { // `lengua`: la que 
     const nada = { r: [], idiomas: [], autores: [], corregido: '' }; if (tokens.join('').length < 2) return nada;
     let r = pasa(tokens, tokens.join(' ')), corregido = '';
     if (!r.length) {
-      const c = tokens.map((w) => (claves.some((x) => x.includes(` ${w}`)) || titulos.some((x) => x.includes(` ${w}`)) ? w : parecida(w) || w));
+      const c = tokens.map((w) => (claves.some((x) => x.includes(` ${w}`)) || titulos.some((x) => x?.includes(` ${w}`)) ? w : parecida(w) || w));
       if (c.join() !== tokens.join()) { r = pasa(c, c.join(' ')); if (r.length) { tokens = c; corregido = c.join(' '); } }
     }
     const cuenta = new Map(); for (const i of r) cuenta.set(libros[i].g, (cuenta.get(libros[i].g) || 0) + 1);
