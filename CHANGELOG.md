@@ -434,7 +434,7 @@ intento anterior ni llegó al servidor (ningún `POST /v1/pair` ni claim).
 - Tests: `tests/pair-device.spec.ts` (5 casos: emparejar, red cortada a mitad y reanudación,
   código usado, sin red al reclamar, Google Lens). SW `bookreader-v300`. Solo Pages: el Worker de
   sync no cambia. Sin probar aún en un móvil real (cambio wifi↔datos de verdad, Lens, iOS).
-  Commit `eccc2dd`.
+  Commit `3f06a79`.
 
 ## 2026-12-11 — Estudio por voz, fallos de la prueba real: OAuth de claude.ai, lentitud y tandas
 
@@ -452,7 +452,7 @@ Luis probó el estudio por voz con su agente: repasar hablando funcionaba; falla
   la otra hipótesis. **Segundo fallo encontrado en la misma prueba:** sin `scope` en la petición
   (claude.ai no lo manda) el consentimiento proponía solo `read` (`normScopes` siempre añade
   `read`), así que el agente no habría podido apuntar notas; ahora propone el tope entero.
-  Commits `a123914` y `58f0117`; rendimiento y `next_cards`, `cbce4f7`.
+  Commits `f833520` y `fe7de13`; rendimiento y `next_cards`, `c3a5f5e`.
 - **Lentitud de `list_books`/`list_decks`** (12-13 s medidos con ~90 libros): cada libro eran tres
   idas y vueltas EN SERIE (fila en D1, reserva de cuota en D1 y R2). Ahora la fuente precarga lo que
   va a recorrer y el Worker lee con `readMany`: filas en una consulta, una reserva para el lote y R2
@@ -506,7 +506,7 @@ cabecera. El Worker del sync es ahora también servidor de autorización
   `iss`; rechazar con `access_denied` y petición caducada). `test:sync` 142/142, `test:mcp`
   131/131.
 - **Desplegado:** migración 0011 aplicada en D1, Worker `13a51eb5-de3f-4903-980a-6b5316ebabda`,
-  app `d98de48` (`bookreader-v299`). **Probado en producción** con un cliente real (script con
+  app `070c88c` (`bookreader-v299`). **Probado en producción** con un cliente real (script con
   registro dinámico + PKCE) y el consentimiento en la app desplegada, con la cuenta de humo: el
   diálogo ofreció solo `write` (el tope del token a mano), token `read write` a 90 días, el código
   reusado da `invalid_grant`, `list_decks`, `skills/list` + `resources/read` de la skill y
@@ -549,7 +549,7 @@ el pasaje del libro y apunta la nota.
   `skills/list` + `resources/read` (digest y tamaño casan), `prompts/get`, `get_deck dueOnly` en
   el mazo de DDIA cap. 8 (19 vencidas y 23 nuevas hoy), `get_passage a1402` y `review_cards`
   `mode: spoken` solo en `dry_run` (ningún repaso real apuntado).
-- **Arreglo (mismo día, commit `d675ac2`):** con la versión 2026-07-28 solo en la cabecera
+- **Arreglo (mismo día, commit `e62eb1b`):** con la versión 2026-07-28 solo en la cabecera
   `MCP-Protocol-Version`, `skills/list`, `skills/get` y `resources/read` salían sin `resultType`,
   `ttlMs` ni `cacheScope`. Ahora esas tres respuestas los llevan siempre y la cabecera cuenta como
   época moderna. Test en `mcp-voice.test.mjs` (12). Worker `4ec13dc3`, comprobado en producción.
@@ -732,7 +732,7 @@ el pasaje del libro y apunta la nota.
   paquete (el `.bookreader` y los enlaces ya emitidos se comportan bien con la app nueva).
 - **Verificado end-to-end** con el enlace real, en una sesión de navegador limpia: importar y
   leer la rejilla con «Recientes» da 01 · … · 15. Test en `tests/share-dossier.spec.ts` con el
-  mismo comparador que la vista. SW `bookreader-v291`, desplegado (commit `70224e7`).
+  mismo comparador que la vista. SW `bookreader-v291`, desplegado (commit `66aea6b`).
 
 ## 2026-12-02 — El orden de la biblioteca se recuerda
 
@@ -751,7 +751,7 @@ el pasaje del libro y apunta la nota.
   seguir en «Recientes»); la clave va declarada arriba y el comentario lo dice.
 - **Tests:** nuevo caso en `tests/library-organize.spec.ts` (ordena por título y la elección
   sobrevive a la recarga), 7/7 del spec y 3/3 de `sw-precache` en verde. SW `bookreader-v290`,
-  desplegado a Pages (commit `07c328d`).
+  desplegado a Pages (commit `c61fc75`).
 
 ## 2026-11-30 — P61 en EPUB: el lector pone el CFI a los subrayados que llegan con su texto
 
@@ -1608,7 +1608,7 @@ proxys de empresa bloquean; Polar (la licencia) sí pasaba.
   cerrada, `null` para quitar) y `list_shelves` los devuelve; el deshacer de cambios del agente
   también restaura la marca ([`agent-undo.js`](app/js/sync/agent-undo.js)). Test en
   [`mcp-library.test.mjs`](workers/sync/test/mcp-library.test.mjs).
-- **Desplegado**: app en v242 (`2e3340f`) y Worker de sync `a518d73b-112c-4271-9874-4ef530cc653a`
+- **Desplegado**: app en v242 (`bab5614`) y Worker de sync `a518d73b-112c-4271-9874-4ef530cc653a`
   (el anterior era del 3-nov; entran también `chaptersDoneAt` de P55 y la matriz nueva). Con él, las
   22 estanterías de la biblioteca de Luis llevan icono puesto por MCP; «Técnico» y «Humanidades» se
   crearon como estanterías vacías para que el grupo tenga marca (subestanterías y orden, intactos).
@@ -1808,7 +1808,7 @@ proxys de empresa bloquean; Polar (la licencia) sí pasaba.
   por el final. `?probes-test=<libro>` programa ya los capítulos que quedaron atrás.
 - **Tests**: `tests/probes.spec.ts` (8). Relacionadas en verde (90): estudio, intentos, PDF,
   segmentación de PDF, índice, i18n, precache, Análisis.
-- **Desplegado**: Pages `3b9057a` (`bookreader-v238`), humo en verde.
+- **Desplegado**: Pages `34dba74` (`bookreader-v238`), humo en verde.
 
 ## 2026-11-09 — P55 F1: preguntas de comprobación, la primera cifra que mide aprender
 
@@ -1825,7 +1825,7 @@ proxys de empresa bloquean; Polar (la licencia) sí pasaba.
 - **Tests**: `tests/probes.spec.ts` (5, tres pasadas en verde). Relacionadas en verde: estudio,
   intentos, Análisis, i18n, precache, sync de biblioteca. `css-vars` falla igual en HEAD (`--sw` y
   los hex de `agent.css`).
-- **Desplegado**: Pages `cf89a5e` (`bookreader-v237`), humo en verde. Pendiente en [BACKLOG · P55](BACKLOG.md): validar el juez
+- **Desplegado**: Pages `b724e54` (`bookreader-v237`), humo en verde. Pendiente en [BACKLOG · P55](BACKLOG.md): validar el juez
   offline antes de fiarse de la cifra, confianza previa, recuerdo libre.
 
 ## 2026-11-03 — Studio: la muestra de libro entero cubre todo el libro
@@ -1841,7 +1841,7 @@ proxys de empresa bloquean; Polar (la licencia) sí pasaba.
      capítulo 5.
   3. El compositor recibía las ideas en lista plana y se quedó con las del tercer trozo; además el
      trozo fijo de 10k podía dejar un cuarto trozo que `slice(0, 3)` tiraba sin avisar.
-- **El arreglo** (`95857bf`): `tocChapterLabels()` en `segment.js` (mismo criterio que
+- **El arreglo** (`283fd6c`): `tocChapterLabels()` en `segment.js` (mismo criterio que
   `findTocLabel`: primer nivel + primera entrada de cada fichero del spine); `spreadOrder()` en
   `summary.js` (bisección dentro de cada capítulo) y fuera Notes/Index (`isSearchNoise`, IA11);
   `mapChunkTokens()` y `groupCandidates()` en `infographic.js`, con regla de reparto en el prompt.
@@ -1851,14 +1851,14 @@ proxys de empresa bloquean; Polar (la licencia) sí pasaba.
 - **Tests**: `tests/book-scope-coverage.spec.ts` (5). Suite completa: los rojos son los de sync (el
   puerto alternativo del lab), y `css-vars`, `model-picker` y `selection-geometry`, que fallan igual
   sin este cambio; `pdf-deeplink-scroll` es el flaky conocido (2 de 3 en verde).
-- **Desplegado**: Pages `f2091c1` (`bookreader-v232`).
+- **Desplegado**: Pages `f66ab45` (`bookreader-v232`).
 - **Fuera**: mapa mental (`mindmap.js · gatherScope`) y tarjetas (`flashcards.js · gatherScope`)
   tienen su propia copia del bucle: ganan el arreglo del TOC, no el reparto dentro del capítulo.
-- **Después, en el mismo día** (`e556470`): la infografía tiene el selector «Contenido» del resumen
+- **Después, en el mismo día** (`e54807b`): la infografía tiene el selector «Contenido» del resumen
   (libro entero por defecto, o un capítulo). El capítulo va entero si cabe en 30k tokens y, si no,
   repartido (`chapterPassages`); el prompt sabe que es el póster de un capítulo y el resultado guarda
   `scope` (cabecera, nombre del fichero, Studio). Test e2e: ningún pasaje de otro capítulo llega al
-  modelo. Desplegado: Pages `d25feec` (`bookreader-v233`).
+  modelo. Desplegado: Pages `b99305d` (`bookreader-v233`).
 
 ## 2026-11-03 — IA11: el índice analítico y las notas ya no tapan al cuerpo en la búsqueda
 
@@ -1866,7 +1866,7 @@ proxys de empresa bloquean; Polar (la licencia) sí pasaba.
   tabla de contenidos repiten los términos en líneas cortas, que BM25 premia. En _Protocols_,
   «melatonin», «NSDR» y «resistance training» devolvían los 5 resultados del `Index`; en _SRE 2nd_,
   «SLO» también.
-- **El arreglo** (`baa3211`): `isSearchNoise(title)` en `app/js/sync/library-index-build.js` (título
+- **El arreglo** (`2aeee3e`): `isSearchNoise(title)` en `app/js/sync/library-index-build.js` (título
   **exacto** plegado: Index, Notes, Glossary, Bibliografía, Contents…; `Preface` o `Appendix` no).
   `search_book` y el buscador del agente de la app (`retrieval.js · search`) ponen primero el cuerpo
   y la materia auxiliar sólo rellena si el cuerpo no llega al límite (un término que sólo esté en el
@@ -1881,7 +1881,7 @@ proxys de empresa bloquean; Polar (la licencia) sí pasaba.
   el filtro). `test:mcp` 126/126, `test:sync` 82/82, retrieval de la app en verde.
 - **Desplegado**: Worker `bookreader-sync` versión `87d95fb2-bf14-4a8a-8c98-36f0c7d69e78` (desde una
   copia limpia de HEAD: el bundle del Worker arrastra `app/js/i18n.js` y `ai/widgets/matrix.js`, que
-  tenían cambios sin commitear) y Pages `55e97ac` (`bookreader-v231`).
+  tenían cambios sin commitear) y Pages `5c82c17` (`bookreader-v231`).
 - **Fuera**: la materia **delantera sin título** (capítulo 0 sin nombre, «CRONOLOGÍA») sigue
   puntuando; sale en _Los últimos días de los incas_ y no rompe ningún caso de la batería.
 
@@ -2423,7 +2423,7 @@ flechas ←/→ del teclado siguen desplazando. En paginado los laterales no cam
 ## 2026-10-18 — Modo scroll: la causa real del salto de capítulo y de la selección perdida
 
 Reproducido en emulación de tablet con un EPUB de estructura O'Reilly (`tests/oreilly-like.epub`,
-`tests/scroll-tablet.spec.ts`; los cinco casos fallan con 10250d9 y pasan ahora). La cadena:
+`tests/scroll-tablet.spec.ts`; los cinco casos fallan con 80bbf14 y pasan ahora). La cadena:
 (1) en scroll, mostrar/ocultar las barras cambiaba el alto del lector (padding en `modern.css`),
 y la barra de tareas de la tablet cambia el alto de la ventana: epub.js vacía y repinta la
 sección. (2) El re-anclaje usaba `displayCfi`, cuya corrección de doble página llama a

@@ -110,22 +110,22 @@ como `<img>` no tiene camino todavía (fuera del alcance de la primera entrega).
 ## Tareas de implementación (ODD, work units)
 
 - [x] **WU1** Spec + evidencia de grounding + anclajes (`7152577`)
-- [x] **WU2** `app/js/ai/figures.js` + `tests/figures.spec.ts` — 5 tests (`ea017e1`)
-- [x] **WU3** `app/js/ai/visual-cards.js` + `tests/visual-cards.spec.ts` — 8 tests incl. abort (`e0f6196`)
+- [x] **WU2** `app/js/ai/figures.js` + `tests/figures.spec.ts` — 5 tests (`f5046f4`)
+- [x] **WU3** `app/js/ai/visual-cards.js` + `tests/visual-cards.spec.ts` — 8 tests incl. abort (`28206cd`)
 - [x] **WU4** `app/js/ai/figures-pdf.js` + `tests/figures-pdf.spec.ts` — 10 tests (9 sintéticos +
-      1 de integración contra pdf.js real con el fixture `tests/test-figure.pdf`) (`44036d3`)
+      1 de integración contra pdf.js real con el fixture `tests/test-figure.pdf`) (`7dd3c7d`)
 - [x] **WU5a** Lote de diagramas con regeneración única + tarjetas de dibujo con rúbrica de ≥3
-      pasos en `visual-cards.js`; 13 tests (`662ce34`)
+      pasos en `visual-cards.js`; 13 tests (`27aa96c`)
 - [x] **WU4b** `app/js/ai/figures-epub.js` + `tests/figures-epub.spec.ts` — detección de imágenes
       en el zip del EPUB, resolución de hrefs con `../`, lectores de zip y pipelines de
-      colección/guardado con IO inyectada; 7 tests incl. integración contra `tests/test.epub` (`7d6854c`)
+      colección/guardado con IO inyectada; 7 tests incl. integración contra `tests/test.epub` (`9388a24`)
 - [x] **WU5b** `app/js/ai/visual-deck.js` — contrato de tarjeta visual (occlusion/diagram/drawing),
       mapeo etiqueta→bbox, sanitizador y `buildVisualCards` (familias secuenciales, resultado
-      parcial ante fallos, abort propaga); 8 tests (`a594bd3`)
+      parcial ante fallos, abort propaga); 8 tests (`6a1caa9`)
 - [x] **WU5c** Bug latente corregido: el modelo de figura no persiste dimensiones, así que el
       grounding recibía 0 y `clampBbox` descartaba todas las etiquetas (cero tarjetas de oclusión
       en producción). `figureSize()` usa las dimensiones si están y si no decodifica el dataUrl;
-      figura sin tamaño resoluble se saltea sin gastar visión (`9b9b3f4`); 13 tests en el spec
+      figura sin tamaño resoluble se saltea sin gastar visión (`59664ff`); 13 tests en el spec
 - [x] **WU5d** `app/js/ai/visual-figures.js` — render offscreen de páginas + recorte (misma
       semántica que `captureRegionImage`), `figuresForPdf` (renderiza SOLO páginas con imágenes,
       pasa los píxeles reales del recorte) y `figuresForEpub` (JSZip sobre el blob de la
@@ -135,7 +135,7 @@ como `<img>` no tiene camino todavía (fuera del alcance de la primera entrega).
       botón deshabilitado sin selección) y wiring bajo `Jobs` con `ensureBookFigures` +
       `buildVisualCards`; `PdfReader.getBookId()` evita extraer del documento de otro libro;
       mazo con `cardType` efectivo (`mixed` al combinar) y migración a `mixed` al fusionar;
-      20 tests en `flashcards.spec.ts` (`1fac7c1`)
+      20 tests en `flashcards.spec.ts` (`a35435b`)
 - [x] **WU6** Render por tipo en estudio (`study.js`): oclusión (overlay %), diagrama (SVG),
       dibujo (canvas) + arreglar `buildQueue` para tarjetas sin `front`
 - [x] **WU7** Revisión del boceto con `chatVision` + pintado por colores de trazo
@@ -151,7 +151,7 @@ Suite completa: **603 passed / 4 failed**. Ninguna falla es de esta feature:
 | `llm.spec.ts:149` getLiteModel | Preexistente — falla igual con los cambios de la feature fuera del árbol |
 | `model-probe.spec.ts:67` | Preexistente — ídem |
 | `pdf-scroll-ghost.spec.ts:47`, `reanchor-position.spec.ts:117` | Flaky por carga: pasan aislados (3/3); el par que falla cambia entre corridas (en la corrida anterior fueron `sw-precache` y `pdf-touch-select`) |
-| `sw-precache` (gap de `ui/book-accent.js`) | Preexistente y **corregido** en `ef56473` |
+| `sw-precache` (gap de `ui/book-accent.js`) | Preexistente y **corregido** en `f273578` |
 
 Tests nuevos de la feature: **72** (66 en siete specs nuevos + 3 en `flashcards.spec.ts` + 3 en
 `sync-decks.spec.ts`), todos en verde. Lint: sin hallazgos en los módulos nuevos; la rama además

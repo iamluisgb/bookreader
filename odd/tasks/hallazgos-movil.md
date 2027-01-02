@@ -1,7 +1,7 @@
 # Hallazgos del testeo móvil (emulador Android)
 
 Origen: sesión de testeo en emulador `pixel7a_android16` (headless, CDP) sobre producción, que
-destapó el bug de citas PDF (`e463272`, ya arreglado y desplegado). Quedaron cuatro hallazgos
+destapó el bug de citas PDF (`8a825c8`, ya arreglado y desplegado). Quedaron cuatro hallazgos
 menores; el usuario pidió implementarlos todos.
 
 ## Alcance
@@ -48,26 +48,26 @@ demanda (`ensureIndex()`) para el resaltado.
 
 | Tarea | Commit | Verificación |
 |-------|--------|--------------|
-| T1 · etiqueta de idioma | `2b60d96` | `tests/settings-lang-label.spec.ts` 2/2 (verifica «Language» en EN y «Idioma · Language» en ES) |
-| T2 · origen de Pages | `4aa3755` | `npm run test:gateway` 52/52; en producción, `Origin: bookreader-2h5.pages.dev` → 200 + ACAO propio; desconocido → sin ACAO. Worker desplegado (versión `b8a6b44a`) |
-| T3 · error de demo | `944a243`, `874f30a` | `tests/demo-settings.spec.ts` 8/8 (ruta abortada → mensaje accionable, sin «Failed to fetch») |
-| T4 · citas al restaurar | `40efed1` | `tests/pdf-cite-restore.spec.ts` (falla sin el fix; 25/25 con `--repeat-each=5`) |
-| T5 · verificación | `7a9215f` | suite completa: 715 passed; limpio de errores de lint |
+| T1 · etiqueta de idioma | `87c2f50` | `tests/settings-lang-label.spec.ts` 2/2 (verifica «Language» en EN y «Idioma · Language» en ES) |
+| T2 · origen de Pages | `22594b7` | `npm run test:gateway` 52/52; en producción, `Origin: bookreader-2h5.pages.dev` → 200 + ACAO propio; desconocido → sin ACAO. Worker desplegado (versión `b8a6b44a`) |
+| T3 · error de demo | `3922ab2`, `6aeb803` | `tests/demo-settings.spec.ts` 8/8 (ruta abortada → mensaje accionable, sin «Failed to fetch») |
+| T4 · citas al restaurar | `a798292` | `tests/pdf-cite-restore.spec.ts` (falla sin el fix; 25/25 con `--repeat-each=5`) |
+| T5 · verificación | `b447df4` | suite completa: 715 passed; limpio de errores de lint |
 
 ## Hallazgos añadidos durante la verificación
 
 Dos defectos que no estaban en el alcance inicial, encontrados al poner la suite en verde:
 
-1. **`a023e11` rompió «Volver al repaso»** (`fa48b6e`): al ocultar TODOS los `.ai-taskchip` con
+1. **`2a7d39e` rompió «Volver al repaso»** (`e130c74`): al ocultar TODOS los `.ai-taskchip` con
    `body.reading` se escondió también el chip de la sesión de repaso minimizada, que era la
    única vuelta a ella (P10 F2). Excepción solo para `is-study`; las notificaciones de jobs
    siguen sin invadir el texto.
 2. **Preset de modelo**: `llm.spec` y `model-probe` esperaban `qwen3.6` cuando el preset es
-   `deepseek-v4-flash` desde el sondeo IA7 F3 (`ac5d35c`).
+   `deepseek-v4-flash` desde el sondeo IA7 F3 (`822787e`).
 
 También se endurecieron los tests de citas (esperas por señal en vez de tiempos fijos) y se
 cerró una carrera real del repintado: si la segmentación terminaba antes que la restauración
-del chat, los chips no volvían (`7a9215f`).
+del chat, los chips no volvían (`b447df4`).
 
 ## Pendiente (flaky preexistente, no bloquea)
 

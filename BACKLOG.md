@@ -301,7 +301,7 @@ Contexto:
 > libreta por MCP, y la CPU del Worker: las tools del MCP gastan 13–32 ms por petición, por
 > encima de los 10 ms del plan gratuito. **Ya corta:** el 20-oct, de 08:36 a 10:00 UTC, un agente
 > llamó a `/mcp` una vez por segundo y Cloudflare cortó 1.187 llamadas (correo «hit the free tier
-> CPU time limit»). Desde `e998c77`: tope de 60 llamadas a tools por token y minuto (`MCP_CALLS`,
+> CPU time limit»). Desde `8898382`: tope de 60 llamadas a tools por token y minuto (`MCP_CALLS`,
 > error que el agente lee) y dos líneas JSON por petición (una antes de trabajar,
 > `mcp: call`, y la de la petición, con tools, carpetas leídas y bytes; sin argumentos). Desde el
 > 20-dic-2026 salen sin URL, IP ni token (`workers/sync/src/registro.js`) y ya no llevan la CPU al lado:
@@ -835,7 +835,7 @@ Contexto:
 API: `14400`), que **pisa** las cabeceras de la app: en el dominio propio JS y CSS llegan con
 `max-age=14400`; en `pages.dev`, con `max-age=0`. El 2026-10-18 eso tuvo a la tablet y al móvil
 horas con JS viejo mientras la etiqueta de versión decía la nueva. El service worker ya lo esquiva
-(`17c9a6a`: network-first con `cache: 'no-cache'`, precache con `reload`), pero la PRIMERA visita
+(`6611ce7`: network-first con `cache: 'no-cache'`, precache con `reload`), pero la PRIMERA visita
 de alguien nuevo, sin service worker, aún puede llevarse JS de hasta 4 h tras un despliegue.
 
 **Qué hacer (en el panel):**
@@ -3362,7 +3362,7 @@ Tareas:
 
 Registro:
 - 2027-01-02 · En revisión · medido con reloj simulado y en Chromium; PR hecho, sin desplegar · claude (worker)
-- 2027-01-02 · Hecha · PR 35 fusionado y desplegado en Pages (a0fbd47, v319); doble página, atrás, cambiar de app, salto, recarga, libro abandonado y primera página de PDF comprobados en producción; sin probar en iOS, Android ni tabletas reales; las pausas largas pasan a BR-64 · claude (worker)
+- 2027-01-02 · Hecha · PR 35 fusionado y desplegado en Pages (0b3894e, v319); doble página, atrás, cambiar de app, salto, recarga, libro abandonado y primera página de PDF comprobados en producción; sin probar en iOS, Android ni tabletas reales; las pausas largas pasan a BR-64 · claude (worker)
 
 Contexto:
 
@@ -3383,7 +3383,7 @@ Tareas:
 
 Registro:
 - 2027-01-02 · En revisión · vistos en la app publicada (v317); PR hecho, sin desplegar · claude (worker)
-- 2027-01-02 · Hecha · PR 33 fusionado y desplegado en Pages (d80977e, v318); los cuatro fallos, vistos en v317 y corregidos con el mismo perfil · claude (worker)
+- 2027-01-02 · Hecha · PR 33 fusionado y desplegado en Pages (f22d9e4, v318); los cuatro fallos, vistos en v317 y corregidos con el mismo perfil · claude (worker)
 
 Contexto:
 
@@ -3408,7 +3408,7 @@ Tareas:
 
 Registro:
 - 2027-01-01 · En revisión · salió al probar BR-54 en producción y Luis pidió arreglarlo; PR hecho, sin desplegar · claude (worker)
-- 2027-01-01 · Hecha · en producción (caa44d9), con la app publicada y el servidor del sync simulado en el navegador (el código del Worker, sin tocar el real): perfiles atascados con la v316 durante tres aperturas, con uno y con dos equipos, salen solos en la primera apertura de la v317, con todas las notas, subrayados y progreso, y dejan conectar un agente; los cortes repetidos con la v317 acaban bien, también con Google Drive simulado · claude (worker)
+- 2027-01-01 · Hecha · en producción (ca2b5f3), con la app publicada y el servidor del sync simulado en el navegador (el código del Worker, sin tocar el real): perfiles atascados con la v316 durante tres aperturas, con uno y con dos equipos, salen solos en la primera apertura de la v317, con todas las notas, subrayados y progreso, y dejan conectar un agente; los cortes repetidos con la v317 acaban bien, también con Google Drive simulado · claude (worker)
 
 Contexto:
 
@@ -3441,7 +3441,7 @@ Tareas:
 
 Registro:
 - 2027-01-01 · En revisión · salió al probar BR-52 en producción y Luis pidió prepararlo; PR hecho, sin desplegar · claude (worker)
-- 2027-01-01 · Hecha · en producción (b38b87a), cerrada la app tras 12 borrados del índice: al abrirla se van los 52 ficheros que quedaban y no queda texto, pasajes, índice ni palabras del libro; los otros dos se siguen encontrando y abrir sin restos no hace ningún borrado ni listado de más · claude (worker)
+- 2027-01-01 · Hecha · en producción (ed326da), cerrada la app tras 12 borrados del índice: al abrirla se van los 52 ficheros que quedaban y no queda texto, pasajes, índice ni palabras del libro; los otros dos se siguen encontrando y abrir sin restos no hace ningún borrado ni listado de más · claude (worker)
 
 Contexto:
 
@@ -3475,7 +3475,7 @@ Tareas:
 
 Registro:
 - 2027-01-01 · En revisión · lo pidió Luis; PR hecho, sin desplegar · claude (worker)
-- 2027-01-01 · Hecha · en producción (5b3bacf). Con la app publicada y las respuestas del sync simuladas en el navegador: a medias, al 80 %, lleno, solo lectura, la lista, el menú de un libro y eliminarlo (la barra bajó de 300 a 294 MB). Con el servidor real y una licencia de prueba, solo leyendo: `/v1/status` da los topes de libros (768 MB) y de notas (256 MB). Sin probar: eliminar un libro de una cuenta real · claude (worker)
+- 2027-01-01 · Hecha · en producción (e941a53). Con la app publicada y las respuestas del sync simuladas en el navegador: a medias, al 80 %, lleno, solo lectura, la lista, el menú de un libro y eliminarlo (la barra bajó de 300 a 294 MB). Con el servidor real y una licencia de prueba, solo leyendo: `/v1/status` da los topes de libros (768 MB) y de notas (256 MB). Sin probar: eliminar un libro de una cuenta real · claude (worker)
 
 Contexto:
 
@@ -3503,7 +3503,7 @@ Tareas:
 
 Registro:
 - 2027-01-01 · En revisión · Luis pidió prepararlo tras ver BR-52; PR hecho, sin desplegar · claude (worker)
-- 2027-01-01 · Hecha · en producción (aa4d0fd), comprobado: con otro agente no se borra nada, al retirar el último salen texto e índice y el resto queda idéntico, ningún equipo vuelve a subirlos, y con un agente nuevo vuelven · claude (worker)
+- 2027-01-01 · Hecha · en producción (83a3825), comprobado: con otro agente no se borra nada, al retirar el último salen texto e índice y el resto queda idéntico, ningún equipo vuelve a subirlos, y con un agente nuevo vuelven · claude (worker)
 
 Contexto:
 
@@ -3534,7 +3534,7 @@ Tareas:
 Registro:
 - 2026-12-31 · En revisión · un test del CI fallaba a veces y el fallo era de la app; arreglo y PR hechos · claude (worker)
 - 2026-12-31 · En revisión · la primera parte ya está en producción; PR de la segunda (app cerrada y sin agentes) · claude (worker)
-- 2027-01-01 · Hecha · en producción (31a34d8), comprobado: borrar con la cola en marcha, borrar un agente con la app cerrada, deshacer, y borrar sin agentes desde otro equipo · claude (worker)
+- 2027-01-01 · Hecha · en producción (f3c7644), comprobado: borrar con la cola en marcha, borrar un agente con la app cerrada, deshacer, y borrar sin agentes desde otro equipo · claude (worker)
 
 Contexto:
 

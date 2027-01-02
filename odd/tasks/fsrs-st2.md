@@ -23,12 +23,12 @@ commiteado y desplegado por el orchestrator el 2026-09-28.
 
 ## Evidencia
 
-- Commits: `f1ebbaf` feat(srs) P19 · `17f0652` feat(study) ST2 · `956b829` docs.
+- Commits: `f582f3e` feat(srs) P19 · `2d26d90` feat(study) ST2 · `508cc60` docs.
 - Verificación: 18/18 tests SRS/estudio OK; suite completa 539 passed / 9 failed
   (6 también fallan en HEAD limpio: `@live`/modelo, `@race`; 3 flaky de carga: `perf`,
   `pdf-touch-select`, `segment-pdf` — pasan aisladas con los cambios); eslint sin errores.
 - Deploy: `https://5c91d394.bookreader-2h5.pages.dev` (prod por rama main); @smoke 3/3 OK
-  contra `956b829` (commit servido, arranque de app, estanterías).
+  contra `508cc60` (commit servido, arranque de app, estanterías).
 
 ## Notas
 
@@ -37,7 +37,7 @@ commiteado y desplegado por el orchestrator el 2026-09-28.
   `bookLook`, log/racha/heatmap.
 
 ## Hotfix post-entrega (2026-09-28)
-Reporte del usuario en producción (mazos reales): (1) la tarjeta 3D no giraba —`rotate(calc(px/30))` es inválido, transform computado `none`; fix: `--drag` unitless + `calc(x * 1px / x * 1deg)`— y (2) el deckname nowrap se derramaba fuera de la tarjeta —fix: track `minmax(0,1fr)` + `.study-face { min-width:0; overflow:hidden }`. Regresión: `tests/study-overflow.spec.ts` (Chromium y WebKit con `playwright.webkit.config.ts`). Commit `b36840d`.
+Reporte del usuario en producción (mazos reales): (1) la tarjeta 3D no giraba —`rotate(calc(px/30))` es inválido, transform computado `none`; fix: `--drag` unitless + `calc(x * 1px / x * 1deg)`— y (2) el deckname nowrap se derramaba fuera de la tarjeta —fix: track `minmax(0,1fr)` + `.study-face { min-width:0; overflow:hidden }`. Regresión: `tests/study-overflow.spec.ts` (Chromium y WebKit con `playwright.webkit.config.ts`). Commit `97be4fb`.
 
 ## Hotfix #2 (2026-09-28): «Ver en el libro» en silencio con mazos sincronizados
-El sync mueve mazos pero no `bookText`/`anchors`: sin segmentación local el botón no hacía nada y no había pasaje. Fix: `ensureSegmented` genera la segmentación a demanda (local, sin IA, persistente), `showPassage` reintenta, y `goToSource` nunca falla en silencio (fallback a abrir el libro + toast; fantasma → toast y seguir). Regresión: `tests/study-source.spec.ts`. Commit `1b76934`.
+El sync mueve mazos pero no `bookText`/`anchors`: sin segmentación local el botón no hacía nada y no había pasaje. Fix: `ensureSegmented` genera la segmentación a demanda (local, sin IA, persistente), `showPassage` reintenta, y `goToSource` nunca falla en silencio (fallback a abrir el libro + toast; fantasma → toast y seguir). Regresión: `tests/study-source.spec.ts`. Commit `0fc7fe7`.
