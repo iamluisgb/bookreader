@@ -582,7 +582,7 @@ sin abrir, y por significado. No se arregla estirando `search_book`; hace falta 
 
 ### IA11 — Materia final fuera del índice de búsqueda · `S`–`M` · **✓ hecho 2026-11-03 (ver CHANGELOG)**
 
-> **Entregado** (`baa3211`, Worker `87d95fb2`, Pages `55e97ac`): decidido al buscar con los títulos
+> **Entregado** (`2aeee3e`, Worker `87d95fb2`, Pages `5c82c17`): decidido al buscar con los títulos
 > del TOC, sin marcar nada al construir (así vale para los libros ya subidos). hit@5 0,654 → 1,0 y
 > materia auxiliar en el top 5 53,8 % → 0 % sobre 26 consultas cortas. Detalle en CHANGELOG.
 
@@ -690,7 +690,7 @@ así la respuesta llega vacía y cortada, se repite **una** vez sin razonamiento
 **El caso (2026-11-30).** Un PDF propio (informe de ontologías de Palantir) se rehízo: más
 secciones, otra portada, fuentes en tabla. El `bookId` es el SHA-256, así que la versión nueva es
 otro libro y sus 8 subrayados y la nota de libreta se quedaron en el viejo. Pasarlos costó media
-sesión: primero hubo que escribir `add_highlights` (eb34213, Worker `5528ade9`), que exige que el
+sesión: primero hubo que escribir `add_highlights` (17583dd, Worker `5528ade9`), que exige que el
 agente mande los `rects` fraccionales ya calculados, así que el agente necesitó el PDF exacto en
 local, PyMuPDF, casar las palabras del pasaje en orden, agruparlas por línea y pintarlas para
 comprobarlas antes de escribir. En EPUB ni eso: el ancla es un CFI que solo calcula el lector. Y la
@@ -1709,7 +1709,7 @@ repasos se lanzan desde la cabecera de una estantería y no solo desde «Repasar
 es un sitio; si «Seguir leyendo» de la cabecera se usa más que la rejilla para volver a un libro, F2
 se queda. Si nada de eso pasa, F3 no se hace.
 
-**Fuera, a propósito:** portadas como marca (probado y retirado en `e2ea913`: ilegibles a 28 px y
+**Fuera, a propósito:** portadas como marca (probado y retirado en `54f2cac`: ilegibles a 28 px y
 cambian solas), emoji (cada sistema los dibuja distinto y chocan con los iconos de línea), iconos
 subidos por el usuario e icono adivinado por el nombre («Ahora», «Platzi» o «Borrar» no tienen icono
 obvio). Preguntar a toda la estantería es [P59](BACKLOG.md#br-10--preguntar-a-varios-libros-a-la-vez-desde-la-app).
@@ -1723,7 +1723,7 @@ obvio). Preguntar a toda la estantería es [P59](BACKLOG.md#br-10--preguntar-a-v
 filtros por idioma / materia / época / edición en las dos landings y rutas `/pg/<n>` y `/el/<id>` en
 el Worker `bookreader-libros`. Lo de abajo se conserva como registro de lo medido para llegar aquí.
 
-**Estado de partida (fase 1, en producción el 2026-11-24, commits `e4420a1` y `4f14694`).**
+**Estado de partida (fase 1, en producción el 2026-11-24, commits `70b9927` y `f136247`).**
 `/samples/` y `/es/muestra/` buscan en `assets/muestra/catalogo.json`: 1.548 clásicos de Standard
 Ebooks + técnicos de `assets/muestra/tecnicos.json`. Ningún libro vive en el sitio:
 `app/js/samples.js` resuelve `?sample=se:<ruta>` o `?sample=tec:<id>` **solo contra el catálogo** y

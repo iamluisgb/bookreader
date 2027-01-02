@@ -63,9 +63,9 @@ real del repaso (retención verdadera). Sin cambiar el scheduler (FSRS-5 ya es v
 ## Evidencia
 | Tarea | Commit | Tests |
 |---|---|---|
-| T1 | `935a68a` feat(study): persistent streak chip with at-risk state | tests/study-retention.spec.ts · 1 test (chip biblioteca → sesión, riesgo → encendida) + 14 vecinos |
-| T2 | `a276a09` feat(library): per-book mastery bar weighted by FSRS stability | · mastery 58% con 2 maduras / 1 aprendiendo / 1 nueva; tooltip · nota: primer intento falló por ediciones de un lote que no entraron (import de Srs + paintResults) — corregido y verificado en navegador |
-| T3 | `25ef968` feat(study): user-chosen daily goal with progress ring | · default 0/20, popover ±5, persistencia, anillo llena tras repasar |
-| T4 | `926cb01` feat(study): streak milestone celebration with shareable card | · hito exacto a 7 (racha cruda 6), PNG 1080×1080 real · 7 tests pasando (incl. share-card P11) |
-| T5 | `75c3a15` feat(study): heatmap underlined by true retention | · verde 90% / rojo 50% / hoy muta a 9·56% / legacy sin subrayado; log migrado · nota: día sembrado con clave UTC no matcheaba dayOf (local) — corregido; el segundo .study-flip era «Cerrar» |
+| T1 | `71d0f67` feat(study): persistent streak chip with at-risk state | tests/study-retention.spec.ts · 1 test (chip biblioteca → sesión, riesgo → encendida) + 14 vecinos |
+| T2 | `bc2ecd3` feat(library): per-book mastery bar weighted by FSRS stability | · mastery 58% con 2 maduras / 1 aprendiendo / 1 nueva; tooltip · nota: primer intento falló por ediciones de un lote que no entraron (import de Srs + paintResults) — corregido y verificado en navegador |
+| T3 | `722b720` feat(study): user-chosen daily goal with progress ring | · default 0/20, popover ±5, persistencia, anillo llena tras repasar |
+| T4 | `b8c77dc` feat(study): streak milestone celebration with shareable card | · hito exacto a 7 (racha cruda 6), PNG 1080×1080 real · 7 tests pasando (incl. share-card P11) |
+| T5 | `7829d0b` feat(study): heatmap underlined by true retention | · verde 90% / rojo 50% / hoy muta a 9·56% / legacy sin subrayado; log migrado · nota: día sembrado con clave UTC no matcheaba dayOf (local) — corregido; el segundo .study-flip era «Cerrar» |
 | T6 | (este commit de docs) | suites vecinas: 22 passed |

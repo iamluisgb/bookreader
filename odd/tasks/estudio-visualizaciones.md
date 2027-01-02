@@ -20,8 +20,8 @@ Tres defectos reportados con capturas del libro *Knowledge Graphs and LLMs in Ac
 
 | WU | Commit | Nota |
 |---|---|---|
-| WU1 | `5805aab` | study.js + test en study.spec.ts (RED→GREEN) |
-| WU2 | `9ced03a` | frontHtml wrapper + CSS .study-qtext + test |
-| WU3 | `9ca13d5` | modern.css estilos de diagrama + test RED→GREEN |
+| WU1 | `b547e04` | study.js + test en study.spec.ts (RED→GREEN) |
+| WU2 | `f93ea94` | frontHtml wrapper + CSS .study-qtext + test |
+| WU3 | `f6395e3` | modern.css estilos de diagrama + test RED→GREEN |
 
 Verificación: 43/43 tests de estudio (7 specs) · lint 0 errores (6 warnings pre-existentes).
